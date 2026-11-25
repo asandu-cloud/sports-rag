@@ -4699,6 +4699,11 @@ this shape (D134, e2ba598 on frontend).
     who fits).
   - July (38 matches, 14.3 starters per team, mostly qualifiers) is left as it was: it would take about 210 more
     requests, on the owner's call.
+- **The 21 Sep–8 Oct "gap" is a break, not lost data (25 Nov, owner approved the check).** The database has no
+  fixtures in that window, and the refresh gate was blocked from about 30 Sep to 8 Oct. API-Football agrees, though:
+  `/fixtures?league=…&season=2026&from=2026-09-21&to=2026-10-08` returned 0 matches for all 13 covered competitions
+  (HTTP 200, no errors). A control week (Premier League, 14–20 Sep) returned 11. There is nothing to fill in. It cost
+  15 requests.
 - **Nothing to rebuild.** The ranks don't use starts; profiles, match views and likely starters count them live from
   the rows; the stats-questions store doesn't read the flag.
 - 4 new tests (`test_substitutes.py`). Suite: 3,270 passed, plus the 3 known worktree errors. 24 JS test files
