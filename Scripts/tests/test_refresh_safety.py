@@ -107,21 +107,27 @@ COLLECTORS = [config[k] for config in LEAGUES.values() for k in ("team_stats", "
 
 
 @pytest.mark.parametrize("script", COLLECTORS)
-def test_every_active_collector_stops_before_saving_partial_download(script, monkeypatch, tmp_path):
+def test_every_active_collector_skips_a_failed_match_and_saves_the_rest(script, monkeypatch, tmp_path):
+    """D138: one failed download no longer stops the season; the match is left out, reported, and tried again."""
     monkeypatch.setattr(sys, "argv", [script, "--season", "2026"])
     module = runpy.run_path(script)
     main = module["main"]
     namespace = main.__globals__
     namespace["get_fixture_info"] = lambda: {1: {}, 2: {}}
-    field = "fetch_fixture_player_stats" if "fetch_fixture_player_stats" in namespace else "fetch_fixture_team_stats"
-    namespace[field] = Mock(side_effect=[[{"fixture": "A vs B", "team": "A"}], requests.ReadTimeout()])
+    player = "fetch_fixture_player_stats" in namespace
+    field = "fetch_fixture_player_stats" if player else "fetch_fixture_team_stats"
+    row = {"fixture": "A vs B", "team": "A"}
+    namespace[field] = Mock(side_effect=[[row], requests.ReadTimeout()])
     namespace["OUTPUT_DIR"] = tmp_path
-    namespace["save_outputs"] = save = Mock()
-    namespace["save_team_outputs"] = save
+    aggregate = Mock(return_value=(Mock(), Mock()))
+    namespace["aggregate_player_totals" if player else "aggregate_team_stats"] = aggregate
+    for name in ("save_outputs", "save_team_outputs", "cluster_player_performances", "save_clustered_performances"):
+        namespace[name] = Mock()
     monkeypatch.setattr(time, "sleep", lambda _: None)
-    with pytest.raises(requests.ReadTimeout):
-        main()
-    save.assert_not_called()
+    main()
+    assert aggregate.call_args.args[0] == [row]
+    kind = "player" if player else "team"
+    assert json.loads((tmp_path / f".fixture_cache_{kind}_2026.status.json").read_text())["failed"] == [2]
     assert "requests.get(" not in Path(script).read_text()
 
 

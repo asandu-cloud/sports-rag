@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from Scripts.football_http import legacy_json, preserve_fixture_coverage
+from Scripts.legacy_fixture_cache import collect_season
 
 load_dotenv()
 API_KEY = os.getenv('API-FOOTBALL-KEY')
@@ -23,6 +24,7 @@ _parser.add_argument("--season", type=int, default=2025,
 SEASON = _parser.parse_args().season
 OUTPUT_DIR = Path('/Users/sanduandrei/Desktop/Betting_RAG/Output/UCL_output')
 MIN_MINUTES = 1
+KICKOFFS = {}  # fixture id -> kickoff, for the per-match cache (D138)
 
 # --- GET FIXTURE ID'S ---
 def get_fixture_info():
@@ -38,6 +40,7 @@ def get_fixture_info():
         home = f["teams"]["home"]["name"]
         away = f["teams"]["away"]["name"]
         fixture_map[fid] = f"{home} vs {away}"
+        KICKOFFS[fid] = f["fixture"]["date"]
 
     print(f"✅ Retrieved {len(fixture_map)} fixtures with names.")
     return fixture_map
@@ -126,21 +129,12 @@ def fetch_fixture_player_stats(fixture_id, fixture_map):
 # --- ITERATE THROUGH ALL FIXTURES AND CREATE STATS ---
 def fetch_all_fixtures():
     fixture_map = get_fixture_info()
-    fixture_ids = list(fixture_map.keys())
-    all_players = []
-
-    for i, fid in enumerate(fixture_ids, start=1):
-        try:
-            fixture_players = fetch_fixture_player_stats(fid, fixture_map)
-            all_players.extend(fixture_players)
-        except Exception as e:
-            print(f"⚠️ Error fetching fixture {fid}: {e}")
-            raise  # Never save a partial season after a failed download.
-        time.sleep(0.5)  # avoid hitting rate limit
-        if i % 10 == 0:
-            print(f"Progress: {i}/{len(fixture_ids)} fixtures processed")
-
-    return all_players
+    # Only matches not already held, or not yet settled, are downloaded; a failed one is skipped and retried (D138).
+    return collect_season(
+        "UCL player stats", list(fixture_map), kickoffs=KICKOFFS,
+        fetch=lambda fid: fetch_fixture_player_stats(fid, fixture_map),
+        output_dir=OUTPUT_DIR, pattern=f"*player_fixture_stats_{SEASON}.json", kind="player", season=SEASON,
+        names=fixture_map)
 
 # --- Cluster player performances per individual ---
 def cluster_player_performances(player_fixture_data):
