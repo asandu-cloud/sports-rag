@@ -4778,6 +4778,34 @@ partial run with a real error (provider, budget, database) still reads as `error
 `{"status": "failed", "reason": "Python environment changed; review before further capture"}`. It makes no
 API-Football calls and nothing live reads it. Not fixed: waiting for the owner's OK.
 
+**D138 — The legacy season scripts download only what they don't already have (1 Dec; backend, owner approved D137's
+proposal 1).** All 16 legacy collectors (team and player stats, the 8 legacy competitions) now go through
+`Scripts/legacy_fixture_cache.py`. Each keeps the rows it built for each match in `.fixture_cache_<team|player>_<season>.json`
+beside its outputs and downloads only: a match it has never stored; a match stored within 48 hours of kickoff, once
+more after that (the provider corrects statistics, player ids and minutes after the final whistle); and a match the
+provider had no statistics for, while it is under 14 days old. Rows come back in the fixture list's order, so the
+saved files are the same as a full download's.
+- *One failed match no longer fails the step.* It keeps the rows already held, or is left out and tried again next
+  run. After the daily request limit, nothing more is asked in that run. Each script prints `[legacy cache] <league>
+  <kind>: N downloaded, N reused, N failed [ids], N without statistics` and writes the same to
+  `.fixture_cache_<kind>_<season>.status.json`. The fixture list itself (1 request per script) still fails the
+  script when it cannot be fetched. `preserve_fixture_coverage` is unchanged.
+- *The switch costs no season download.* The first run seeds the cache from the season's saved per-match file. Player
+  rows carry only the match name, so a name used twice in a season is not seeded (none today). Seeding rebuilds team
+  figures from the provider evidence each row carries, and gives player whole numbers back their int type, because the
+  saved table loses both ("-0.00" came back as 0.0, and 14 as 14.0).
+- *Proof on a copy, no downloads:* the 80 files of this season's legacy outputs were copied, and all 16 scripts were
+  run on the copy with every download refused and the fixture list taken from the saved files. All 80 files came out
+  byte for byte identical. The 135 refused downloads are what the first real run will ask once: 132 European
+  qualifiers the provider has no player statistics for, plus 3 matches inside their 48 hours.
+- *Requests:* about 16 fixture lists plus 2 per new match and 2 per match settling: roughly 70 a day on average, up to
+  about 130 on the day after a full weekend (Saturday's re-check plus Sunday's new matches), against about 2,450
+  before. The first run adds the 132 one-off qualifiers. Lowering the settling re-check would keep every day under 100
+  but miss late provider corrections; the owner can choose.
+- 12 new tests (`test_legacy_fixture_cache.py`); `test_refresh_safety.py`'s collector test now checks that all 16
+  scripts skip a failed match and save the rest (it used to check that they stopped). Suite: 3,284 passed, plus the 3
+  known worktree errors. Golden check: no changes across 54 fixtures.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.

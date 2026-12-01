@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from Scripts.football_http import legacy_json, preserve_fixture_coverage
+from Scripts.legacy_fixture_cache import collect_season
 from Scripts.team_stat_export import EVIDENCE_KEY, export_statistics
 
 # --- CONFIGURATION ---
@@ -121,23 +122,12 @@ def fetch_fixture_team_stats(fixture_id, fixture_info):
 # --- Iterate through all fixtures ---
 def fetch_all_team_fixtures():
     fixture_map = get_fixture_info()
-    fixture_ids = list(fixture_map.keys())
-    all_team_stats = []
-
-    for i, fid in enumerate(fixture_ids, start=1):
-        fixture_info = fixture_map[fid]
-        try:
-            team_stats = fetch_fixture_team_stats(fid, fixture_info)
-            all_team_stats.extend(team_stats)
-        except Exception as e:
-            print(f"⚠️ Error fetching fixture {fid}: {e}")
-            raise  # Never save a partial season after a failed download.
-
-        time.sleep(0.5)
-        if i % 10 == 0:
-            print(f"Progress: {i}/{len(fixture_ids)} fixtures processed")
-
-    return all_team_stats
+    # Only matches not already held, or not yet settled, are downloaded; a failed one is skipped and retried (D138).
+    return collect_season(
+        "EPL team stats", list(fixture_map),
+        kickoffs={fid: (info or {}).get("fixture_date_utc") for fid, info in fixture_map.items()},
+        fetch=lambda fid: fetch_fixture_team_stats(fid, fixture_map[fid]),
+        output_dir=OUTPUT_DIR, pattern=f"*team_fixture_stats_{SEASON}.json", kind="team", season=SEASON)
 
 
 # --- Aggregate per-team averages (season-level team profile features) ---
