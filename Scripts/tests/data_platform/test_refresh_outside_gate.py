@@ -144,3 +144,20 @@ def test_referee_files_are_swapped_in_whole(tmp_path, monkeypatch):
     assert json.loads(target.read_text())["A Ref"]["total_matches"] == 3
     assert json.loads((tmp_path / "detail.json").read_text())[0]["sample_size"] == 3
     assert sorted(p.name for p in tmp_path.iterdir()) == ["detail.json", "referee_profiles.json"]
+
+
+def test_a_failed_legacy_step_and_a_failed_database_stage_keep_the_board_closed(settings, engine, monkeypatch):
+    """The joined report names the legacy step first; the database stage's failure must still keep the marker."""
+    from data_platform import cli
+    from data_platform import season_refresh
+    from data_platform.services.refresh_coordination import data_access, RefreshBusy
+    run, ran = _runner(fail={"legacy_model_refresh", "refresh"})
+    monkeypatch.setattr(season_refresh, "_run_command", lambda command, runner, timeout: run(command))
+    args = _stage_args()
+    args.dry_run, args.verbose, args.if_due = False, False, False
+    assert _main_with(monkeypatch, args) == 1
+    assert args.gated_stages_ok is False
+    assert _marker().exists()
+    with pytest.raises(RefreshBusy):
+        with data_access():
+            pass

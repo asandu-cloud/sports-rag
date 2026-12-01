@@ -240,7 +240,11 @@ def cmd_refresh_season(args) -> int:
         logger.error("Invalid refresh-season request: %s", exc)
         return 2
     print(report_json(report))
-    args.gated_stages_ok = report.failed_stage is None or (split and report.failed_stage == args.outside_report.failed_stage)
+    # From the database stages' own results, not the joined report's first failure (which names the legacy step
+    # when both failed): any of them failing keeps the board closed.
+    from .season_refresh import OUTSIDE_GATE
+    args.gated_stages_ok = report.failed_stage is None or split and not any(
+        stage.status == "failed" for stage in report.stages if stage.name not in OUTSIDE_GATE)
     return 0 if report.succeeded else 1
 
 

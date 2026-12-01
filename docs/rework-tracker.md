@@ -4811,13 +4811,16 @@ proposal 3).** refresh-season now runs `legacy_model_refresh` first, with the bo
 board's gate and its marker for the stages that write the platform database: sync, feature snapshots, canonical
 documents, research ranks, the stats file, home wins, health. The legacy step downloads from the provider itself and
 never opens the platform database (checked: no script in its chain imports the platform code). On 1 Dec it took
-about 37 of the gate's 55 minutes, so the hold should fall to about 18 minutes, less on quiet days.
+about 37 of the gate's 55 minutes, but most of that was the season download that D138 removes, so the shorter hold
+mostly arrives with D138 anyway. What D140 adds for good is robustness: a failed legacy step no longer closes the
+board, and a heavy download day (the first run after D138, a long weekend) no longer lengthens the hold.
 - *One run at a time.* A new lock (`platform.db.season-refresh.lock`, never waits) covers both phases, so a second
   refresh-season stops at once instead of starting a legacy step beside the first. The `--if-due` attempt is given
   back, as when the gate is busy.
 - *A failed legacy step no longer closes the board.* The database stages still run (the feature snapshots then import
   the previous Output/ files, as before the run). The run still reports a failure, so the hourly retry and the
-  Telegram alert happen as today, but the marker is cleared. A failed database stage keeps the marker, as before.
+  Telegram alert happen as today, but the marker is cleared. A failed database stage keeps the marker, as before,
+  also when the legacy step failed too (decided from the database stages' own results; orchestrator review).
 - *What could read half-written legacy files while the board is open:*
   - the referee files (`referee_profiles.json`, `fixture_referee_map.json`, `fixture_referee_detail.json`): the
     Match Read worker reads them for the referee adjustment, and a half-written file read as "no profiles" without
@@ -4828,7 +4831,7 @@ about 37 of the gate's 55 minutes, so the hold should fall to about 18 minutes, 
   - Output/ and `Index/normalized_*.json`: nothing live reads them. Only the legacy chain itself and the gated
     `build-features` stage, which runs after it, do.
 - Order change: the plan now lists the legacy step before the platform sync. Neither uses the other's output.
-- 8 new tests (`test_refresh_outside_gate.py`); the plan-order test is updated. Suite: 3,292 passed, plus the 3
+- 9 new tests (`test_refresh_outside_gate.py`); the plan-order test is updated. Suite: 3,293 passed, plus the 3
   known worktree errors. Golden check: no changes across 54 fixtures. No migration, no `.env` line, no website
   restart: the next scheduled refresh picks it up.
 
