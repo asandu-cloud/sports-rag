@@ -68,3 +68,13 @@ def test_the_why_line_and_the_story_use_the_market_figure():
     assert _corners(results) == pytest.approx(10.3, abs=0.02)
     assert rec.corners_figure(results) == pytest.approx(10.3, abs=0.02)
     assert _corners([corners()]) == 8.6 and rec.corners_figure([corners()]) == 8.6
+
+
+def test_each_reads_lines_are_fitted_once_however_often_the_card_is_served():
+    from data_platform.services import match_read_metrics as m
+
+    m._fit_mean.cache_clear()
+    result = corners({9.5: _over(10.3, 9.5), 10.5: _over(10.3, 10.5)})
+    first = [m.market_corners(result) for _ in range(3)] + [m.match_metrics([result])["corners"]["projected"]]
+    info = m._fit_mean.cache_info()
+    assert len(set(first)) == 1 and info.misses == 1 and info.hits == 3

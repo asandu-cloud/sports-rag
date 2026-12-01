@@ -9,6 +9,7 @@ module runs or changes a model.
 
 from __future__ import annotations
 
+from functools import lru_cache
 import math
 from typing import Any, Dict, Mapping, Optional, Sequence
 
@@ -123,7 +124,13 @@ def market_corners(result: Mapping[str, Any]) -> Optional[float]:
     projection = _mapping(_mapping(result).get("projection"))
     value, variance = _finite(projection.get("value")), _finite(projection.get("variance"))
     spread = variance / value if value and variance and variance > value else 1.0
+    return _fit_mean(tuple(sorted(lines)), spread)
 
+
+@lru_cache(maxsize=4096)
+def _fit_mean(lines: tuple, spread: float) -> float:
+    """``market_corners``' fit, kept per set of lines: a served card asks for it up to three times, and every board
+    refresh serves each read again (about 4 ms a fit)."""
     def error(mean: float) -> float:
         return sum((_over(mean, line, mean * spread) - over) ** 2 for line, over in lines)
 

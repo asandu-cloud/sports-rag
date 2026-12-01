@@ -4855,7 +4855,11 @@ unchanged).
 - The briefing's fact pack gets the market figure too, without the season and recent baselines, as for goals.
 - Cards are built when served, so after the merge every stored read shows the new figure once the website restarts.
   Before-kickoff copies already saved keep theirs.
-- 5 new tests (`test_corners_market_figure.py`). Suite: 3,298 passed, plus the 3 known worktree errors. Golden check:
+- *Speed (orchestrator review):* a served board card asks for the figure three times (the metrics panel twice, the
+  block once), about 12 ms a card. Each set of lines is now fitted once per website process and kept (up to 4,096).
+  On the 54 golden cards: 231 ms the first time a board is served, then 5 ms a refresh. New reads are fitted as they
+  arrive. The board's real endpoint is to be timed on 28 Nov once the gate reopens.
+- 6 new tests (`test_corners_market_figure.py`). Suite: 3,299 passed, plus the 3 known worktree errors. Golden check:
   no changes across 54 fixtures.
 
 ## How to resume in a new session
