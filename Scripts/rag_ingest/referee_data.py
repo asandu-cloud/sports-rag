@@ -452,7 +452,7 @@ def build_all_referee_profiles(
     # Save fixture→referee map for ML training
     fx_map_path = PROFILES_PATH.parent / "fixture_referee_map.json"
     fx_map_serializable = {str(k): v for k, v in all_fixture_ref_map.items()}
-    fx_map_path.write_text(json.dumps(fx_map_serializable, indent=2))
+    _write_whole(fx_map_path, json.dumps(fx_map_serializable, indent=2))
     print(f"Saved {len(all_fixture_ref_map)} fixture→referee mappings to {fx_map_path}")
 
     # Enrich fixture detail rows with referee profile stats and save
@@ -494,7 +494,7 @@ def _save_fixture_referee_detail(
         enriched.append(enriched_row)
 
     FIXTURE_REFEREE_DETAIL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE_REFEREE_DETAIL_PATH.write_text(json.dumps(enriched, indent=2))
+    _write_whole(FIXTURE_REFEREE_DETAIL_PATH, json.dumps(enriched, indent=2))
     print(f"Saved {len(enriched)} fixture-referee detail rows to {FIXTURE_REFEREE_DETAIL_PATH}")
 
 
@@ -502,10 +502,17 @@ def _save_fixture_referee_detail(
 # Save / load profiles
 # ---------------------------------------------------------------------------
 
+def _write_whole(path: Path, text: str) -> None:
+    """Swap the file in whole: the Match Read worker may read it while the refresh's legacy step writes (D140)."""
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text)
+    os.replace(temporary, path)
+
+
 def save_profiles(profiles: Dict[str, RefereeProfile], path: Path = PROFILES_PATH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     serializable = {k: asdict(v) for k, v in profiles.items()}
-    path.write_text(json.dumps(serializable, indent=2, ensure_ascii=False))
+    _write_whole(path, json.dumps(serializable, indent=2, ensure_ascii=False))
     print(f"Saved {len(profiles)} referee profiles to {path}")
 
 

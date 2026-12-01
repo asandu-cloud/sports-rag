@@ -4806,6 +4806,32 @@ saved files are the same as a full download's.
   scripts skip a failed match and save the rest (it used to check that they stopped). Suite: 3,284 passed, plus the 3
   known worktree errors. Golden check: no changes across 54 fixtures.
 
+**D140 — The legacy step runs before the refresh takes the board's gate (1 Dec; backend, owner approved D137's
+proposal 3).** refresh-season now runs `legacy_model_refresh` first, with the board open, and only then takes the
+board's gate and its marker for the stages that write the platform database: sync, feature snapshots, canonical
+documents, research ranks, the stats file, home wins, health. The legacy step downloads from the provider itself and
+never opens the platform database (checked: no script in its chain imports the platform code). On 1 Dec it took
+about 37 of the gate's 55 minutes, so the hold should fall to about 18 minutes, less on quiet days.
+- *One run at a time.* A new lock (`platform.db.season-refresh.lock`, never waits) covers both phases, so a second
+  refresh-season stops at once instead of starting a legacy step beside the first. The `--if-due` attempt is given
+  back, as when the gate is busy.
+- *A failed legacy step no longer closes the board.* The database stages still run (the feature snapshots then import
+  the previous Output/ files, as before the run). The run still reports a failure, so the hourly retry and the
+  Telegram alert happen as today, but the marker is cleared. A failed database stage keeps the marker, as before.
+- *What could read half-written legacy files while the board is open:*
+  - the referee files (`referee_profiles.json`, `fixture_referee_map.json`, `fixture_referee_detail.json`): the
+    Match Read worker reads them for the referee adjustment, and a half-written file read as "no profiles" without
+    an error. They are now written to a temporary file and swapped in whole;
+  - the document store (`Index/documents.sqlite3`): loaded in transactions of 1,000 documents. A read during the
+    load can take one team's profile from today and the other's from yesterday; each document is whole, and played
+    matches' documents are never rewritten. Accepted: the load takes seconds, and the next cycle reads again;
+  - Output/ and `Index/normalized_*.json`: nothing live reads them. Only the legacy chain itself and the gated
+    `build-features` stage, which runs after it, do.
+- Order change: the plan now lists the legacy step before the platform sync. Neither uses the other's output.
+- 8 new tests (`test_refresh_outside_gate.py`); the plan-order test is updated. Suite: 3,292 passed, plus the 3
+  known worktree errors. Golden check: no changes across 54 fixtures. No migration, no `.env` line, no website
+  restart: the next scheduled refresh picks it up.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.

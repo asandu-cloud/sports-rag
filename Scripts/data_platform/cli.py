@@ -58,6 +58,7 @@ Entry points
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import replace
 import json
 import logging
@@ -225,16 +226,32 @@ def cmd_sync_schedule(args) -> int:
 
 
 def cmd_refresh_season(args) -> int:
-    """Run the single operator command that keeps both active data paths aligned."""
+    """Run the single operator command that keeps both active data paths aligned.
+
+    After ``cmd_refresh_season_outside_gate`` it runs only the database stages, and ``args.gated_stages_ok`` says
+    whether those passed: a failed legacy step alone fails the run but need not keep the board closed (D140).
+    """
     from .season_refresh import report_json, run_refresh_season
 
+    split = getattr(args, "outside_report", None) is not None
     try:
-        report = run_refresh_season(args)
+        report = run_refresh_season(args, phase="inside" if split else "all")
     except ValueError as exc:
         logger.error("Invalid refresh-season request: %s", exc)
         return 2
     print(report_json(report))
+    args.gated_stages_ok = report.failed_stage is None or (split and report.failed_stage == args.outside_report.failed_stage)
     return 0 if report.succeeded else 1
+
+
+def cmd_refresh_season_outside_gate(args) -> None:
+    """The stages that never touch the platform database, run before the gate is taken (D140)."""
+    from .season_refresh import run_refresh_season
+
+    args.outside_report = run_refresh_season(args, phase="outside")
+    if args.outside_report.failed_stage:
+        logger.error("refresh-season: %s failed; the database stages still run, and the run reports a failure",
+                     args.outside_report.failed_stage)
 
 
 def cmd_build_canonical_features(args) -> int:
@@ -817,7 +834,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--if-due", action="store_true",
         help="Scheduled hourly: run only when today's refresh has not run or the last one did not complete.",
     )
-    p.set_defaults(func=cmd_refresh_season)
+    p.set_defaults(func=cmd_refresh_season, outside_gate=cmd_refresh_season_outside_gate)
 
     p = sub.add_parser(
         "match-reads",
@@ -1044,34 +1061,48 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
     if args.command in writes and not getattr(args, "dry_run", False):
         from .services import ops_alerts
-        from .services.refresh_coordination import data_access, RefreshBusy
+        from .services.refresh_coordination import data_access, RefreshBusy, season_refresh_lock
         from .services.worker_runtime import prevent_idle_sleep
         # The owner's chat hears when the full refresh starts and how it ended (ops_alerts).
         started = attempt = None
         ok = False
+        outside_gate = getattr(args, "outside_gate", None)
         try:
-            with data_access(writer=True, full_refresh=args.command == "refresh-season", wait_seconds=180), prevent_idle_sleep():
-                if args.command == "refresh-season":
+            with ExitStack() as whole_run:
+                if outside_gate is not None:
+                    # D140: the stages that never touch the platform database (the legacy step, about 37 minutes on
+                    # 1 Dec) run first, before the board's gate and its marker, so cards keep coming meanwhile. Their
+                    # own lock keeps a second refresh-season out of both phases.
+                    whole_run.enter_context(season_refresh_lock())
+                    whole_run.enter_context(prevent_idle_sleep())
                     if getattr(args, "if_due", False):
                         from .services import refresh_retry
                         attempt = refresh_retry.attempts_today() or None
                     started = time.monotonic()
                     ops_alerts.refresh_started(attempt)
-                result = args.func(args)
-                if result:
-                    raise RefreshBusy(f"{args.command} exited with code {result}; check the refresh report before retrying.")
-                if args.command in {"refresh", "refresh-season"}:
-                    # The prospective activation gate prevents historical
-                    # backfill. Scheduled retries remain independent of Discord.
-                    from .services.measurement_cycle import run_measurement_cycle
-                    try:
-                        measurement = run_measurement_cycle(kinds=("settlement",))
-                        if measurement.get("errors"):
-                            logger.warning("Result ingestion succeeded; measurement needs review: %s", measurement)
-                    except Exception:
-                        logger.exception("Result ingestion succeeded; measurement hook failed")
-                ok = True
-                return result
+                    outside_gate(args)
+                with data_access(writer=True, full_refresh=args.command == "refresh-season", wait_seconds=180), prevent_idle_sleep():
+                    if args.command == "refresh-season" and started is None:
+                        if getattr(args, "if_due", False):
+                            from .services import refresh_retry
+                            attempt = refresh_retry.attempts_today() or None
+                        started = time.monotonic()
+                        ops_alerts.refresh_started(attempt)
+                    result = args.func(args)
+                    if result and not getattr(args, "gated_stages_ok", False):
+                        raise RefreshBusy(f"{args.command} exited with code {result}; check the refresh report before retrying.")
+                    if args.command in {"refresh", "refresh-season"}:
+                        # The prospective activation gate prevents historical
+                        # backfill. Scheduled retries remain independent of Discord.
+                        from .services.measurement_cycle import run_measurement_cycle
+                        try:
+                            measurement = run_measurement_cycle(kinds=("settlement",))
+                            if measurement.get("errors"):
+                                logger.warning("Result ingestion succeeded; measurement needs review: %s", measurement)
+                        except Exception:
+                            logger.exception("Result ingestion succeeded; measurement hook failed")
+                    ok = not result  # a failed legacy step alone (D140) leaves the board open but still fails the run
+                    return result
         except RefreshBusy as exc:
             logger.error("%s", exc)
             if started is None and args.command == "refresh-season" and getattr(args, "if_due", False):

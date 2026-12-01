@@ -104,6 +104,18 @@ def _data_access(*, writer=False, full_refresh=False, wait_seconds=0):
 
 
 @contextmanager
+def season_refresh_lock():
+    """One refresh-season at a time, over both of its phases (D140). The legacy step runs before the board's gate
+    is taken, so the gate alone no longer keeps two runs apart. Never waits: a second run stops with ``RefreshBusy``.
+    """
+    lock_path, _ = _paths()
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with _locked_file(Path(str(lock_path).replace(".refresh.lock", ".season-refresh.lock")), fcntl.LOCK_EX,
+                      time.monotonic()):
+        yield
+
+
+@contextmanager
 def read_gate():
     """A reader's gate that never waits and never alerts: ``RefreshBusy`` at once while a refresh writes, is waiting
     to write, or left its data incomplete. For website reads that skip and try again later (pick evidence, D82);
