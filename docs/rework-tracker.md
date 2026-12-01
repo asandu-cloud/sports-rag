@@ -4699,10 +4699,84 @@ this shape (D134, e2ba598 on frontend).
     who fits).
   - July (38 matches, 14.3 starters per team, mostly qualifiers) is left as it was: it would take about 210 more
     requests, on the owner's call.
+- **The 21 Sep–8 Oct "gap" is a break, not lost data (25 Nov, owner approved the check).** The database has no
+  fixtures in that window, and the refresh gate was blocked from about 30 Sep to 8 Oct. API-Football agrees, though:
+  `/fixtures?league=…&season=2026&from=2026-09-21&to=2026-10-08` returned 0 matches for all 13 covered competitions
+  (HTTP 200, no errors). A control week (Premier League, 14–20 Sep) returned 11. There is nothing to fill in. It cost
+  15 requests.
 - **Nothing to rebuild.** The ranks don't use starts; profiles, match views and likely starters count them live from
   the rows; the stats-questions store doesn't read the flag.
 - 4 new tests (`test_substitutes.py`). Suite: 3,270 passed, plus the 3 known worktree errors. 24 JS test files
   pass. Golden check: no changes across 54 fixtures.
+
+**D137 — Why the refresh gate blocked the site on 26–28 Nov and 1 Dec (1 Dec; backend, asked by the orchestrator).**
+Findings only; nothing changed. Each fix below is the owner's call.
+- **The old pipeline downloads the whole season again on every run.** `legacy_model_refresh` (`pull_season.py`, the
+  8 legacy competitions) asks `/fixtures/statistics` and `/fixtures/players` for every finished match of the season,
+  every day, with no reuse of what it already has. On 1 Dec that was 120–302 matches per competition: about 2,450
+  requests a run (2 per finished match, plus 16 fixture lists). It grows all season, to about 5,500 by May. The
+  platform's own incremental sync already stores each finished match's statistics, players and events once
+  (12 detail calls on 1 Dec), so these downloads are duplicates. The stage also stops at the first failed fixture
+  ("never save a partial season"): one network error among 2,450 requests failed the 26 Nov refresh (UCL
+  `/fixtures/statistics`, ConnectionError after 3 attempts).
+- **The plan's limit is 7,500 a day** (`x-ratelimit-requests-limit`, from the odds archive's saved headers), not a
+  normal day's use. Measured from those headers: a refresh run takes about 2,500 (28 Nov 14:00–15:00 UTC: 7,499 →
+  4,974; 30 Nov 20:00–20:32 UTC: 7,031 → 5,752 with the stage still running); a whole Sunday with the Mac awake
+  (29 Nov, 07–19 UTC) about 2,000 including the archive's own 1,170. Per job: odds archive 195 a run, every 3 hours
+  while the Mac is awake; worker one fixture list per league and day, plus one odds call per match and the
+  standings; fixture schedule 13 a run, at most every 6 hours; measurement at most 20 a run (3,307 in its whole
+  log); website live status and line-ups at most 400 each a UTC day; phase6-shadow none (failing on "Python
+  environment changed"); true close uses OddsPapi.
+- **1 Dec: the limit was reached at 14:45 UTC.** That run had used about 2,050 requests (sync about 25, then EPL to
+  UEL in full, then UECL team stats to 172 of 302), so about 5,400 had been used since 00:00 UTC. No local log
+  accounts for them: the Mac slept for most of the day, the worker ran only around 01:50 UTC and from 13:36 UTC,
+  the odds archive did not run at all, and the 30 Nov run's downloads ended by 21:35 UTC on 30 Nov. The owner
+  should check the API-Football dashboard (requests by day) and whether the key is used anywhere else. Nothing on
+  this Mac counts requests per job; a per-process tally from the remaining-requests header in `football_http`
+  would answer this next time.
+- **27 Nov: a measurement step cut short by sleep failed a refresh that had finished its data.** The incremental
+  sync runs a settlement measurement at its end (`cli.py`, after `refresh`). The Mac slept, the measurement's
+  50-second deadline ran out before it asked the provider anything, and it was saved as `partial` with
+  `error: DeadlineExpired, busy: True`. `MeasurementRuntime.status()` maps any latest `partial` to `error`,
+  `platform_health` passes that on, exits 2, and the refresh accepts only 0 or 1. So the whole refresh failed and
+  the marker stayed for about 51 hours. The measurement's own code already calls `busy` "a slow database, not a
+  failure" (ops alerts treat it so); health does not.
+- **The 55-minute hold.** `refresh-season` holds the exclusive gate, and the marker, for the whole run. The 37
+  minutes of `legacy_model_refresh` write only `Output/` and the referee files, not `platform.db`. The worker reads
+  team profiles from the document store that `canonical_kb_refresh` rebuilds, and the legacy features through the
+  feature snapshots. A read made before those stages finish uses yesterday's profiles, as every read before the
+  refresh already does, so it is staler but not wrong. Nothing in the website or the worker needs either stage
+  before reads can resume.
+- **Ipswich v Aston Villa (28 Nov): the corners figure is from another model than the chance.** A corners option's
+  chance is the bookmakers' consensus (`fair_prices._entry`, devigged median), but "Spix expects about X corners"
+  (`recommendations.why`) and `story.corners_expected` (`pick_evidence_service._corners`) read the corners
+  projection of the read (`results["corners"]["projection"]["value"]`), the statistical model, which is not
+  anchored to the market. Goals are consistent: both their chance and their figure come from the market goal model.
+  At 7.9 corners expected, Over 7.5 would be about a coin flip, not 72%. The engine stores no market-implied corners
+  average today, so the line needs one derived from the corners lines or different wording.
+- **Proposals, for the owner:**
+  1. *Budget (largest effect):* build the legacy per-match files from the platform's stored statistics, or fetch
+     only matches not already in `Output/`. That takes the refresh from about 2,500 requests to under 100, and one
+     network error no longer fails it.
+  2. *Measurement:* a `partial` run with `busy: True` counts as `warn` in `MeasurementRuntime.status()`, so it
+     cannot fail the refresh. A real provider or database error still does.
+  3. *Hold:* run `legacy_model_refresh` outside the exclusive lock (it does not touch `platform.db`), keeping the
+     gate and the marker for the stages that write the database. That cuts the hold from about 55 to about 18
+     minutes. Clearing the marker earlier would need the later stages to run as their own gated steps.
+  4. *Corners:* use a market-implied corners figure in the "why" line and the story, or drop the number for corners.
+  5. *Count requests:* keep a per-job daily tally from the remaining-requests header.
+
+**D139 — A measurement run cut short by sleep is a warning (1 Dec; backend, owner approved D137's proposal 2).**
+`MeasurementRuntime.status()` now reads a latest `partial` run whose report says `busy: True` (out of time before any
+provider call: the Mac slept or the database was slow) as `warn`, not `error`. `platform_health` therefore returns 1,
+which the refresh accepts, instead of 2, which failed the 27 Nov refresh after all its data stages had finished. A
+partial run with a real error (provider, budget, database) still reads as `error`. 2 new tests in
+`test_measurement_cycle.py`. Suite: 3,272 passed, plus the 3 known worktree errors. Golden check: no changes across
+54 fixtures.
+
+**Note (1 Dec, low priority, backend): phase6-shadow is failing.** Every run since at least late November ends with
+`{"status": "failed", "reason": "Python environment changed; review before further capture"}`. It makes no
+API-Football calls and nothing live reads it. Not fixed: waiting for the owner's OK.
 
 ## How to resume in a new session
 

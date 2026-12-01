@@ -323,3 +323,29 @@ def test_a_run_stopped_by_the_request_budget_is_not_busy(store):
     cycle.client = Spent()
     report = cycle.run_once(kinds=("settlement",))
     assert not report.get("busy")
+
+
+def test_status_reads_a_busy_partial_run_as_a_warning_so_it_cannot_fail_the_refresh(store):
+    cycle = worker(store)
+    cycle.runtime.activate(now=NOW)
+    publish(store)
+    calls = [0]
+    def clock():
+        calls[0] += 1
+        return NOW if calls[0] == 1 else NOW + timedelta(seconds=51)
+    cycle.clock = clock
+    assert cycle.run_once()["busy"] is True
+    assert cycle.runtime.status(now=NOW + timedelta(seconds=60))["status"] == "warn"
+
+
+def test_status_still_reads_a_partial_run_with_a_real_error_as_an_error(store):
+    cycle = worker(store)
+    cycle.runtime.activate(now=NOW)
+    publish(store)
+    class Spent(Client):
+        def fixture(self, fid):
+            raise BudgetExceeded("Daily provider request budget exhausted")
+    cycle.client = Spent()
+    report = cycle.run_once(kinds=("settlement",))
+    assert report["status"] == "partial" and not report.get("busy")
+    assert cycle.runtime.status(now=NOW)["status"] == "error"
