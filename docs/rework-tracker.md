@@ -4835,6 +4835,29 @@ board, and a heavy download day (the first run after D138, a long weekend) no lo
   known worktree errors. Golden check: no changes across 54 fixtures. No migration, no `.env` line, no website
   restart: the next scheduled refresh picks it up.
 
+**D141 — The corners figure comes from the bookmakers' lines, as goals do (1 Dec; backend, owner approved D137's
+proposal 4).** The Most likely corners "why" line, the story's `corners_expected` and the match figures (`metrics.corners`,
+the Research Area's match view) showed Spix's statistical corners number, which is not anchored to the market. They now
+show the average the bookmakers' corners lines imply. Display only: no pick, chance or price changes (golden check
+unchanged).
+- *How:* under the full market anchor (live since 3 Nov), each corners read stores every half line's consensus fair
+  chance of Over (`context.market_anchor.lines`, D35). `match_read_metrics.market_corners` finds the average whose count
+  distribution, with the read's own spread (its variance over its mean), comes closest to those chances (4 ms a read).
+  `metrics.corners` then says `"source": "market"`, as goals do.
+- *Which case applies:* the market figure whenever the read holds at least one priced half line. Spix's statistical
+  number stays only where none exists: reads made before 3 Nov, and reads made before the bookmakers open corners
+  (usually 1–2 days before kickoff). Those keep the old figure, with its season and recent baselines and no `source`.
+- *Before/after on real prices:* the 54 golden fixtures (17–18 Oct), replayed under today's live switches without the
+  database. All 54 have lines. The market figure averages 0.23 corners above the statistical one, with large single
+  gaps: Eredivisie 1552191 6.8 → 10.7; SuperLig 1584430 6.8 → 9.1; LaLiga 1570416 7.5 → 9.3; Championship 1563207
+  12.9 → 11.0; EPL 1557430 10.5 → 10.2. Ipswich v Aston Villa (28 Nov) and recent reads wait for the gate to reopen
+  (marker since 1 Dec 16:15).
+- The briefing's fact pack gets the market figure too, without the season and recent baselines, as for goals.
+- Cards are built when served, so after the merge every stored read shows the new figure once the website restarts.
+  Before-kickoff copies already saved keep theirs.
+- 5 new tests (`test_corners_market_figure.py`). Suite: 3,298 passed, plus the 3 known worktree errors. Golden check:
+  no changes across 54 fixtures.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.

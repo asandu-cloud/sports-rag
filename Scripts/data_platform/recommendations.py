@@ -214,6 +214,14 @@ def _figure(value) -> Optional[float]:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def corners_figure(canonical_results) -> Optional[float]:
+    """The read's corners figure: the average the bookmakers' lines imply, Spix's statistical number without them
+    (D141); the same figure the match page's other panels show."""
+    from .services.match_read_metrics import match_metrics
+
+    return _figure((match_metrics(list(canonical_results or [])).get("corners") or {}).get("projected"))
+
+
 def why(option: Mapping[str, Any], metrics: Mapping[str, Any], fixture: Mapping[str, Any], *,
         corners: Optional[float] = None) -> Optional[str]:
     """One plain sentence from the read's own figures (owner signs off the copy); None when a figure is missing."""
@@ -281,7 +289,7 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
         markets = [{"market": m, "suggestion": suggestion(by_market.get(m, [])), "options": by_market.get(m, [])}
                    for m in MARKETS]
         picks = most_likely(m["suggestion"] for m in markets)
-    corners = _figure(((results.get("corners") or {}).get("projection") or {}).get("value"))
+    corners = corners_figure(canonical_results)
     fixture = next((r.get("fixture") for r in canonical_results if isinstance(r.get("fixture"), Mapping)), {})
     likely = [{**o, "why": why(o, metrics, fixture, corners=corners)} for o in picks]
     ordered = sorted((s for s in selections or [] if isinstance(s, Mapping)
