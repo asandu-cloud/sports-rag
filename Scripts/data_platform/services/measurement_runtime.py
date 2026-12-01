@@ -122,11 +122,14 @@ class MeasurementRuntime:
         enabled = control.get("enabled", False)
         latest = runs[0] if runs else None
         stale = enabled and (latest is None or (now - utc(latest["finished_at"] or latest["started_at"])).total_seconds() > 300)
-        problem = bool(latest and latest["status"] in {"failed", "partial"})
+        # Out of time before asking the provider (the Mac slept, the database was slow) is a warning, so it cannot
+        # fail the refresh's health stage; a real error in a partial run still is one (D139).
+        busy = bool(latest and latest["status"] == "partial" and (latest["report"] or {}).get("busy"))
+        problem = bool(latest and latest["status"] in {"failed", "partial"}) and not busy
         return {"enabled": enabled, "control": control, "recent_runs": runs,
                 "pending_tasks": pending,
                 "requests_today": self.state(f"measurement:requests:{now.date().isoformat()}"),
-                "status": "disabled" if not enabled else "error" if problem else "warn" if stale or pending or (latest and latest["status"] in {"warning", "refresh_deferred"}) else "ok",
+                "status": "disabled" if not enabled else "error" if problem else "warn" if busy or stale or pending or (latest and latest["status"] in {"warning", "refresh_deferred"}) else "ok",
                 "stale": bool(stale)}
 
 

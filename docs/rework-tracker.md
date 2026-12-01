@@ -4766,6 +4766,18 @@ Findings only; nothing changed. Each fix below is the owner's call.
   4. *Corners:* use a market-implied corners figure in the "why" line and the story, or drop the number for corners.
   5. *Count requests:* keep a per-job daily tally from the remaining-requests header.
 
+**D139 — A measurement run cut short by sleep is a warning (1 Dec; backend, owner approved D137's proposal 2).**
+`MeasurementRuntime.status()` now reads a latest `partial` run whose report says `busy: True` (out of time before any
+provider call: the Mac slept or the database was slow) as `warn`, not `error`. `platform_health` therefore returns 1,
+which the refresh accepts, instead of 2, which failed the 27 Nov refresh after all its data stages had finished. A
+partial run with a real error (provider, budget, database) still reads as `error`. 2 new tests in
+`test_measurement_cycle.py`. Suite: 3,272 passed, plus the 3 known worktree errors. Golden check: no changes across
+54 fixtures.
+
+**Note (1 Dec, low priority, backend): phase6-shadow is failing.** Every run since at least late November ends with
+`{"status": "failed", "reason": "Python environment changed; review before further capture"}`. It makes no
+API-Football calls and nothing live reads it. Not fixed: waiting for the owner's OK.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.
