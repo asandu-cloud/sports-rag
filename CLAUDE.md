@@ -19,7 +19,7 @@ Much of the rest of this file describes the **legacy** engine (`rag_cli_v2.py`, 
 (`market_service.py`, `line_selection.py`, `market_goal_model.py`), staged behind switches (below). The website runs
 on it. The Discord bot still runs the old engine until A7.
 
-### Current status (as of 1 Dec 2026; the tracker is newer if it disagrees)
+### Current status (as of 2 Dec 2026; the tracker is newer if it disagrees)
 - **Engine stages 1–4 live.** Stage 4 went live 3 Nov: `SPIX_MARKET_ANCHOR=full` and
   `SPIX_SELECTION_POLICY=market_value`, every bookmaker, 2% value threshold, price confirmation at 60 minutes,
   failing closed. Value picks are rare by design: 5 of 18 matches on 3 Nov.
@@ -230,27 +230,35 @@ on it. The Discord bot still runs the old engine until A7.
 - **The Mac's lost week (19–24 Nov).** It ran on battery with the lid shut, so the daily refresh skipped every day
   until 24 Nov (13:15–14:03, succeeded). The 23 Nov scorecard came out on 24 Nov at 14:07 with only 18 new picks, and
   10 of 87 finished matches on 20–23 Nov had a card at kickoff (backend's count). Cards' first weekend was lost.
-- **Refresh blocks, 26–28 Nov and from 1 Dec (D137).**
+- **Refresh blocks, 26–28 Nov and 1–2 Dec (D137).**
   - **26–28 Nov:** the refresh gate held the board and the Research Area for about 51 hours from 26 Nov 14:15.
     - That day's run failed on one network error in the legacy downloads.
     - On 27 Nov the Mac slept mid-run. A measurement step ran out of time, and the health check then failed a
       refresh whose data had all landed.
     - The owner's rerun on 28 Nov (16:05–17:02) cleared it. Friday's and Saturday afternoon's matches got no reads.
-  - **1 Dec:** the run failed at 16:45 when API-Football's 7,500-a-day limit ran out. Tonight's matches get no read.
-    - About 5,400 of that day's requests are unexplained locally. The owner is to check the API-Football dashboard.
-    - The next try is 07:15 on 2 Dec.
+  - **1–2 Dec:** about 46 hours, from 1 Dec 16:15.
+    - The run failed at 16:45 because the API-Football plan had lapsed to the free plan (100 requests a day, no
+      current season), as it also did on 30–31 Oct. Most likely there were no 5,400 unknown requests.
+    - The Mac then slept on battery with the lid shut, because the charger was not detected.
+    - The owner renewed the plan and plugged in on 2 Dec. The refresh ran 13:37–14:09 (31 minutes, succeeded).
   - **Fixes, owner approved 1 Dec:**
     - a measurement cut short by sleep is a warning, not a failure (D139, merged 1 Dec);
-    - the legacy step downloads only new matches, from about 2,500 requests a run to under 100 (D138);
-    - the legacy step runs outside the gate, so the block falls from about 55 to about 18 minutes (D140);
-    - the corners figure uses the bookmakers' average, as goals do (D141).
+    - the legacy step downloads only new matches (D138, merged 1 Dec). Its first run on 2 Dec took 7 minutes and
+      about 410 requests, against about 37 minutes and 2,450 before;
+    - the legacy step runs before the gate is taken, and a failed legacy step no longer closes the board (D140,
+      merged 2 Dec; the next scheduled refresh picks it up);
+    - the corners figure uses the bookmakers' average, as goals do (D141, waiting for the owner's merge and restart).
+- **No Value pick published since 18 Nov (D142, found 2 Dec).** Every pick the selector chose from 20 Nov failed the
+  price check before publication, almost all with an OddsPapi `history_error`, and the check fails closed. Most
+  likely is not affected. No alert fired. The backend is diagnosing it read-only.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
-  - Keep the Mac on mains with the lid open. On 7 and 8 Nov, 19–24 Nov, 27 Nov and 30 Nov–1 Dec it slept on battery
+  - Keep the Mac on mains with the lid open. On 7 and 8 Nov, 19–24 Nov, 27 Nov and 30 Nov–2 Dec it slept on battery
     with the lid closed, and the board lost its reads (D99).
-  - The 30 Nov scorecard did not run: the Mac slept through 08:00, and from 1 Dec 16:15 the gate was held. Run it by
-    hand after the next successful refresh, on the owner's OK.
+  - The 30 Nov scorecard was run by hand on 2 Dec after the refresh (owner). It is identical to 23 Nov's, because
+    nothing was published from 19 Nov (D142).
+  - API-Football: if the plan is monthly, it lapses again about 2 Jan 2027. Renew before then.
   - Tue 8 Dec: earliest stage week for Most likely with cost in mind (D128), on the owner's yes.
 - **Update this block** in the same commit as the tracker whenever a stage goes live or the current project
   changes.
