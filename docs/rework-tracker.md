@@ -5046,6 +5046,11 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
   minutes, with the privacy line; a sixth code within the hour is a 429. `DELETE /api/telegram/link` deletes the link
   and calls the tracker's `stop_delivery`. The bot's username is `SPIX_TELEGRAM_BOT_USERNAME` (not a secret; default
   `SpixTrackerBot`). 6 tests.
+- *Task 3, Telegram client (`web_app/telegram_bot/client.py`).* httpx, plain text, link previews off. A failure is a
+  `TelegramError` with a short kind (blocked, chat gone, rate limited with Telegram's wait, not modified, message
+  gone, bad request, unauthorized, server, network) and no chained exception, since every request URL holds the
+  token. httpx logs each URL at INFO, so its loggers are held at WARNING; a test checks no log line carries the token.
+  7 tests.
 
 ## How to resume in a new session
 
