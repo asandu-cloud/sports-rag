@@ -4935,6 +4935,23 @@ diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec
     instead. (1) and (2) restore stage 4 as approved. (3) changes how Value picks are checked, so it is a change
     to published picks and needs its own stage week.
 
+**D143 — Bet tracker on Telegram: backend build (2 Dec; owner asked for it, D-number from the orchestrator).**
+The frontend's plan (1 Dec, https://claude.ai/artifact/KTVRQbk6N1ZJ3vcS8nDfz4): a member saves a bet, Spix follows its
+matches live and Telegram tells them when a leg is won or lost. Backend plan:
+`docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`. Changes no published pick; `SPIX_BET_TRACKER` off; messages
+go to an outbox and the log only (no Telegram send, no launchd install, no restart). Cyber builds the bot and is on
+hold until the owner says go; the frontend starts with mockups.
+- **Owner to confirm** (the plan's proposals, used as working defaults): Spix's markets only; free 1 bet at a time,
+  paid unlimited; decisions only by default; the bot's name open; 2,000 API-Football requests a day, alert at 80%; the
+  owner alone on the Mac until the server move.
+- *Task 1, leg rules (`services/bet_tracker_rules.py`).* Counted from scratch on each `/fixtures` answer: 90-minute
+  goals (`score.fulltime` once extra time starts), cards on Spix's count from the events (yellow 1, red 2, at most 3
+  per player, players only, minutes up to 90 with stoppage time, a cancelled red taken off), corners from the
+  statistics (unknown without them or after extra time). An Over is won early and an Under lost early only once
+  `asian_outcome` says so outright; a half win at a quarter line waits. Both teams to score is decided when both
+  have scored; result and handicap only at full time. Corners wait for settled statistics. Postponed waits; called
+  off is void with "check your bookmaker". 22 tests.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.

@@ -30,7 +30,7 @@ This file covers its backend phases 1 and 2. Cyber builds the bot (phase 3), the
 
 | # | Task | Status | Commits | Tests |
 |---|---|---|---|---|
-| 1 | Leg rules: a match state from a `/fixtures` answer, each leg's state | In progress | | |
+| 1 | Leg rules: a match state from a `/fixtures` answer, each leg's state | Done | 3bba14e.. | 22 passed |
 | 2 | The store: `bet_tracker.db`, bets, legs, followed matches, outbox, settings | Not started | | |
 | 3 | Messages: what changed between two states becomes outbox rows | Not started | | |
 | 4 | The tracker job: polling in batches of 20, its cap, `bet-tracker` command, launchd file (not installed) | Not started | | |
