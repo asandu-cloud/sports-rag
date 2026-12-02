@@ -5030,6 +5030,17 @@ hold until the owner says go; the frontend starts with mockups.
 
   2 tests.
 
+**D143 phase 3 (bot, cyber) — the SpixTracker bot (owner said go on 2 Dec; logged under D143 by the orchestrator).**
+Plan: `docs/superpowers/plans/2026-12-02-bet-tracker-bot.md` (6 tasks). The bot links a member's Telegram chat to their
+account and delivers the tracker's outbox. `SPIX_TELEGRAM_BOT` off; nothing sent to Telegram, no launchd install, no
+restart. The owner still has to create the bot with BotFather and add `SPIX_TELEGRAM_BOT_TOKEN=<token>` to `.env`.
+- *Task 1, link store (`web_app/telegram_links.py`).* Its own file, `Index/telegram_bot.db` (WAL;
+  `SPIX_TELEGRAM_BOT_DB` overrides it, and conftest points it at a temporary folder). One-time codes are random,
+  stored only as SHA-256, last 10 minutes and work once; a new code cancels the account's earlier ones, at most 5 an
+  hour. One chat per account and one account per chat: a chat already linked elsewhere is refused, and linking from a
+  new chat moves the link. Unlinking deletes the chat id and its live-message ids. Conftest starts
+  `SPIX_TELEGRAM_BOT` and `SPIX_TELEGRAM_BOT_TOKEN` empty. 10 tests.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.

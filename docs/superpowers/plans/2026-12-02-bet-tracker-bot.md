@@ -30,7 +30,7 @@ enforces it); the owner alone on the Mac until the server move.
 
 | # | Task | Status | Commits | Tests |
 |---|---|---|---|---|
-| 1 | Link store: `Index/telegram_bot.db`, one-time codes (hashed, 10 minutes, single use), links, live-message ids | In progress | | |
+| 1 | Link store: `Index/telegram_bot.db`, one-time codes (hashed, 10 minutes, single use), links, live-message ids | Done | f60300f.. | 10 passed |
 | 2 | Website routes `/api/telegram` (status, new link, unlink) behind `SPIX_TELEGRAM_BOT`, mounted in `api.py` | Not started | | |
 | 3 | Telegram client: the Bot API calls the bot needs, errors sorted into short kinds, the token never in any text | Not started | | |
 | 4 | Commands and buttons: /start with a code, /bets, /settings, /pause, /resume, /unlink, /help, mute | Not started | | |
