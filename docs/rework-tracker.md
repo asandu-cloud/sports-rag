@@ -4921,6 +4921,19 @@ diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec
   Replayed in a scratch folder, the hook tries to send from the 5th fault. Today's state reads `"alerted": true` at
   14:23 (23 checks, 21 `history_error`). The worker's log shows no failed delivery since 3 Nov. So one message a day
   most likely reached the owner's Telegram from 21 Nov; there is no record to prove it for earlier days. Not a bug.
+- *The code (2 Dec, 15:05, first check after the merge):* `OddsPapiError status 403 code RESTRICTED_ACCESS` on
+  `/v4/historical-odds` (fixture 1584489, both requests). OddsPapi refuses our key the price history; it is not a
+  rate limit or a timeout. Their terms allow ending access at any time without notice (tracker, 19 Oct). The true
+  close reads the same endpoint, and its last stored success is 22 Nov 19:46, so Pinnacle's true close has most
+  likely not been recorded since.
+  - No code-only fix brings it back. Live odds (billable) would need one request per match with a pick: 513
+    matches over 21 active days since 3 Nov, about 24 a day, so about 730 a month against the free 250 (about 50
+    of which go to fixture lists). They do not fit.
+  - Options: (1) the owner checks the OddsPapi account and asks them why, optionally after one free
+    `/v4/account` call (0 quota, owner's OK); (2) a paid plan (Normal tier about 5,000 requests a month, priced
+    per bookmaker, tracker 20 Oct); (3) confirm the price from API-Football's own odds at the 60-minute read
+    instead. (1) and (2) restore stage 4 as approved. (3) changes how Value picks are checked, so it is a change
+    to published picks and needs its own stage week.
 
 ## How to resume in a new session
 
