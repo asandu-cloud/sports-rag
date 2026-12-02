@@ -35,7 +35,7 @@ enforces it); the owner alone on the Mac until the server move.
 | 3 | Telegram client: the Bot API calls the bot needs, errors sorted into short kinds, the token never in any text | Done | c4dabd3.. | 7 passed |
 | 4 | Commands and buttons: /start with a code, /bets, /settings, /pause, /resume, /unlink, /help, mute | Done | f0efd2a.. | 15 passed |
 | 5 | Sender: the outbox to chats, live-message edits, pacing under Telegram's limits, blocked bot handling | Done | cd66a9b.. | 13 passed |
-| 6 | The bot job: long polling loop, `--once`, `--check`, off switch; no launchd install | In progress | | |
+| 6 | The bot job: long polling loop, `--once`, `--check`, off switch; no launchd install | Done | c053b32.. | 8 passed |
 
 ### 1. Link store (`Scripts/web_app/telegram_links.py`)
 - Tables `links` (account id, chat id, linked at; one chat per account and one account per chat), `link_codes`

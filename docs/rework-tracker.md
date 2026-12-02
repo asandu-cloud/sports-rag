@@ -5067,6 +5067,16 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
   `stop_delivery` called, and the member's other messages that round left dropped. A refused message: failed
   `bad_request`, and the round goes on. Rate limit, network, server or a refused token: the message stays queued and
   the round ends, with Telegram's wait. Pacing: 1.1 s between messages to one chat, at most 20 a second. 13 tests.
+- *Task 6, the bot job (`web_app/telegram_bot/runner.py`; `PYTHONPATH=Scripts .venv/bin/python -m web_app.telegram_bot
+  [--once | --check]`).* Off unless `SPIX_TELEGRAM_BOT` is on (exits 0). No token: exits 2 naming the setting, never a
+  value. Each cycle long-polls Telegram for up to 5 s, answers the commands, then sends one round of the outbox. The
+  update offset is saved after each update, so a failing one is skipped, not repeated. Rate limited: waits Telegram's
+  time; network or server trouble: 2, 4, 8… up to 60 s; a refused token stops the job (exit 3). `--check` makes one
+  `getMe` call and prints only the bot's name, for the owner once the token is in `.env`. No launchd file: the
+  orchestrator adds one when the owner says so. 8 tests.
+  - **Still to do before members:** the owner creates the bot with BotFather and adds `SPIX_TELEGRAM_BOT_TOKEN=<token>`
+    (and, if the username is not `SpixTrackerBot`, `SPIX_TELEGRAM_BOT_USERNAME=<name>`) to `.env`; a launchd job;
+    "Open in Spix" buttons once the site has a public address; the privacy policy (cyber's GDPR work) names the chat id.
 
 ## How to resume in a new session
 
