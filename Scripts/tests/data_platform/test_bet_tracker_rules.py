@@ -31,10 +31,10 @@ def test_cards_use_spix_count_yellow_1_red_2_at_most_3_per_player():
 
     events = [card(10, 1, 7), card(30, 1, 7, "Red Card"),          # second yellow: 1 + 2 = 3
               card(40, 2, 8, "Red Card"),                            # straight red: 2
-              card(50, 2, 9), card(60, 2, None),                     # a card with no player is not counted
+              card(50, 2, 9), card(60, 2, None),                     # a card with no player id still counts
               card(95, 1, 10)]                                       # extra time is not counted
     state = match_state(row(status="ET", minute=95, events=events))
-    assert state["cards"] == (3, 3)
+    assert state["cards"] == (3, 4)
 
 
 def test_stoppage_time_counts_and_a_cancelled_red_comes_off():

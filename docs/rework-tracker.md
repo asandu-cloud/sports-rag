@@ -4998,6 +4998,24 @@ hold until the owner says go; the frontend starts with mockups.
     is graded on the tracker's first answer.
 
   10 tests.
+- *Task 6, replay (`Scripts/ops/bet_tracker_replay.py`).* The method:
+  - **What it replays:** the 20 latest finished domestic matches with stored events (29 Nov to 1 Dec), fed minute
+    by minute through the real tracker on a scratch file.
+  - **Legs:** 13 per match, every update on.
+  - **Corners:** spread evenly over the minutes, because live corners are not stored.
+  - **Reference:** final grades are checked against `home_wins.grade` on the stored full-time score and corners.
+  - **Database:** it reads `platform.db` once, inside `data_access()`.
+
+  **Result: 220 of 220 graded legs agree.** Cards have no stored reference on Spix's count. Own goals: the event's
+  team is the team the goal counts for, which matches the stored scores. Two fixes came out of it, each with a test
+  that failed first:
+  - a handicap or result leg whose margin fell when the other side scored got a "correction" (Ipswich +0.25 at
+    Coventry). Corrections on a falling count are now for goals, cards, corners and both teams to score only;
+  - the feed booked a player with no id (Espanyol v Getafe, 11'). Such a card now counts as its own player, where it
+    used to be skipped.
+
+  The report is written to the folder given with `--out`, never committed. 2 replay tests (they passed at once: they
+  pin the tool, not new behaviour).
 
 ## How to resume in a new session
 

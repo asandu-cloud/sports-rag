@@ -124,3 +124,12 @@ def test_hold_and_summary():
     assert quiet_now(paused, NOW) and not quiet_now(paused, datetime(2026, 12, 5, 18, 1, tzinfo=timezone.utc))
     text = summary_text([{"kind": "won"}, {"kind": "won"}, {"kind": "lost"}, {"kind": "full_time"}])
     assert "2 legs won" in text and "1 lost" in text and "/bets" in text
+
+
+def test_a_handicap_or_result_moving_against_the_side_is_not_a_correction():
+    from data_platform.services.bet_tracker_messages import compose
+
+    away = dict(market="spreads", side="away", line=0.25, label="Wolves +0.25", needed=None)
+    messages = compose(bet(leg(**away, count=0, score=(0, 0))), bet(leg(**away, count=-1, score=(1, 0))),
+                       mode="every")
+    assert [m["kind"] for m in messages] == ["progress"]

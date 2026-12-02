@@ -6,6 +6,8 @@ Quarter lines are two half-stakes (``asian_outcome``). Cards are counted as Spix
 (``yellow_1_red_2_max_3_per_player``): yellow 1, red 2, at most 3 per player, players only. Live, the count comes
 from the events feed, so a card shown to a player who never came on still counts here.
 
+A card whose player has no id counts as its own player.
+
 A leg is decided early only when no later event can change it: an Over already won, an Under already lost, both teams
 to score once both have scored. Each answer is counted from scratch, so a goal ruled out or a red card cancelled
 lowers the count and reopens the leg. Pure functions: no provider calls, no database.
@@ -83,15 +85,16 @@ def _card_points(events: Any) -> Optional[Dict[Tuple[str, str], int]]:
     if not isinstance(events, list):
         return None
     points: Dict[Tuple[str, str], int] = {}
-    for item in events:
+    for index, item in enumerate(events):
         if not isinstance(item, Mapping):
             continue
         elapsed = _count((item.get("time") or {}).get("elapsed"))
         team = (item.get("team") or {}).get("id")
         player = (item.get("player") or {}).get("id")
-        if elapsed is None or elapsed > 90 or team is None or player is None:
+        if elapsed is None or elapsed > 90 or team is None:
             continue
-        key = (str(team), str(player))
+        # The feed sometimes books a player without an id (Espanyol v Getafe, 30 Nov): that card counts on its own.
+        key = (str(team), str(player) if player is not None else f"unnamed-{index}")
         kind, detail = str(item.get("type") or ""), str(item.get("detail") or "").strip().lower()
         if kind == "Card" and detail == "yellow card":
             points[key] = points.get(key, 0) + 1

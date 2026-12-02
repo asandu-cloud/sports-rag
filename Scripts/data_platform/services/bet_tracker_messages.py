@@ -140,7 +140,7 @@ def compose(before: Mapping[str, Any], after: Mapping[str, Any], *, mode: str,
                 _key(leg["id"], "cant_follow"))
             continue
         if state == "live" and leg.get("count") is not None and was.get("count") is not None:
-            if leg["count"] < was["count"]:
+            if leg["count"] < was["count"] and leg["market"] in ("goals", "cards", "corners", "btts"):
                 add("correction", "progress",
                     f"↩ Correction · {_match(leg)}\n{leg['label']} is back to {_count_words(leg)}{_spix_count(leg)}.",
                     _key(leg["id"], "down", leg["count"]))
