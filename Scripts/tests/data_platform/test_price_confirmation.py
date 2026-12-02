@@ -360,3 +360,47 @@ def test_a_repriced_pinnacle_priced_pick_takes_pinnacles_price_now_at_the_bookma
     assert decision["model_probability"] == pytest.approx(now_under)
     assert decision["expected_value"] == pytest.approx(now_under * 1.98 - 1)
     assert decision["value_edge"] == pytest.approx(now_under - betano_fair)
+
+
+SECRET = "apiKey=SECRET-KEY-123"
+
+
+class Raising(Client):
+    """A client whose price histories fail with ``error``; its text carries a key, as a requests error's URL does."""
+
+    def __init__(self, error, **kw):
+        super().__init__({}, **kw)
+        self.error = error
+
+    def fresh(self, path, **params):
+        self.calls.append(("fresh", path, params))
+        raise self.error
+
+
+def _network_error():
+    error = oddspapi.OddsPapiError("/v4/historical-odds", None, None, code="ConnectionError")
+    error.args = (f"Max retries exceeded with url: /v4/historical-odds?{SECRET}",)
+    return error
+
+
+@pytest.mark.parametrize("error, expected", [
+    (oddspapi.OddsPapiError("/v4/historical-odds", 403, {"error": {"code": "PLAN_REQUIRED", "message": SECRET}}),
+     {"kind": "OddsPapiError", "status": 403, "code": "PLAN_REQUIRED"}),
+    (oddspapi.OddsPapiError("/v4/historical-odds", 429, None), {"kind": "OddsPapiError", "status": 429, "code": None}),
+    (_network_error(), {"kind": "OddsPapiError", "status": None, "code": "ConnectionError"}),
+    (oddspapi.BudgetExceeded(f"budget reached {SECRET}"), {"kind": "BudgetExceeded", "status": None, "code": None}),
+])
+def test_a_failed_history_records_what_failed_and_never_the_message(error, expected, caplog):
+    """D142: the history's failure is kept (class, HTTP status, OddsPapi code) so the next cycle shows the cause."""
+    caplog.set_level("WARNING")
+    out = confirm([result()], Raising(error))
+    assert record(out[0])["reason"] == "history_error" and record(out[0])["error"] == expected
+    assert SECRET not in str(out) and "SECRET" not in caplog.text
+    assert "history_error" in caplog.text and str(expected["status"] or expected["code"] or expected["kind"]) in caplog.text
+
+
+def test_a_failed_fixture_list_records_what_failed_too(caplog):
+    caplog.set_level("WARNING")
+    [out] = confirm([result()], Client({}, failing={"/v4/fixtures"}))
+    assert record(out)["error"] == {"kind": "OddsPapiError", "status": 503, "code": "UNAVAILABLE"}
+    assert "fixture_list_error" in caplog.text

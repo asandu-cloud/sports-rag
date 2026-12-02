@@ -4909,6 +4909,18 @@ diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec
 - *To settle it:* (a) record the error's code and HTTP status in `price_confirmation` (a code change; no extra
   request, since the worker makes these calls anyway, and no pick changes), or (b) one free `/v4/historical-odds`
   call for an upcoming match, owner's OK (0 of the quota).
+- *(a) built (2 Dec, backend; the orchestrator approved it, no pick changes):* a failed OddsPapi request now leaves
+  `error: {kind, status, code}` on the pick's `price_confirmation` record (`history_error` and `fixture_list_error`),
+  plus one warning line in the worker's log. Only the error's class name, HTTP status and OddsPapi code are kept, never
+  its text, because a `requests` error's text holds the URL and so the key. A code that is not a plain word is
+  dropped. `_histories` now also catches `BudgetExceeded`, so it reads as `history_error` instead of breaking the read.
+  6 new tests, including that a key in the error's text never reaches the record or the log.
+- *The alert did not stay silent (2 Dec).* `Index/ops-alerts/oddspapi.json` is the OddsPapi quota alert. The price
+  check's alert is `price-confirmation.json`, which keeps only today. In the stored reads the rule (at least 5 faults,
+  and most of the day's checks) held every day from 21 Nov (for example 24 Nov: 133 of 151; 29 Nov: 220 of 275).
+  Replayed in a scratch folder, the hook tries to send from the 5th fault. Today's state reads `"alerted": true` at
+  14:23 (23 checks, 21 `history_error`). The worker's log shows no failed delivery since 3 Nov. So one message a day
+  most likely reached the owner's Telegram from 21 Nov; there is no record to prove it for earlier days. Not a bug.
 
 ## How to resume in a new session
 
