@@ -250,7 +250,10 @@ on it. The Discord bot still runs the old engine until A7.
     - the corners figure uses the bookmakers' average, as goals do (D141, waiting for the owner's merge and restart).
 - **No Value pick published since 18 Nov (D142, found 2 Dec).** Every pick the selector chose from 20 Nov failed the
   price check before publication, almost all with an OddsPapi `history_error`, and the check fails closed. Most
-  likely is not affected. No alert fired. The backend is diagnosing it read-only.
+  likely is not affected. A daily Telegram alert most likely went out from 21 Nov; the owner was asked whether it
+  arrived. The backend ruled out the quota, the key and the network. The likeliest cause is that OddsPapi stopped
+  serving pre-kickoff history around 18 Nov. From 2 Dec each failed check records OddsPapi's error class, HTTP status
+  and code, and the fix follows from what it shows.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
