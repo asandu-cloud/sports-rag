@@ -5060,6 +5060,13 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
   bets; a group gets a refusal. A button acts only on the pressing chat's own account, and a mute only on its own
   bet. A test checks no reply mentions odds, prices, cash-out, bookmakers or "unlucky". "Open in Spix" waits for a
   public address. 15 tests.
+- *Task 5, sender (`web_app/telegram_bot/sender.py`).* Reads the outbox only through the tracker's store. A ping is a
+  new message with sound. A bet's first live message is sent silently with a Mute (or Unmute) button and its id kept
+  in `telegram_bot.db`; later ones edit it, an unchanged edit counts as sent, and a live message that is gone is sent
+  again. No linked chat: failed `not_linked`. Blocked bot or deleted chat: failed `blocked`, the link removed,
+  `stop_delivery` called, and the member's other messages that round left dropped. A refused message: failed
+  `bad_request`, and the round goes on. Rate limit, network, server or a refused token: the message stays queued and
+  the round ends, with Telegram's wait. Pacing: 1.1 s between messages to one chat, at most 20 a second. 13 tests.
 
 ## How to resume in a new session
 
