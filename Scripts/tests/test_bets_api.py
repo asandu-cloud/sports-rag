@@ -93,7 +93,7 @@ def test_free_accounts_track_one_bet_at_a_time(site):
     first = site.post("/api/bets", json=slip()).json()
     response = site.post("/api/bets", json=slip())
     assert response.status_code == 403 and response.json()["detail"]["kind"] == "limit"
-    assert site.delete(f"/api/bets/{first['id']}").json()["status"] == "stopped"
+    assert site.delete(f"/api/bets/{first['id']}").json()["deleted"] is True
     assert site.post("/api/bets", json=slip()).status_code == 201
     site.who["user"] = PAID
     for _ in range(3):
@@ -135,3 +135,21 @@ def test_the_bet_page_lists_its_updates(site):
     updates = site.get(f"/api/bets/{bet['id']}").json()["updates"]
     assert [(u["kind"], u["text"]) for u in updates] == [("won", "✓ Leg won · Liverpool v Sunderland")]
     assert updates[0]["at"]
+
+
+def test_stopping_a_bet_before_any_kickoff_removes_it(site):
+    """The slip's switch turns tracking on and off before the bet is placed (frontend, owner's option B, 2 Dec)."""
+    bet = site.post("/api/bets", json=slip()).json()
+    response = site.delete(f"/api/bets/{bet['id']}")
+    assert response.json() == {"id": bet["id"], "deleted": True}
+    assert site.get(f"/api/bets/{bet['id']}").status_code == 404 and site.get("/api/bets").json()["bets"] == []
+
+
+def test_stopping_a_bet_after_kickoff_keeps_it_as_stopped(site):
+    from data_platform.services.bet_tracker_store import Store
+
+    bet = site.post("/api/bets", json=slip()).json()
+    store = Store()
+    store.update_leg(bet["legs"][0]["id"], state="live", match_status="1H", minute=3)
+    store.close()
+    assert site.delete(f"/api/bets/{bet['id']}").json()["status"] == "stopped"

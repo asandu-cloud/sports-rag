@@ -167,6 +167,23 @@ class Store:
                 (_stamp(now), _stamp(now), bet_id, str(user_id))).rowcount
         return changed == 1
 
+    def delete_unstarted(self, user_id: str, bet_id: int) -> bool:
+        """Removes a bet none of whose matches has kicked off, with its legs and messages; False when one has (it is
+        then stopped instead) or the bet is not the account's."""
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+            owned = self.conn.execute("SELECT 1 FROM tracked_bets WHERE id = ? AND user_id = ?",
+                                      (bet_id, str(user_id))).fetchone()
+            started = self.conn.execute(
+                "SELECT 1 FROM tracked_legs WHERE bet_id = ? AND (state != 'waiting' "
+                "OR COALESCE(match_status, 'NS') NOT IN ('NS', 'TBD', 'PST'))", (bet_id,)).fetchone()
+            if not owned or started:
+                return False
+            self.conn.execute("DELETE FROM outbox WHERE bet_id = ?", (bet_id,))
+            self.conn.execute("DELETE FROM tracked_legs WHERE bet_id = ?", (bet_id,))
+            self.conn.execute("DELETE FROM tracked_bets WHERE id = ?", (bet_id,))
+        return True
+
     def finish_bet(self, bet_id: int, *, now: Optional[datetime] = None) -> None:
         with self.conn:
             self.conn.execute("UPDATE tracked_bets SET status = 'finished', updated_at = ?, finished_at = ? "

@@ -6,13 +6,10 @@ plan describes are queued in an outbox for the Telegram bot (cyber) to send.
 **Spec:** the plan "Bet tracker on Telegram" (frontend, 1 Dec 2026): https://claude.ai/artifact/KTVRQbk6N1ZJ3vcS8nDfz4.
 This file covers its backend phases 1 and 2. Cyber builds the bot (phase 3), the frontend the screens (phase 4).
 
-**Owner to confirm** (the plan's six proposals, taken as working defaults on 2 Dec while the owner was away):
-1. Spix's markets only: result, handicap, goals, both teams to score, corners, cards.
-2. Free accounts track 1 bet at a time, paid unlimited.
-3. Default setting: decisions only (leg won or lost, full time, bet finished, corrections).
-4. The bot's name: open (cyber, owner).
-5. A daily cap of 2,000 API-Football requests, an owner alert at 80%.
-6. The owner alone on the Mac now; members after the server move.
+**Owner's decisions** (2 Dec evening): Spix's markets only; free 1 bet at a time, paid unlimited; decisions only by
+default ("every update" only when a member turns it on); the bot is SpixTracker (`@SpixTrackerBot` or similar); a cap of
+2,000 requests a day with an alert at 80%, kept as the setting `SPIX_BET_TRACKER_DAILY_CAP` since it changes as Spix
+scales; the owner alone on the Mac until the server move.
 
 ## Global constraints
 

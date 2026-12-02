@@ -4941,9 +4941,15 @@ matches live and Telegram tells them when a leg is won or lost. Backend plan:
 `docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`. Changes no published pick; `SPIX_BET_TRACKER` off; messages
 go to an outbox and the log only (no Telegram send, no launchd install, no restart). Cyber builds the bot and is on
 hold until the owner says go; the frontend starts with mockups.
-- **Owner to confirm** (the plan's proposals, used as working defaults): Spix's markets only; free 1 bet at a time,
-  paid unlimited; decisions only by default; the bot's name open; 2,000 API-Football requests a day, alert at 80%; the
-  owner alone on the Mac until the server move.
+- **The owner's decisions (2 Dec evening, through the orchestrator):**
+  1. Spix's markets only.
+  2. A free account tracks 1 bet at a time; paid is unlimited.
+  3. Decisions only by default. "Every update" is on only when a member turns it on.
+  4. The bot is named SpixTracker. Its username must end in "bot", e.g. `@SpixTrackerBot`; the owner creates it with
+     BotFather later.
+  5. 2,000 API-Football requests a day for now, with an alert at 80%. The cap is the setting
+     `SPIX_BET_TRACKER_DAILY_CAP`, not a constant, and it will change as Spix scales.
+  6. The owner alone on the Mac for now; members after the server move.
 - *Task 1, leg rules (`services/bet_tracker_rules.py`).* Counted from scratch on each `/fixtures` answer: 90-minute
   goals (`score.fulltime` once extra time starts), cards on Spix's count from the events (yellow 1, red 2, at most 3
   per player, players only, minutes up to 90 with stoppage time, a cancelled red taken off), corners from the
@@ -5016,6 +5022,13 @@ hold until the owner says go; the frontend starts with mockups.
 
   The report is written to the folder given with `--out`, never committed. 2 replay tests (they passed at once: they
   pin the tool, not new behaviour).
+- *Fixes after the owner picked the screens (2 Dec).*
+  - **The slip's switch:** it turns tracking on and off before a bet is placed (option B), so `DELETE` now removes a
+    bet none of whose matches has kicked off, with its messages, and answers `{id, deleted: true}`. Once a match
+    has started, the bet is stopped and kept, as before.
+  - **The live message:** it starts at the first kickoff, as the plan says, instead of when the bet is saved.
+
+  2 tests.
 
 ## How to resume in a new session
 

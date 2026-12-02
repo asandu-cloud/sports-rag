@@ -177,3 +177,12 @@ def test_switch():
     from data_platform.services import bet_tracker
 
     assert bet_tracker.enabled() is False  # the tests pin it off
+
+
+def test_the_live_message_starts_at_the_first_kickoff(setup):
+    store, feed, tracker, _, _ = setup
+    tracker.cycle(KICKOFF - timedelta(minutes=30))
+    assert store.pending_messages(100) == []
+    feed.rows["99"] = answer(status="1H", minute=1)
+    tracker.cycle(KICKOFF + timedelta(minutes=1))
+    assert [m["kind"] for m in store.pending_messages(100)] == ["live"]

@@ -229,11 +229,14 @@ def change(bet_id: int, body: PatchBody, user: Optional[Dict[str, Any]] = Depend
 
 @router.delete("/{bet_id}")
 def stop(bet_id: int, user: Optional[Dict[str, Any]] = Depends(get_current_user)):
-    """Stops following the bet; it stays in the member's list as stopped."""
+    """Stops following the bet. One whose matches have not kicked off is removed (the slip's switch turns tracking
+    on and off before the bet is placed); otherwise it stays in the member's list as stopped."""
     user = _member(user)
     store = _store()
     try:
         _owned(store, user, bet_id)
+        if store.delete_unstarted(str(user["id"]), bet_id):
+            return {"id": bet_id, "deleted": True}
         store.stop_bet(str(user["id"]), bet_id)
         return _with_updates(store, store.get_bet(str(user["id"]), bet_id))
     finally:

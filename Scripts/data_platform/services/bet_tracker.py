@@ -187,7 +187,8 @@ class Tracker:
             return 0
         queued = 0
         text = messages.live_text(after, now=now)
-        if self.store.queue(user, after["id"], "live", text, key=messages.live_key(after["id"], text), live=True,
+        started = any(leg["state"] != "waiting" for leg in after["legs"])  # the live message starts at kickoff
+        if started and self.store.queue(user, after["id"], "live", text, key=messages.live_key(after["id"], text), live=True,
                             now=now):
             queued += 1
         if after["muted"]:
