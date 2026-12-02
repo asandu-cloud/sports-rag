@@ -923,6 +923,188 @@ function renderFixtureSearch(hits, query, { now = new Date(), active = 0 } = {})
   return groups.map((group, g) => `<div class="fx-group" role="group" aria-labelledby="fixtureSearchDay${g}"><p class="fx-day" id="fixtureSearchDay${g}">${esc(group.day)}</p>${group.rows.join('')}</div>`).join('') + foot;
 }
 
+// ----- Bet tracker (D143 phase 4): the slip's "Follow these legs" switch and the Tracked page -----
+// Everything drawn from bet-tracker.v1 (/api/bets). No price, payout or bookmaker link is ever shown here.
+const TRACKER_COUNTED = ['goals', 'corners', 'cards'];
+const trackerUnit = (market, n) => ({ goals: n === 1 ? 'goal' : 'goals', corners: n === 1 ? 'corner' : 'corners', cards: n === 1 ? 'card' : 'cards' }[market]);
+const trackerLondon = (iso, options) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/London', ...options });
+const trackerKickoff = iso => (iso ? `${trackerLondon(iso, { weekday: 'short' })} ${trackerLondon(iso, { hour: '2-digit', minute: '2-digit' })}` : '');
+const trackerScore = leg => (leg.score && leg.score.home != null && leg.score.away != null ? `${leg.score.home}–${leg.score.away}` : '');
+
+function trackerLegChip(leg) {
+  const status = leg.match_status;
+  const at = status === 'HT' ? 'HT' : leg.minute != null ? `${leg.minute}'` : '';
+  const chip = (cls, words) => `<span class="tk-chip ${cls}">${esc(words)}</span>`;
+  switch (leg.state) {
+    case 'live': return chip('live', at ? `Live · ${at}` : 'Live');
+    case 'won': return chip('won', 'Won');
+    case 'lost': return chip('lost', 'Lost');
+    case 'half_won': return chip('won', 'Half won');
+    case 'half_lost': return chip('lost', 'Half lost');
+    case 'stake_back': return chip('back', 'Stake back');
+    case 'void': return chip('back', 'Void');
+    case 'unknown': return chip('unknown', "Can't follow");
+    default: return chip('waiting', status === 'PST' ? 'Postponed' : trackerKickoff(leg.kickoff));
+  }
+}
+
+// A box for each goal, corner or card an Over needs, filled as they come; for an Under, the room it has and the one
+// that loses it. A live leg with no count yet gets empty, greyed boxes: never a 0 the feed has not sent.
+function trackerLegMeter(leg) {
+  if (!TRACKER_COUNTED.includes(leg.market) || !Number.isFinite(leg.needed) || leg.needed < 1 || leg.needed > 40) return '';
+  const boxes = leg.needed;
+  if (leg.count == null) {
+    if (leg.state !== 'live') return '';
+    return `<div class="tk-meter wait" aria-hidden="true">${'<i></i>'.repeat(boxes)}</div>`;
+  }
+  let html = '';
+  if (leg.side === 'under') {
+    for (let i = 0; i < leg.needed - 1; i++) html += `<i${i < leg.count ? ' class="f"' : ''}></i>`;
+    html += '<i class="x"></i>';
+    return `<div class="tk-meter under${leg.state === 'lost' ? ' lost' : ''}" aria-hidden="true">${html}</div>`;
+  }
+  for (let i = 0; i < leg.needed; i++) html += `<i${i < leg.count ? ' class="f"' : ''}></i>`;
+  return `<div class="tk-meter${leg.state === 'lost' ? ' lost' : ''}" aria-hidden="true">${html}</div>`;
+}
+
+function trackerLegLine(leg) {
+  const score = trackerScore(leg);
+  const tail = score ? ` · ${score}` : '';
+  // A leg decided before full time keeps the figures of that moment: said with its minute, never as the final ones.
+  const early = leg.state !== 'live' && leg.match_status !== 'FT' && leg.minute != null && ['1H', 'HT', '2H', 'ET', 'BT'].includes(leg.match_status);
+  if (leg.note) return esc(leg.note);
+  if (leg.state === 'waiting') return `Kicks off ${esc(trackerKickoff(leg.kickoff))}. Spix starts counting at kickoff.`;
+  if (leg.state === 'unknown') return "Spix can't follow this leg.";
+  if (TRACKER_COUNTED.includes(leg.market)) {
+    if (leg.count == null) return leg.state === 'live' ? `Waiting for the first ${trackerUnit(leg.market, 2)} figures${tail}` : esc(score);
+    if (leg.state === 'live') {
+      if (leg.side === 'under') {
+        const room = leg.needed - 1 - leg.count;
+        return `<b>${leg.count} so far</b> · wins at ${leg.needed - 1} or fewer, ${room} to spare${tail}`;
+      }
+      const left = leg.needed - leg.count;
+      return `<b>${leg.count} of ${leg.needed}</b> · ${left} more ${trackerUnit(leg.market, left)} wins it${tail}`;
+    }
+    const needed = leg.side === 'under' ? `needed ${leg.needed - 1} or fewer` : `needed ${leg.needed}`;
+    if (early) return `<b>${leg.count} ${trackerUnit(leg.market, leg.count)}</b> by ${leg.minute}' · ${needed}`;
+    return `<b>${leg.count} ${trackerUnit(leg.market, leg.count)}</b> · ${needed}${tail}`;
+  }
+  if (leg.market === 'btts' && leg.state === 'live' && score) {
+    const side = leg.side === 'no' ? null : !leg.score.home ? leg.home_team : !leg.score.away ? leg.away_team : null;
+    return `<b>${esc(score)}</b>${side ? ` · ${esc(side)} need a goal` : ''}`;
+  }
+  if (!score) return '';
+  return leg.state === 'live' ? `<b>${esc(score)}</b>` : `<b>${esc(score)}</b> ${early ? `at ${leg.minute}'` : 'at full time'}`;
+}
+
+function renderTrackerLeg(leg) {
+  const scored = leg.market === 'btts' && leg.state === 'live' && leg.score && leg.score.home != null
+    ? `<div class="tk-btts"><span${leg.score.home ? ' class="y"' : ''}>${esc(leg.home_team)} ${leg.score.home ? '✓' : '·'}</span><span${leg.score.away ? ' class="y"' : ''}>${esc(leg.away_team)} ${leg.score.away ? '✓' : '·'}</span></div>`
+    : '';
+  const line = trackerLegLine(leg);
+  return `<div class="tk-leg"><div class="tk-leg-top"><div><p class="tk-fx">${esc(leg.home_team)} v ${esc(leg.away_team)}</p>`
+    + `<p class="tk-pick">${esc(leg.label)}</p></div>${trackerLegChip(leg)}</div>${trackerLegMeter(leg)}${scored}`
+    + (line ? `<p class="tk-line">${line}</p>` : '') + '</div>';
+}
+
+function trackerBetSummary(bet) {
+  const s = bet.summary || {};
+  const muted = bet.muted ? ' · muted' : '';
+  if (bet.status === 'stopped') return `Stopped${s.won ? ` · ${s.won} won` : ''}`;
+  if (bet.status === 'finished') return s.lost ? `Lost · ${s.won} of ${s.legs} legs won` : `Won · all ${s.legs} legs`;
+  const started = (bet.legs || []).some(l => l.state !== 'waiting');
+  if (!started) return `Waiting · ${s.legs} ${s.legs === 1 ? 'leg' : 'legs'}${muted}`;
+  return (s.won ? `${s.won} won · ` : '') + `${s.open} open${muted}`;
+}
+
+// The name a bet gets when the member leaves the field empty: the first kickoff's day in London, "night" from 17:00.
+function trackerDefaultName(kickoffs) {
+  const first = (kickoffs || []).filter(Boolean).map(k => new Date(k)).filter(d => !Number.isNaN(d.getTime())).sort((a, b) => a - b)[0];
+  if (!first) return 'My bet';
+  const day = first.toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'long' });
+  const hour = Number(first.toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hour12: false }));
+  return hour >= 17 ? `${day} night` : day;
+}
+
+function trackerError(data, status) {
+  if (status === 0) return { kind: 'offline', message: "Spix couldn't be reached. Check your connection and try again." };
+  const detail = data?.detail;
+  if (detail && typeof detail === 'object' && !Array.isArray(detail) && detail.message) return { kind: detail.kind || 'error', message: detail.message };
+  return { kind: 'error', message: "Spix couldn't follow this bet. Please try again." };
+}
+
+// The slip's legs as /api/bets wants them, or null when one can't be followed (the older lists carry no market).
+function trackerSlipLegs(legs) {
+  if (!legs?.length) return null;
+  const out = [];
+  for (const l of legs) {
+    if (!l.leg?.market || !/^[0-9]{1,12}$/.test(String(l.fixtureId || ''))) return null;
+    const m = l.match || {};
+    out.push({ event_id: String(l.fixtureId), market: l.leg.market, side: l.leg.side, line: l.leg.line ?? null,
+      home_team: m.home ?? null, away_team: m.away ?? null, kickoff: m.kickoff ?? null, league: m.league ?? null });
+  }
+  return out;
+}
+
+// The slip's row: a switch, then the name field once following.
+function trackerSlipRow(state) {
+  const on = Boolean(state.on);
+  const blocked = state.blocked === 'old';
+  const sub = blocked ? "Bets with legs from the older lists can't be followed."
+    : on ? `Updates ${state.telegram ? 'on Telegram and ' : ''}on the <button type="button" class="tk-link" data-tk-open>Tracked</button> page`
+    : state.telegram ? 'Spix counts each leg and messages you on Telegram.' : 'Spix keeps count on the Tracked page.';
+  const name = on && state.bet
+    ? `<label class="tk-name"><span>Name this bet <em>(optional)</em></span><input id="trackerName" type="text" maxlength="60" autocomplete="off" value="${esc(state.bet.name || '')}" data-tk-name="${esc(state.bet.id)}"></label>`
+    : '';
+  const error = state.error ? `<p class="tk-error" role="alert">${esc(state.error.message)}</p>` : '';
+  return `<div class="tk-row-top"><span class="tk-row-words"><span class="tk-row-title">${on ? 'Following these legs' : 'Follow these legs'}</span>`
+    + `<span class="tk-row-sub">${sub}</span></span>`
+    + `<button type="button" class="tk-switch" role="switch" aria-checked="${on}" aria-label="Follow these legs"${blocked ? ' disabled' : ''}${state.busy ? ' aria-busy="true"' : ''} data-tk-switch></button></div>`
+    + name + error;
+}
+
+function renderTrackerActions(bet, options) {
+  if (bet.status !== 'tracking') return '';
+  if (options.confirmStop === bet.id) {
+    return `<div class="tk-actions"><span>Stop following ${esc(bet.name || 'this bet')}?</span>`
+      + `<button type="button" class="tk-btn" data-tk-stop-yes="${bet.id}">Stop</button><button type="button" class="tk-btn quiet" data-tk-stop-no>Keep</button></div>`;
+  }
+  return '<div class="tk-actions">'
+    + (options.telegram ? `<button type="button" class="tk-btn quiet" data-tk-mute="${bet.id}" aria-pressed="${Boolean(bet.muted)}">${bet.muted ? 'Unmute' : 'Mute'}</button>` : '')
+    + `<button type="button" class="tk-btn quiet" data-tk-rename="${bet.id}">Rename</button>`
+    + `<button type="button" class="tk-btn quiet" data-tk-stop="${bet.id}">Stop following</button></div>`;
+}
+
+const trackerTally = bet => `<span class="tk-tally" aria-hidden="true">${(bet.legs || []).map(l => `<i class="${['won', 'half_won'].includes(l.state) ? 'won' : ['lost', 'half_lost'].includes(l.state) ? 'lost' : l.state === 'live' ? 'live' : ''}"></i>`).join('')}</span>`;
+
+function renderTrackerBet(bet, options = {}) {
+  const title = options.renaming === bet.id
+    ? `<form class="tk-rename" data-tk-rename-form="${bet.id}"><input type="text" maxlength="60" value="${esc(bet.name || '')}" aria-label="Bet name"><button type="submit" class="tk-btn">Save</button></form>`
+    : `<h3 class="tk-bet-name">${esc(bet.name || 'My bet')}</h3>`;
+  return `<article class="tk-bet" data-tk-bet="${bet.id}"><header class="tk-bet-head"><div>${title}<p class="tk-bet-sub">${esc(trackerBetSummary(bet))}</p></div>${trackerTally(bet)}</header>`
+    + (bet.legs || []).map(renderTrackerLeg).join('') + renderTrackerActions(bet, options) + '</article>';
+}
+
+function renderTrackerList(bets, selectedId) {
+  return bets.map(bet => `<button type="button" class="tk-row${bet.id === selectedId ? ' on' : ''}" data-tk-select="${bet.id}"${bet.id === selectedId ? ' aria-current="true"' : ''}>`
+    + `<span><span class="tk-row-name">${esc(bet.name || 'My bet')}</span><span class="tk-row-meta">${esc(trackerBetSummary(bet))}</span></span>${trackerTally(bet)}</button>`).join('');
+}
+
+function renderTrackerDetail(bet, options = {}) {
+  const updates = (bet.updates || []).slice().reverse();
+  const feed = updates.length
+    ? `<section class="tk-feed"><h4>Updates so far</h4><ul>${updates.map(u => `<li><time datetime="${esc(u.at)}">${esc(trackerLondon(u.at, { hour: '2-digit', minute: '2-digit' }))}</time><span>${esc(u.text)}</span></li>`).join('')}</ul></section>`
+    : '';
+  return renderTrackerBet(bet, options) + feed;
+}
+
+function renderTrackerEmpty(view, signedIn) {
+  if (!signedIn) return '<div class="tk-empty"><p>Sign in to see the bets you follow.</p><button type="button" class="tk-btn" data-tk-login>Sign in</button></div>';
+  return view === 'finished'
+    ? '<div class="tk-empty"><p>No finished bets yet. A bet moves here once its last match ends.</p></div>'
+    : '<div class="tk-empty"><p>Nothing followed right now. Placed a bet? Turn on "Follow these legs" in the slip and Spix keeps count of each leg here.</p></div>';
+}
+
 // ----- End of pure render helpers -----
 
 function showToast(msg, type = 'info') {
@@ -1102,17 +1284,17 @@ const router = {
     auth._updateUI();
     const ready = page === 'app' ? (tab === 'research'
       ? customElements.whenDefined('spix-research').then(() => document.querySelector('spix-research').showRoute(next.researchRoute || 'players', { backToBoard: Boolean(next.fromBoard) }))
-      : tab === 'assistant' ? window.spixAssistant.show() : appModule.init()) : Promise.resolve();
+      : tab === 'assistant' ? window.spixAssistant.show() : tab === 'tracked' ? window.spixTracker.show() : appModule.init()) : Promise.resolve();
     if (tab === 'research') appModule.researchRoute = next.researchRoute || 'players';
     appModule.currentTab = tab;
-    const viewId = { fixtures: 'viewFixtures', 'best-bets': 'viewBestBets', research: 'viewResearch', assistant: 'viewAssistant', match: 'viewMatch' }[tab];
+    const viewId = { fixtures: 'viewFixtures', 'best-bets': 'viewBestBets', research: 'viewResearch', assistant: 'viewAssistant', tracked: 'viewTracked', match: 'viewMatch' }[tab];
     document.querySelectorAll('.app-view').forEach(el => el.classList.toggle('hidden', el.id !== viewId));
     document.querySelectorAll('[data-view]').forEach(el => {
       const active = el.dataset.view === tab;
       el.classList.toggle('active', active);
       if (active) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
-    const url = page === 'app' ? '/app' + (tab === 'best-bets' ? '#best-bets' : tab === 'research' ? '#research/' + next.researchRoute : tab === 'assistant' ? '#assistant' : '') : '/';
+    const url = page === 'app' ? '/app' + (tab === 'best-bets' ? '#best-bets' : tab === 'research' ? '#research/' + next.researchRoute : tab === 'assistant' ? '#assistant' : tab === 'tracked' ? '#tracked' : '') : '/';
     if (!restored) history[previous ? 'pushState' : 'replaceState'](next, '', url + (previous ? '' : location.search));
     const view = document.getElementById(page === 'app' ? viewId : 'landingPage');
     ui.enter(view, restored ? -1 : 1);
@@ -1223,6 +1405,7 @@ const auth = {
     if (loginBtn) loginBtn.classList.toggle('hidden', !onLanding || Boolean(this._user));
     if (badge) badge.classList.toggle('hidden', !onLanding || !this._user);
     window.spixAssistant?.onAuth(); // D93: the Research Assistant asks again when someone signs in or out
+    window.spixTracker?.onAuth(); // D143: the tracker too
     if (!this._user) return;
     if (avatar) {
       if (this._user.avatar_url) {
@@ -1416,7 +1599,7 @@ const slip = {
       }
     }
     this.legs = this.legs.filter(l => !replaced.includes(l));
-    this.legs.push({ key, fixture, fixtureId, pick, odds, market, leg, grid: options.grid || null });
+    this.legs.push({ key, fixture, fixtureId, pick, odds, market, leg, grid: options.grid || null, match: options.match || null });
     this.notice = '';
     this._render();
     this._update();
@@ -1521,6 +1704,7 @@ const slip = {
     const bar = document.getElementById('slipMobileBar');
     if (bar) bar.classList.toggle('hidden', n === 0);
     this.researchBar();
+    globalThis.spixTracker?.onSlipChange(); // D143; globalThis so the slip also runs outside a browser (tests)
   },
 
   _calcPayout() {
@@ -1697,6 +1881,277 @@ const assistant = {
 window.spixAssistant = assistant;
 assistant.bind();
 assistant.refresh();
+
+// ----- Bet tracker (D143 phase 4) -----
+// The slip's "Follow these legs" switch. It shows only while /api/bets answers (404 while SPIX_BET_TRACKER is off).
+// Turning it on follows the slip's legs as they are. If a leg is then added or removed before any kickoff, the bet is
+// replaced (DELETE removes a bet whose matches have not started). Once a match has kicked off, or the slip is cleared,
+// the slip lets go of the bet, which stays on the Tracked page.
+const tracker = {
+  enabled: false,
+  telegram: false,
+  bet: null,        // the bet the slip's switch follows, as the API returned it
+  followed: '',     // the slip's legs it was made from
+  busy: false,
+  error: null,
+  _signedIn: null,
+
+  _headers(json = false) {
+    const headers = json ? { 'Content-Type': 'application/json' } : {};
+    const token = auth.getToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return headers;
+  },
+
+  async _call(method, path = '', body) {
+    try {
+      const response = await fetch('/api/bets' + path, { method, headers: this._headers(body !== undefined),
+        body: body === undefined ? undefined : JSON.stringify(body) });
+      return { response, data: await response.json().catch(() => null) };
+    } catch (e) {
+      return { response: { ok: false, status: 0 }, data: null };
+    }
+  },
+
+  async refresh() {
+    this._signedIn = auth.isLoggedIn();
+    let enabled = false;
+    let live = null;
+    try {
+      const response = await fetch('/api/bets?status=tracking', { headers: this._headers() });
+      enabled = response.status !== 404;
+      if (response.ok) live = (await response.json())?.bets || [];
+    } catch (e) { /* stays hidden */ }
+    let telegram = false;
+    if (enabled && this._signedIn) {
+      try {
+        const response = await fetch('/api/telegram', { headers: this._headers() });
+        if (response.ok) telegram = Boolean((await response.json())?.linked);
+      } catch (e) { /* no Telegram wording */ }
+    }
+    this.enabled = enabled;
+    this.telegram = telegram;
+    if (!this._signedIn) { this.bet = null; this.followed = ''; }
+    document.documentElement.dataset.tracker = enabled ? 'on' : 'off';
+    this._count(live);
+    this.renderSlip();
+  },
+
+  _count(live) {
+    const el = document.getElementById('trackedCount');
+    if (!el) return;
+    el.textContent = live?.length ? String(live.length) : '';
+    el.classList.toggle('hidden', !live?.length);
+  },
+
+  // ----- The Tracked page -----
+  view: 'tracking',
+  bets: null,
+  selected: null,
+  renaming: null,
+  confirmStop: null,
+  pageError: null,
+  _timer: null,
+
+  show() {
+    this.renaming = null;
+    this.confirmStop = null;
+    return this.load();
+  },
+
+  async load() {
+    clearTimeout(this._timer);
+    if (!auth.isLoggedIn()) { this.bets = null; this.renderPage(); return; }
+    const { response, data } = await this._call('GET', '');
+    if (response.ok) { this.bets = data?.bets || []; this.pageError = null; }
+    else if (response.status === 401) this.bets = null;
+    else this.pageError = trackerError(data, response.status);
+    this._count((this.bets || []).filter(b => b.status === 'tracking'));
+    if (this.bet) this.bet = (this.bets || []).find(b => b.id === this.bet.id && b.status === 'tracking') || this.bet;
+    this.renderPage();
+    // Every 60 s while the page is open and a bet is still followed, the pace the tracker reads matches.
+    if ((this.bets || []).some(b => b.status === 'tracking')) {
+      this._timer = setTimeout(() => { if (appModule.currentTab === 'tracked' && !document.hidden && this.renaming === null) this.load(); else this._timer = null; }, 60000);
+    }
+  },
+
+  _shown() {
+    const bets = (this.bets || []).filter(b => (this.view === 'tracking' ? b.status === 'tracking' : b.status !== 'tracking'));
+    return this.view === 'tracking' ? bets : bets.sort((a, b) => String(b.finished_at || b.updated_at).localeCompare(String(a.finished_at || a.updated_at)));
+  },
+
+  renderPage() {
+    const body = document.getElementById('trackedBody');
+    if (!body) return;
+    document.querySelectorAll('[data-tk-view]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.tkView === this.view)));
+    const live = (this.bets || []).filter(b => b.status === 'tracking').length;
+    document.getElementById('trackedTabLive').textContent = live ? `Live · ${live}` : 'Live';
+    const error = this.pageError ? `<p class="tk-error" role="alert">${esc(this.pageError.message)}</p>` : '';
+    if (this.bets === null) { body.innerHTML = error + renderTrackerEmpty(this.view, auth.isLoggedIn()); return; }
+    const bets = this._shown();
+    if (!bets.length) { body.innerHTML = error + renderTrackerEmpty(this.view, true); return; }
+    if (!bets.some(b => b.id === this.selected)) this.selected = bets[0].id;
+    const options = { telegram: this.telegram, renaming: this.renaming, confirmStop: this.confirmStop };
+    const chosen = bets.find(b => b.id === this.selected);
+    // Desktop: the list beside the chosen bet and its updates. Phone: every bet open, one under the other.
+    body.innerHTML = error
+      + `<div class="tk-split"><nav class="tk-list" aria-label="Bets">${renderTrackerList(bets, this.selected)}</nav>`
+      + `<div class="tk-detail">${renderTrackerDetail(chosen, options)}</div></div>`
+      + `<div class="tk-stack">${bets.map(b => renderTrackerBet(b, options)).join('')}</div>`;
+    const input = body.querySelector('.tk-rename input');
+    if (input && input.getClientRects().length) input.focus();
+    else body.querySelectorAll('.tk-rename input').forEach(i => { if (i.getClientRects().length) i.focus(); });
+  },
+
+  async _patch(id, change) {
+    const { response, data } = await this._call('PATCH', `/${id}`, change);
+    if (!response.ok) this.pageError = trackerError(data, response.status);
+    await this.load();
+  },
+
+  async stop(id) {
+    this.confirmStop = null;
+    const { response, data } = await this._call('DELETE', `/${id}`);
+    if (!response.ok && response.status !== 404) this.pageError = trackerError(data, response.status);
+    if (this.bet?.id === id) { this.bet = null; this.followed = ''; this.renderSlip(); }
+    await this.load();
+  },
+
+  bindPage() {
+    const view = document.getElementById('viewTracked');
+    if (!view) return;
+    view.addEventListener('click', event => {
+      const t = event.target.closest('[data-tk-view], [data-tk-select], [data-tk-rename], [data-tk-mute], [data-tk-stop], [data-tk-stop-yes], [data-tk-stop-no], [data-tk-login]');
+      if (!t) return;
+      const id = key => Number(t.dataset[key]);
+      if (t.dataset.tkView) { this.view = t.dataset.tkView; this.confirmStop = null; this.renaming = null; this.renderPage(); }
+      else if (t.dataset.tkSelect) { this.selected = id('tkSelect'); this.confirmStop = null; this.renaming = null; this.renderPage(); }
+      else if (t.dataset.tkRename) { this.renaming = id('tkRename'); this.confirmStop = null; this.renderPage(); }
+      else if (t.dataset.tkMute) this._patch(id('tkMute'), { muted: t.getAttribute('aria-pressed') !== 'true' });
+      else if (t.dataset.tkStopYes) this.stop(id('tkStopYes'));
+      else if (t.dataset.tkStop) { this.confirmStop = id('tkStop'); this.renaming = null; this.renderPage(); }
+      else if (t.hasAttribute('data-tk-stop-no')) { this.confirmStop = null; this.renderPage(); }
+      else auth.showLoginModal();
+    });
+    view.addEventListener('submit', event => {
+      const form = event.target.closest('[data-tk-rename-form]');
+      if (!form) return;
+      event.preventDefault();
+      const betId = Number(form.dataset.tkRenameForm);
+      const bet = (this.bets || []).find(b => b.id === betId);
+      const name = form.querySelector('input').value.trim() || trackerDefaultName((bet?.legs || []).map(l => l.kickoff));
+      this.renaming = null;
+      this._patch(betId, { name });
+    });
+    view.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && (this.renaming !== null || this.confirmStop !== null)) { this.renaming = null; this.confirmStop = null; this.renderPage(); }
+    });
+  },
+
+  onAuth() {
+    if (this._signedIn !== null && auth.isLoggedIn() !== this._signedIn) {
+      this.refresh();
+      if (appModule.currentTab === 'tracked') this.load();
+    }
+  },
+
+  _slipKey(legs) { return legs ? JSON.stringify(legs.map(l => [l.event_id, l.market, l.side, l.line])) : ''; },
+  _started(bet) { return (bet?.legs || []).some(l => l.state !== 'waiting' || Date.parse(l.kickoff) <= Date.now()); },
+
+  async follow() {
+    if (!auth.isLoggedIn()) { auth.showLoginModal(); return; }
+    const legs = trackerSlipLegs(slip.legs);
+    if (!legs || this.busy) return;
+    this.busy = true;
+    this.error = null;
+    this.renderSlip();
+    const name = trackerDefaultName(legs.map(l => l.kickoff));
+    const { response, data } = await this._call('POST', '', { name, legs });
+    this.busy = false;
+    if (response.ok && data?.id != null) {
+      this.bet = data;
+      this.followed = this._slipKey(legs);
+    } else {
+      this.error = trackerError(data, response.status);
+      if (response.status === 401) auth.showLoginModal();
+    }
+    this.renderSlip();
+  },
+
+  async unfollow() {
+    if (!this.bet || this.busy) return;
+    this.busy = true;
+    this.error = null;
+    this.renderSlip();
+    const { response, data } = await this._call('DELETE', `/${this.bet.id}`);
+    this.busy = false;
+    if (response.ok || response.status === 404) { this.bet = null; this.followed = ''; }
+    else this.error = trackerError(data, response.status);
+    this.renderSlip();
+  },
+
+  async rename(value) {
+    if (!this.bet) return;
+    const legs = this.bet.legs || [];
+    const name = value.trim() || trackerDefaultName(legs.map(l => l.kickoff));
+    if (name === this.bet.name) return;
+    const { response, data } = await this._call('PATCH', `/${this.bet.id}`, { name });
+    if (response.ok && data?.id != null) this.bet = data;
+    else this.error = trackerError(data, response.status);
+    this.renderSlip();
+  },
+
+  // The slip changed: replace an unstarted bet with the new legs, or let a started one go.
+  async onSlipChange() {
+    if (!this.enabled) return;
+    if (!this.bet || this.busy) { this.renderSlip(); return; }
+    const legs = trackerSlipLegs(slip.legs);
+    if (this._slipKey(legs) === this.followed) { this.renderSlip(); return; }
+    // An emptied slip (the bet placed, the slip cleared) or a started bet: the slip lets go and the bet stays followed.
+    if (!legs || this._started(this.bet)) { this.bet = null; this.followed = ''; this.renderSlip(); return; }
+    const name = this.bet.name;
+    await this.unfollow();
+    if (this.bet) return;
+    this.busy = true;
+    this.renderSlip();
+    const { response, data } = await this._call('POST', '', { name, legs });
+    this.busy = false;
+    if (response.ok && data?.id != null) { this.bet = data; this.followed = this._slipKey(legs); }
+    else this.error = trackerError(data, response.status);
+    this.renderSlip();
+  },
+
+  renderSlip() {
+    const el = document.getElementById('trackerSlip');
+    if (!el) return;
+    const show = this.enabled && slip.legs.length > 0;
+    el.classList.toggle('hidden', !show);
+    if (!show) { el.innerHTML = ''; return; }
+    const typing = document.activeElement?.id === 'trackerName' ? document.activeElement.value : null;
+    const blocked = !this.bet && !trackerSlipLegs(slip.legs) ? 'old' : null;
+    el.innerHTML = trackerSlipRow({ on: Boolean(this.bet), bet: this.bet, telegram: this.telegram, busy: this.busy, error: this.error, blocked });
+    el.classList.toggle('on', Boolean(this.bet));
+    if (typing !== null) {
+      const input = document.getElementById('trackerName');
+      if (input) { input.value = typing; input.focus(); }
+    }
+  },
+
+  bind() {
+    const el = document.getElementById('trackerSlip');
+    if (!el) return;
+    el.addEventListener('click', event => {
+      if (event.target.closest('[data-tk-switch]')) { if (this.bet) this.unfollow(); else this.follow(); }
+      else if (event.target.closest('[data-tk-open]') && document.getElementById('viewTracked')) { if (slip.open) slip.toggle(); app.switchTab('tracked'); }
+    });
+    el.addEventListener('change', event => { if (event.target.id === 'trackerName') this.rename(event.target.value); });
+    el.addEventListener('keydown', event => { if (event.target.id === 'trackerName' && event.key === 'Enter') event.target.blur(); });
+  },
+};
+window.spixTracker = tracker;
+tracker.bind();
+tracker.bindPage();
+tracker.refresh();
 
 document.getElementById('slipStake').addEventListener('input', () => slip._calcPayout());
 slip._render();
@@ -3099,6 +3554,7 @@ const appModule = {
       fixtureId: f.id,
       leg: { market: leg.market, side: leg.side, line: leg.line, chance: leg.chance, worth: leg.worth ?? null },
       grid: block.score_grid || null,
+      match: { home: f.home, away: f.away, kickoff: f.kickoff || null, league: f.league || null },
     });
   },
 
@@ -3259,6 +3715,7 @@ document.addEventListener('research-add-leg', event => {
   slip.add(`${fixture.home} vs ${fixture.away}`, leg.label, leg.typical_price ?? null, recsMarketName(leg.market), {
     fixtureId: String(fixture.event_id),
     leg: { market: leg.market, side: leg.side, line: leg.line, chance: leg.chance, worth: leg.worth ?? null },
+    match: { home: fixture.home, away: fixture.away, kickoff: fixture.kickoff || null, league: fixture.league || null },
   });
 });
 
@@ -3270,7 +3727,7 @@ const initialPath = window.location.pathname.replace(/\/+$/, '') || '/';
 const initialAnchor = initialPath === '/app' ? '' : location.hash;
 appModule._previewOn(); // D84: remember ?preview= before the first page change drops the query
 router.go(initialPath === '/app' ? 'app' : 'landing',
-  location.hash.startsWith('#research') ? 'research' : location.hash === '#best-bets' ? 'best-bets' : location.hash === '#assistant' ? 'assistant' : 'fixtures', null,
+  location.hash.startsWith('#research') ? 'research' : location.hash === '#best-bets' ? 'best-bets' : location.hash === '#assistant' ? 'assistant' : location.hash === '#tracked' ? 'tracked' : 'fixtures', null,
   location.hash.startsWith('#research/') ? location.hash.slice('#research/'.length) : 'players');
 
 if (initialAnchor && document.getElementById(initialAnchor.slice(1))) {
