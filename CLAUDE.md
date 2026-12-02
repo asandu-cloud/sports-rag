@@ -273,8 +273,15 @@ on it. The Discord bot still runs the old engine until A7.
     the tracker job (`python -m Scripts.data_platform bet-tracker`), `/api/bets`, and a replay tool that agrees with
     the reel's grades on 220 of 220 legs. Off: `SPIX_BET_TRACKER` unset, so the routes answer 404 and the job exits.
     `Scripts/ops/bet_tracker.plist.template` is not installed. Messages go to a log only.
-  - Still to build: the bot (cyber), the screens with mockups first (frontend). Plan:
-    `docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`.
+  - Bot merged 2 Dec (cyber a8be482, phase 3): Telegram linking with hashed one-time codes in
+    `Index/telegram_bot.db`, `/api/telegram` routes, the commands, and a sender that reads the tracker's outbox through
+    its Store. Off: `SPIX_TELEGRAM_BOT` unset. The token is never logged. Before a real test, the owner creates the
+    bot with BotFather and adds `SPIX_TELEGRAM_BOT_TOKEN=<token>` to `.env`. Check it with
+    `PYTHONPATH=Scripts .venv/bin/python -m web_app.telegram_bot --check`. No launchd file yet.
+  - Owner's screen choices (2 Dec): a switch in the slip, the "Tracked" tab with legs open and meters, an optional
+    name (empty falls back to the day), and the void note "Called off: most bookmakers void this leg."
+  - Still to build: the screens (frontend, waits for the owner's go). Plans:
+    `docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`, `docs/superpowers/plans/2026-12-02-bet-tracker-bot.md`.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
