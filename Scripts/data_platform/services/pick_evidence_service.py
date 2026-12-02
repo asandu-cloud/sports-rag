@@ -160,12 +160,11 @@ class History:
 
 
 def _corners(canonical_results) -> Optional[float]:
-    from ..fair_prices import _results
+    from ..recommendations import corners_figure
 
     results = canonical_results if isinstance(canonical_results, Sequence) and not isinstance(
         canonical_results, (str, bytes)) else []
-    value = ((_results(results).get("corners") or {}).get("projection") or {}).get("value")
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return corners_figure(r for r in results if isinstance(r, Mapping))
 
 
 class PickEvidence:

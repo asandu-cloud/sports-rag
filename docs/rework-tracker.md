@@ -4852,6 +4852,33 @@ board, and a heavy download day (the first run after D138, a long weekend) no lo
   known worktree errors. Golden check: no changes across 54 fixtures. No migration, no `.env` line, no website
   restart: the next scheduled refresh picks it up.
 
+**D141 — The corners figure comes from the bookmakers' lines, as goals do (1 Dec; backend, owner approved D137's
+proposal 4).** The Most likely corners "why" line, the story's `corners_expected` and the match figures (`metrics.corners`,
+the Research Area's match view) showed Spix's statistical corners number, which is not anchored to the market. They now
+show the average the bookmakers' corners lines imply. Display only: no pick, chance or price changes (golden check
+unchanged).
+- *How:* under the full market anchor (live since 3 Nov), each corners read stores every half line's consensus fair
+  chance of Over (`context.market_anchor.lines`, D35). `match_read_metrics.market_corners` finds the average whose count
+  distribution, with the read's own spread (its variance over its mean), comes closest to those chances (4 ms a read).
+  `metrics.corners` then says `"source": "market"`, as goals do.
+- *Which case applies:* the market figure whenever the read holds at least one priced half line. Spix's statistical
+  number stays only where none exists: reads made before 3 Nov, and reads made before the bookmakers open corners
+  (usually 1–2 days before kickoff). Those keep the old figure, with its season and recent baselines and no `source`.
+- *Before/after on real prices:* the 54 golden fixtures (17–18 Oct), replayed under today's live switches without the
+  database. All 54 have lines. The market figure averages 0.23 corners above the statistical one, with large single
+  gaps: Eredivisie 1552191 6.8 → 10.7; SuperLig 1584430 6.8 → 9.1; LaLiga 1570416 7.5 → 9.3; Championship 1563207
+  12.9 → 11.0; EPL 1557430 10.5 → 10.2. Ipswich v Aston Villa (28 Nov) and recent reads wait for the gate to reopen
+  (marker since 1 Dec 16:15).
+- The briefing's fact pack gets the market figure too, without the season and recent baselines, as for goals.
+- Cards are built when served, so after the merge every stored read shows the new figure once the website restarts.
+  Before-kickoff copies already saved keep theirs.
+- *Speed (orchestrator review):* a served board card asks for the figure three times (the metrics panel twice, the
+  block once), about 12 ms a card. Each set of lines is now fitted once per website process and kept (up to 4,096).
+  On the 54 golden cards: 231 ms the first time a board is served, then 5 ms a refresh. New reads are fitted as they
+  arrive. The board's real endpoint is to be timed on 28 Nov once the gate reopens.
+- 6 new tests (`test_corners_market_figure.py`). Suite: 3,299 passed, plus the 3 known worktree errors. Golden check:
+  no changes across 54 fixtures.
+
 **D142 — No Value pick published since 18 Nov: the price check fails (2 Dec; orchestrator finding, backend to
 diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec) is identical to 23 Nov's.
 - `published_recommendations`: the last release was on 18 Nov. From 19 Nov every Match Read is `no_bet`, about 1,300
@@ -4894,6 +4921,19 @@ diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec
   Replayed in a scratch folder, the hook tries to send from the 5th fault. Today's state reads `"alerted": true` at
   14:23 (23 checks, 21 `history_error`). The worker's log shows no failed delivery since 3 Nov. So one message a day
   most likely reached the owner's Telegram from 21 Nov; there is no record to prove it for earlier days. Not a bug.
+- *The code (2 Dec, 15:05, first check after the merge):* `OddsPapiError status 403 code RESTRICTED_ACCESS` on
+  `/v4/historical-odds` (fixture 1584489, both requests). OddsPapi refuses our key the price history; it is not a
+  rate limit or a timeout. Their terms allow ending access at any time without notice (tracker, 19 Oct). The true
+  close reads the same endpoint, and its last stored success is 22 Nov 19:46, so Pinnacle's true close has most
+  likely not been recorded since.
+  - No code-only fix brings it back. Live odds (billable) would need one request per match with a pick: 513
+    matches over 21 active days since 3 Nov, about 24 a day, so about 730 a month against the free 250 (about 50
+    of which go to fixture lists). They do not fit.
+  - Options: (1) the owner checks the OddsPapi account and asks them why, optionally after one free
+    `/v4/account` call (0 quota, owner's OK); (2) a paid plan (Normal tier about 5,000 requests a month, priced
+    per bookmaker, tracker 20 Oct); (3) confirm the price from API-Football's own odds at the 60-minute read
+    instead. (1) and (2) restore stage 4 as approved. (3) changes how Value picks are checked, so it is a change
+    to published picks and needs its own stage week.
 
 ## How to resume in a new session
 
