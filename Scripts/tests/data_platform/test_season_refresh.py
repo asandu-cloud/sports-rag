@@ -27,8 +27,8 @@ def test_default_plan_refreshes_every_public_domestic_league_in_both_active_path
 
     plan = build_refresh_plan(season=2026, competitions=codes)
     assert [stage.name for stage in plan] == [
+        "legacy_model_refresh",  # first, before the board's gate (D140)
         "platform_incremental_sync",
-        "legacy_model_refresh",
         "platform_feature_snapshots",
         "canonical_feature_snapshots",
         "canonical_kb_enqueue",
@@ -37,13 +37,13 @@ def test_default_plan_refreshes_every_public_domestic_league_in_both_active_path
         "platform_health",
     ]
 
-    platform_sync = plan[0].command
+    platform_sync = plan[1].command
     assert ("--competition", *DEFAULT_DOMESTIC_COMPETITIONS) == platform_sync[
         platform_sync.index("--competition"):platform_sync.index("--season")
     ]
     assert platform_sync[platform_sync.index("--season") + 1] == "2026"
 
-    legacy = plan[1].command
+    legacy = plan[0].command
     legacy_leagues = legacy[legacy.index("--league") + 1:legacy.index("--normalize")]
     assert legacy_leagues == DOMESTIC_COMPETITIONS
     assert "--normalize" in legacy

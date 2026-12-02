@@ -19,7 +19,7 @@ import os
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple
@@ -103,6 +103,11 @@ class SeasonRefreshReport:
 
 Runner = Callable[..., object]
 
+# Stages that never touch the platform database run before refresh-season takes the board's gate, so the board and
+# the Match Read worker keep working through them (D140). The legacy step writes Output/, the normalized files, the
+# referee files (each swapped in whole) and the document store (one transaction per 1,000 documents).
+OUTSIDE_GATE = frozenset({"legacy_model_refresh"})
+
 
 def current_season_year(today: Optional[date] = None) -> int:
     """Return the API-Football season start year for the current campaign."""
@@ -147,7 +152,9 @@ def build_refresh_plan(
     Every normal stage must finish before the next one begins.  In particular,
     feature snapshots are imported only after the legacy feature engineering
     output has been rebuilt, and health is checked only after both paths have
-    had a chance to update.
+    had a chance to update.  The legacy step comes first: it downloads from the
+    provider itself and never reads the platform database, so it runs before
+    the board's gate is taken (``OUTSIDE_GATE``, D140).
     """
     if season < 2000 or season > 2100:
         raise ValueError(f"Invalid season year: {season}")
@@ -162,18 +169,6 @@ def build_refresh_plan(
     legacy_codes = tuple(code for code in codes if code not in GENERIC_DOMESTIC_COMPETITIONS)
     generic_codes = tuple(code for code in codes if code in GENERIC_DOMESTIC_COMPETITIONS)
     plan: List[RefreshStage] = []
-
-    if sync_platform:
-        plan.append(RefreshStage(
-            name="platform_incremental_sync",
-            description="Update canonical fixtures, results, and raw input archive.",
-            command=(
-                py, "-m", "Scripts.data_platform", "refresh",
-                "--competition", *codes_args,
-                "--season", str(season),
-                "--lookback-days", str(lookback_days),
-            ),
-        ))
 
     if legacy_codes:
         legacy_command: List[str] = [
@@ -194,6 +189,18 @@ def build_refresh_plan(
                 "Saved ML models are preserved; candidate training is a separate operation."
             ),
             command=tuple(legacy_command),
+        ))
+
+    if sync_platform:
+        plan.append(RefreshStage(
+            name="platform_incremental_sync",
+            description="Update canonical fixtures, results, and raw input archive.",
+            command=(
+                py, "-m", "Scripts.data_platform", "refresh",
+                "--competition", *codes_args,
+                "--season", str(season),
+                "--lookback-days", str(lookback_days),
+            ),
         ))
 
     if build_platform_features and legacy_codes:
@@ -406,8 +413,20 @@ def execute_refresh_plan(
     return report
 
 
-def run_refresh_season(args, *, runner: Runner = subprocess.run) -> SeasonRefreshReport:
-    """Translate CLI arguments into the concrete plan and run it."""
+def _joined(outside: SeasonRefreshReport, inside: SeasonRefreshReport) -> SeasonRefreshReport:
+    """One report for a run split around the board's gate, in the order the stages ran."""
+    return replace(inside, started_at=outside.started_at, stages=outside.stages + inside.stages,
+                   warnings=outside.warnings + inside.warnings, succeeded=outside.succeeded and inside.succeeded,
+                   failed_stage=outside.failed_stage or inside.failed_stage,
+                   next_action=outside.next_action if outside.failed_stage else inside.next_action)
+
+
+def run_refresh_season(args, *, runner: Runner = subprocess.run, phase: str = "all") -> SeasonRefreshReport:
+    """Translate CLI arguments into the concrete plan and run it.
+
+    ``phase`` splits the plan around the board's gate (D140): "outside" runs only ``OUTSIDE_GATE``, "inside" the
+    rest, joined with ``args.outside_report`` when the outside phase ran; "all" runs the whole plan in order.
+    """
     season = args.season if args.season is not None else current_season_year()
     competitions = resolve_competitions(
         args.competition,
@@ -423,13 +442,19 @@ def run_refresh_season(args, *, runner: Runner = subprocess.run) -> SeasonRefres
         retrain_ml=False,  # --skip-training remains a backwards-compatible no-op.
         build_platform_features=not args.skip_platform_features,
     )
-    return execute_refresh_plan(
+    if phase == "outside":
+        plan = [stage for stage in plan if stage.name in OUTSIDE_GATE]
+    elif phase == "inside":
+        plan = [stage for stage in plan if stage.name not in OUTSIDE_GATE]
+    report = execute_refresh_plan(
         plan,
         season=season,
         competitions=competitions,
         dry_run=args.dry_run,
         runner=runner,
     )
+    outside = getattr(args, "outside_report", None)
+    return _joined(outside, report) if phase == "inside" and outside is not None else report
 
 
 def report_json(report: SeasonRefreshReport) -> str:
