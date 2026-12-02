@@ -4935,6 +4935,101 @@ diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec
     instead. (1) and (2) restore stage 4 as approved. (3) changes how Value picks are checked, so it is a change
     to published picks and needs its own stage week.
 
+**D143 — Bet tracker on Telegram: backend build (2 Dec; owner asked for it, D-number from the orchestrator).**
+The frontend's plan (1 Dec, https://claude.ai/artifact/KTVRQbk6N1ZJ3vcS8nDfz4): a member saves a bet, Spix follows its
+matches live and Telegram tells them when a leg is won or lost. Backend plan:
+`docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`. Changes no published pick; `SPIX_BET_TRACKER` off; messages
+go to an outbox and the log only (no Telegram send, no launchd install, no restart). Cyber builds the bot and is on
+hold until the owner says go; the frontend starts with mockups.
+- **The owner's decisions (2 Dec evening, through the orchestrator):**
+  1. Spix's markets only.
+  2. A free account tracks 1 bet at a time; paid is unlimited.
+  3. Decisions only by default. "Every update" is on only when a member turns it on.
+  4. The bot is named SpixTracker. Its username must end in "bot", e.g. `@SpixTrackerBot`; the owner creates it with
+     BotFather later.
+  5. 2,000 API-Football requests a day for now, with an alert at 80%. The cap is the setting
+     `SPIX_BET_TRACKER_DAILY_CAP`, not a constant, and it will change as Spix scales.
+  6. The owner alone on the Mac for now; members after the server move.
+- *Task 1, leg rules (`services/bet_tracker_rules.py`).* Counted from scratch on each `/fixtures` answer: 90-minute
+  goals (`score.fulltime` once extra time starts), cards on Spix's count from the events (yellow 1, red 2, at most 3
+  per player, players only, minutes up to 90 with stoppage time, a cancelled red taken off), corners from the
+  statistics (unknown without them or after extra time). An Over is won early and an Under lost early only once
+  `asian_outcome` says so outright; a half win at a quarter line waits. Both teams to score is decided when both
+  have scored; result and handicap only at full time. Corners wait for settled statistics. Postponed waits; called
+  off is void with "check your bookmaker". 22 tests.
+- *Task 2, the store (`services/bet_tracker_store.py`).* `Index/bet_tracker.db` (WAL; `SPIX_BET_TRACKER_DB` overrides
+  the path, and the tests point it at a temporary folder). Bets and legs read back as `bet-tracker.v1`, only for their
+  own account. The outbox has a unique key per change, so the same change seen twice is queued once. Of a bet's live
+  messages only the newest is handed out. Held messages (mute, pause, quiet hours) wait for one summary. A failure is
+  recorded as a short code, never as text. Settings default to decisions only. The tests pin `SPIX_BET_TRACKER` off.
+  9 tests.
+- *Task 3, messages (`services/bet_tracker_messages.py`).* Between two readings of a bet:
+  - **Decisions only (the default):** a leg won or lost early ("won whatever happens next"), full time with that
+    match's legs and the bet's record, the bet finished, a correction when a decided leg reopens, and "can't follow"
+    once.
+  - **Every update:** adds progress ("3 of 4. 1 more needed.", or the score) and a correction when a count goes down.
+  - **One poll, one notification:** a poll's pings for one bet go out as one message. The live message lists every
+    leg, kickoffs in London time, and gets a new key only when its text changes.
+  - **Held pings:** pause and quiet hours hold them, then one summary follows.
+  - **Wording:** cards say "on Spix's count". A test checks that no message mentions odds, prices, cash-out,
+    bookmakers or "unlucky".
+
+  9 tests.
+- *Task 4, the tracker job (`services/bet_tracker.py`, `python -m Scripts.data_platform bet-tracker`).*
+  - **What it asks:** a cycle every 30 s. A match is followed from 5 minutes before kickoff while one of its legs is
+    undecided, at most once a minute, 20 matches to a `/fixtures?ids=` request (the live status's own request).
+  - **Grading:** corners are graded once two polls after full time agree. A match with no answer 6 hours after
+    kickoff is closed as "Spix lost track of this match".
+  - **Cap:** its own, `SPIX_BET_TRACKER_DAILY_CAP` (default 2,000). The owner is told at 80% and at the cap.
+  - **Delivery:** a muted bet gets only its silent live message. A blocked bot (`stop_delivery`) drops whatever was
+    waiting. Every queued message is also written to the log. Errors are logged by type only.
+  - **Off by default:** with `SPIX_BET_TRACKER` off the command exits at once. `--db <file>` runs it on a scratch
+    file for a dry run.
+  - **launchd:** `Scripts/ops/bet_tracker.plist.template` (under `caffeinate -i`, restarted only after a crash) is
+    not installed.
+
+  12 tests.
+- *Task 5, routes (`web_app/routers/bets.py`, mounted in `api.py`).* 404 while `SPIX_BET_TRACKER` is off; signing in
+  is required.
+  - **The routes:** `POST /api/bets` saves the slip's legs, and `GET /api/bets` lists bets (`?status=`).
+    `GET/PATCH/DELETE /api/bets/{id}` reads, renames, mutes or stops one bet. `GET/PUT /api/bets/settings` holds the
+    member's settings.
+  - **Refused:** legs Spix can't follow, a duplicate leg, an unknown match and a finished match.
+  - **The match's details:** copied from the stored schedule inside `read_gate()`. While the refresh writes, the
+    slip's own details are used.
+  - **Free and paid:** a free account follows 1 bet at a time, a paid one any number (owner to confirm).
+  - **Updates:** a bet's page lists its messages so far, the frontend's "Updates so far" (asked 2 Dec).
+  - **Ownership:** bets are visible only to their own account.
+  - **Note:** the stored schedule says "NS" until the next morning, so a match finished today is still accepted and
+    is graded on the tracker's first answer.
+
+  10 tests.
+- *Task 6, replay (`Scripts/ops/bet_tracker_replay.py`).* The method:
+  - **What it replays:** the 20 latest finished domestic matches with stored events (29 Nov to 1 Dec), fed minute
+    by minute through the real tracker on a scratch file.
+  - **Legs:** 13 per match, every update on.
+  - **Corners:** spread evenly over the minutes, because live corners are not stored.
+  - **Reference:** final grades are checked against `home_wins.grade` on the stored full-time score and corners.
+  - **Database:** it reads `platform.db` once, inside `data_access()`.
+
+  **Result: 220 of 220 graded legs agree.** Cards have no stored reference on Spix's count. Own goals: the event's
+  team is the team the goal counts for, which matches the stored scores. Two fixes came out of it, each with a test
+  that failed first:
+  - a handicap or result leg whose margin fell when the other side scored got a "correction" (Ipswich +0.25 at
+    Coventry). Corrections on a falling count are now for goals, cards, corners and both teams to score only;
+  - the feed booked a player with no id (Espanyol v Getafe, 11'). Such a card now counts as its own player, where it
+    used to be skipped.
+
+  The report is written to the folder given with `--out`, never committed. 2 replay tests (they passed at once: they
+  pin the tool, not new behaviour).
+- *Fixes after the owner picked the screens (2 Dec).*
+  - **The slip's switch:** it turns tracking on and off before a bet is placed (option B), so `DELETE` now removes a
+    bet none of whose matches has kicked off, with its messages, and answers `{id, deleted: true}`. Once a match
+    has started, the bet is stopped and kept, as before.
+  - **The live message:** it starts at the first kickoff, as the plan says, instead of when the bet is saved.
+
+  2 tests.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.

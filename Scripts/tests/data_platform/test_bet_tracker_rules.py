@@ -1,0 +1,157 @@
+"""D143: the bet tracker's leg rules, on API-Football /fixtures answers."""
+from __future__ import annotations
+
+import pytest
+
+
+def card(minute, team, player, detail="Yellow Card", extra=None):
+    return {"time": {"elapsed": minute, "extra": extra}, "team": {"id": team}, "player": {"id": player},
+            "type": "Card", "detail": detail}
+
+
+def row(status="2H", minute=60, goals=(1, 0), fulltime=(None, None), events=(), corners=(5, 3), stats=True):
+    statistics = []
+    if stats:
+        statistics = [{"team": {"id": 1}, "statistics": [{"type": "Corner Kicks", "value": corners[0]}]},
+                      {"team": {"id": 2}, "statistics": [{"type": "Corner Kicks", "value": corners[1]}]}]
+    return {"fixture": {"id": 99, "date": "2026-12-05T15:00:00+00:00", "status": {"short": status, "elapsed": minute}},
+            "league": {"id": 39},
+            "teams": {"home": {"id": 1, "name": "Everton"}, "away": {"id": 2, "name": "Wolves"}},
+            "goals": {"home": goals[0], "away": goals[1]},
+            "score": {"fulltime": {"home": fulltime[0], "away": fulltime[1]}},
+            "events": list(events), "statistics": statistics}
+
+
+def leg(market, side, line=None):
+    return {"market": market, "side": side, "line": line}
+
+
+def test_cards_use_spix_count_yellow_1_red_2_at_most_3_per_player():
+    from data_platform.services.bet_tracker_rules import match_state
+
+    events = [card(10, 1, 7), card(30, 1, 7, "Red Card"),          # second yellow: 1 + 2 = 3
+              card(40, 2, 8, "Red Card"),                            # straight red: 2
+              card(50, 2, 9), card(60, 2, None),                     # a card with no player id still counts
+              card(95, 1, 10)]                                       # extra time is not counted
+    state = match_state(row(status="ET", minute=95, events=events))
+    assert state["cards"] == (3, 4)
+
+
+def test_stoppage_time_counts_and_a_cancelled_red_comes_off():
+    from data_platform.services.bet_tracker_rules import match_state
+
+    events = [card(90, 1, 7, extra=4), card(70, 2, 8, "Red Card"),
+              {"time": {"elapsed": 72}, "team": {"id": 2}, "player": {"id": 8}, "type": "Var",
+               "detail": "Red card cancelled"}]
+    state = match_state(row(events=events))
+    assert state["cards"] == (1, 0)
+
+
+def test_goals_are_the_90_minute_score_once_extra_time_starts():
+    from data_platform.services.bet_tracker_rules import match_state
+
+    assert match_state(row(status="AET", goals=(3, 2), fulltime=(2, 2)))["goals"] == (2, 2)
+    assert match_state(row(status="2H", goals=(1, 0)))["goals"] == (1, 0)
+    assert match_state(row(status="NS", goals=(None, None)))["goals"] == (None, None)
+
+
+def test_corners_are_unknown_without_statistics_or_after_extra_time():
+    from data_platform.services.bet_tracker_rules import match_state
+
+    assert match_state(row(corners=(6, 4)))["corners"] == (6, 4)
+    assert match_state(row(stats=False))["corners"] == (None, None)
+    assert match_state(row(status="AET", fulltime=(1, 0)))["corners"] == (None, None)
+
+
+@pytest.mark.parametrize("side,line,goals,status,expected", [
+    ("over", 2.5, (2, 1), "2H", "won"),        # decided early: no later event takes a goal away
+    ("over", 2.5, (1, 1), "2H", "live"),
+    ("under", 2.5, (2, 1), "2H", "lost"),
+    ("under", 2.5, (1, 1), "2H", "live"),
+    ("over", 2.75, (2, 1), "2H", "live"),      # half won now, a 4th goal makes it a full win
+    ("over", 1.75, (2, 1), "2H", "won"),
+    ("under", 2.25, (1, 1), "2H", "live"),     # half lost at 2 is not final: it is still a full win at 2
+    ("over", 2.5, (1, 1), "FT", "lost"),
+    ("under", 2.25, (1, 1), "FT", "half_won"),
+    ("over", 2.0, (1, 1), "FT", "stake_back"),
+    ("over", 2.75, (2, 1), "FT", "half_won"),
+    ("over", 2.25, (1, 1), "FT", "half_lost"),
+])
+def test_goal_lines(side, line, goals, status, expected):
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    result = evaluate(leg("goals", side, line), match_state(row(status=status, goals=goals, fulltime=goals)))
+    assert result["state"] == expected
+    assert result["count"] == sum(goals)
+
+
+def test_needed_is_what_an_over_needs_to_win():
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    state = match_state(row(events=[card(10, 1, 7), card(20, 2, 8)]))
+    result = evaluate(leg("cards", "over", 3.5), state)
+    assert (result["state"], result["count"], result["needed"]) == ("live", 2, 4)
+    assert evaluate(leg("cards", "under", 3.5), state)["needed"] is None
+
+
+def test_corners_wait_for_settled_statistics_and_say_when_they_cannot_count():
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    assert evaluate(leg("corners", "over", 9.5), match_state(row(corners=(6, 4))))["state"] == "won"
+    final = match_state(row(status="FT", goals=(1, 0), fulltime=(1, 0), corners=(4, 4)))
+    assert evaluate(leg("corners", "over", 9.5), final, settled=False)["state"] == "live"
+    assert evaluate(leg("corners", "over", 9.5), final, settled=True)["state"] == "lost"
+    missing = evaluate(leg("corners", "over", 9.5), match_state(row(stats=False)))
+    assert missing["state"] == "unknown" and "can't count corners" in missing["note"]
+
+
+def test_btts_result_and_handicap():
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    live = match_state(row(goals=(1, 1)))
+    assert evaluate(leg("btts", "yes"), live)["state"] == "won"
+    assert evaluate(leg("btts", "no"), live)["state"] == "lost"
+    assert evaluate(leg("btts", "no"), match_state(row(goals=(1, 0))))["state"] == "live"
+    assert evaluate(leg("moneyline", "home"), match_state(row(goals=(3, 0))))["state"] == "live"  # never early
+    final = match_state(row(status="FT", goals=(2, 1), fulltime=(2, 1)))
+    assert evaluate(leg("moneyline", "home"), final)["state"] == "won"
+    assert evaluate(leg("moneyline", "draw"), final)["state"] == "lost"
+    assert evaluate(leg("spreads", "home", -1.5), final)["state"] == "lost"
+    assert evaluate(leg("spreads", "home", -1.0), final)["state"] == "stake_back"
+    assert evaluate(leg("spreads", "away", 1.25), final)["state"] == "half_won"
+    assert evaluate(leg("spreads", "away", 0.75), final)["state"] == "half_lost"
+
+
+def test_not_started_postponed_and_abandoned():
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    assert evaluate(leg("goals", "over", 2.5), match_state(row(status="NS", goals=(None, None))))["state"] == "waiting"
+    postponed = evaluate(leg("goals", "over", 2.5), match_state(row(status="PST", goals=(None, None))))
+    assert postponed["state"] == "waiting" and "postponed" in postponed["note"].lower()
+    abandoned = evaluate(leg("goals", "over", 2.5), match_state(row(status="ABD", goals=(1, 0))))
+    assert abandoned["state"] == "void" and "check your bookmaker" in abandoned["note"]
+
+
+def test_a_won_leg_reopens_when_var_takes_the_goal_back():
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    assert evaluate(leg("goals", "over", 2.5), match_state(row(goals=(2, 1))))["state"] == "won"
+    assert evaluate(leg("goals", "over", 2.5), match_state(row(goals=(1, 1))))["state"] == "live"
+
+
+def test_labels_and_unsupported_legs():
+    from data_platform.services.bet_tracker_rules import label, supported
+
+    assert label(leg("cards", "over", 3.5), "Everton", "Wolves") == "Cards over 3.5"
+    assert label(leg("goals", "under", 2.25), "Everton", "Wolves") == "Goals under 2.25"
+    assert label(leg("btts", "yes"), "Everton", "Wolves") == "Both teams to score: yes"
+    assert label(leg("moneyline", "draw"), "Everton", "Wolves") == "Draw"
+    assert label(leg("moneyline", "away"), "Everton", "Wolves") == "Wolves to win"
+    assert label(leg("spreads", "home", -1.5), "Everton", "Wolves") == "Everton -1.5"
+    assert label(leg("spreads", "away", 0.25), "Everton", "Wolves") == "Wolves +0.25"
+    assert supported(leg("goals", "over", 2.5))
+    assert not supported(leg("goals", "over", 2.3))
+    assert not supported(leg("goals", "sideways", 2.5))
+    assert not supported(leg("correct_score", "2-1"))
+    assert not supported(leg("spreads", "home", None))
+    assert not supported(leg("goals", "over", True))

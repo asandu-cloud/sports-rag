@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The bet tracker (tracker D143). Not installed: the orchestrator copies it to ~/Library/LaunchAgents as
+     com.bettingrag.bet-tracker.plist when the owner turns SPIX_BET_TRACKER on. The job does nothing while it is off.
+     caffeinate keeps the Mac awake while the job runs. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.bettingrag.bet-tracker</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/caffeinate</string>
+		<string>-i</string>
+		<string>/Users/sanduandrei/Desktop/Betting_RAG/.venv/bin/python</string>
+		<string>-m</string>
+		<string>Scripts.data_platform</string>
+		<string>bet-tracker</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/Users/sanduandrei/Desktop/Betting_RAG</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>60</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>/Users/sanduandrei/Desktop/Betting_RAG/Index/logs/bet-tracker.stdout.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/sanduandrei/Desktop/Betting_RAG/Index/logs/bet-tracker.stderr.log</string>
+</dict>
+</plist>

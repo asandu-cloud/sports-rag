@@ -47,6 +47,10 @@ Entry points
     Rebuild the home page's wins reel (``Index/home_wins.json``): last full week's best wins as the board showed
     them at kickoff, with the week's whole record. Read only; the daily refresh runs it at the end.
 
+``bet-tracker [--once] [--db PATH]``
+    Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
+    ``--db`` runs it on another file whatever the switch, for a dry run.
+
 ``migrate-users [--sqlite-path ...] [--dry-run]``
     Copy users / subscription_events / referrals from
     ``Index/predictions.db`` into the canonical tables.
@@ -111,6 +115,20 @@ def cmd_research_build(args) -> int:
         return 1
     print(json.dumps(result, indent=2))
     return 0
+
+
+def cmd_bet_tracker(args) -> int:
+    import logging
+    from .services import bet_tracker
+    from .services.bet_tracker_store import Store
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    store = Store(args.db) if args.db else None
+    try:
+        return bet_tracker.run(once=args.once, store=store)
+    finally:
+        if store is not None:
+            store.close()
 
 
 def cmd_home_wins(args) -> int:
@@ -745,6 +763,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_args(p)
     p.add_argument("--out", type=Path, help="Where to write it; default Index/home_wins.json")
     p.set_defaults(func=cmd_home_wins)
+
+    p = sub.add_parser("bet-tracker", help="Follow tracked bets live and queue their messages (D143)")
+    p.add_argument("--once", action="store_true", help="One cycle, then exit")
+    p.add_argument("--db", type=Path, help="Another tracker file (a dry run); runs whatever the switch")
+    p.set_defaults(func=cmd_bet_tracker)
 
     p = sub.add_parser("bootstrap", help="Full backfill for one or more competition/season pairs")
     _add_common_args(p)
