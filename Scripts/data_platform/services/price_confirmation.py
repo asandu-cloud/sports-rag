@@ -32,7 +32,9 @@ fetched before the matches never stands in for the one the true close fetches af
 """
 from datetime import datetime, timedelta, timezone
 import json
+import logging
 import os
+import re
 
 from .. import oddspapi
 from ..reference_price import devig_consensus, norm
@@ -44,6 +46,8 @@ try:
     from Scripts.rag_ingest.prob_models import asian_total_expected_value
 except ImportError:  # pragma: no cover - the rag_ingest path layout
     from rag_ingest.prob_models import asian_total_expected_value  # type: ignore[import]
+
+logger = logging.getLogger(__name__)
 
 VERSION = "price-confirmation.v1"
 TOLERANCE = 0.005  # as the price check (ops/price_check.py)
@@ -99,8 +103,10 @@ class PriceConfirmation:
             return records
         try:
             odds_id = self._fixture_id(snapshots[picks[0]]["fixture"])
-        except (oddspapi.OddsPapiError, oddspapi.BudgetExceeded):
-            return {**records, **{i: _record(snapshots[i], now, s, reason="fixture_list_error") for i, s in slugs.items()}}
+        except (oddspapi.OddsPapiError, oddspapi.BudgetExceeded) as exc:
+            error = _failure(exc, "fixture_list_error", snapshots[picks[0]])
+            return {**records, **{i: _record(snapshots[i], now, s, reason="fixture_list_error", error=error)
+                                  for i, s in slugs.items()}}
         if odds_id is None:
             return {**records, **{i: _record(snapshots[i], now, s, reason="fixture_not_matched") for i, s in slugs.items()}}
         referenced = {i for i in slugs if _reference(snapshots[i])}
@@ -108,7 +114,8 @@ class PriceConfirmation:
         for i, slug in slugs.items():
             known = {"oddspapi_fixture_id": odds_id}
             if slug in failed or (i in referenced and REFERENCE in failed):
-                records[i] = _record(snapshots[i], now, slug, reason="history_error", **known)
+                error = _failure(failed.get(slug) or failed[REFERENCE], "history_error", snapshots[i])
+                records[i] = _record(snapshots[i], now, slug, reason="history_error", error=error, **known)
                 continue
             records[i] = self._verdict(snapshots[i], lines[i], slug, bodies.get(slug), now, known)
             if i in referenced and records[i]["status"] != "not_confirmed":
@@ -128,14 +135,14 @@ class PriceConfirmation:
         return oddspapi.match_fixtures([ours], theirs if isinstance(theirs, list) else []).get("match")
 
     def _histories(self, odds_id, slugs):
-        """({slug: history now}, {slugs whose request failed}): three bookmakers per request."""
-        ordered, bodies, failed = sorted(slugs), {}, set()
+        """({slug: history now}, {slug: the error its request failed with}): three bookmakers per request."""
+        ordered, bodies, failed = sorted(slugs), {}, {}
         for group in (ordered[i:i + 3] for i in range(0, len(ordered), 3)):
             try:
                 body = self.client.fresh("/v4/historical-odds", fixtureId=odds_id, bookmakers=",".join(group))
-            except oddspapi.OddsPapiError as exc:
-                if exc.code != "NOT_FOUND":  # "No historical odds found": none of these bookmakers priced it
-                    failed.update(group)
+            except (oddspapi.OddsPapiError, oddspapi.BudgetExceeded) as exc:
+                if getattr(exc, "code", None) != "NOT_FOUND":  # "No historical odds found": none priced it
+                    failed.update(dict.fromkeys(group, exc))
                 continue
             bodies.update({slug: body for slug in group})
         return bodies, failed
@@ -255,6 +262,17 @@ def _fail(results, snapshots, now, reason):
     return [_rebuild(r, _apply(snapshots[i], _record(snapshots[i], now, oddspapi.BOOKS.get(_line(snapshots[i])["bookmaker"]),
                                                      reason=reason)))
             if _recommended(snapshots[i]) else r for i, r in enumerate(results)]
+
+
+def _failure(exc, reason, snapshot):
+    """What failed, kept on the record and logged once (D142): the error's class, HTTP status and OddsPapi code only.
+    Never its message: a requests error's text holds the request URL, and so the API key."""
+    code = getattr(exc, "code", None)
+    error = {"kind": type(exc).__name__, "status": getattr(exc, "status", None),
+             "code": code if isinstance(code, str) and re.fullmatch(r"[A-Za-z_]{1,40}", code) else None}
+    logger.warning("Price confirmation of %s: %s, %s status %s code %s", (snapshot.get("fixture") or {}).get("event_id"),
+                   reason, error["kind"], error["status"], error["code"])
+    return error
 
 
 def _as_dict(result):

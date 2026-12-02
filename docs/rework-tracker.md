@@ -4866,6 +4866,34 @@ diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec
 - The backend diagnoses it read-only: what the error wraps; whether it is OddsPapi's quota, plan, key or API; the
   smallest fix; and whether that fix changes published picks under the stage rule. No OddsPapi call without the
   owner's OK.
+- *Backend diagnosis (2 Dec, read-only, no OddsPapi call):*
+  - `history_error` is any `OddsPapiError` from `/v4/historical-odds` other than `NOT_FOUND`: an HTTP status other
+    than 200 or 429, a 429 still there after 3 tries, or a network error (`ConnectionError`, `ReadTimeout`). The
+    price check keeps only the reason, and nothing is logged, so which of these it was is not recorded anywhere.
+  - Not the quota, the key or the network. `/v4/historical-odds` is free and never counted. The price check's
+    billable `/v4/fixtures` lists kept succeeding through 30 Nov 21:34 (its cache), with the same key. The true close
+    read `/v4/historical-odds` successfully until 22 Nov 19:46 (Pinnacle and 1xbet, after kickoff), and its last run
+    shows 250 requests left: the free plan's 250 a month, reset on the 1st.
+  - What differs: the price check asks for the history before kickoff, with `fresh`; the true close asks after it. No
+    code change touched either path between 10 and 25 Nov. The likeliest cause is that OddsPapi changed what
+    `/v4/historical-odds` serves for matches not yet played, or rate-limits it, from about 18 Nov. Not yet proved.
+  - The alert stayed silent because it needs at least 5 faults in one day that are also most of that day's checks,
+    and its state keeps only today (3 so far). Whether earlier days tried to send is not recorded.
+- *To settle it:* (a) record the error's code and HTTP status in `price_confirmation` (a code change; no extra
+  request, since the worker makes these calls anyway, and no pick changes), or (b) one free `/v4/historical-odds`
+  call for an upcoming match, owner's OK (0 of the quota).
+- *(a) built (2 Dec, backend; the orchestrator approved it, no pick changes):* a failed OddsPapi request now leaves
+  `error: {kind, status, code}` on the pick's `price_confirmation` record (`history_error` and `fixture_list_error`),
+  plus one warning line in the worker's log. Only the error's class name, HTTP status and OddsPapi code are kept, never
+  its text, because a `requests` error's text holds the URL and so the key. A code that is not a plain word is
+  dropped. `_histories` now also catches `BudgetExceeded`, so it reads as `history_error` instead of breaking the read.
+  6 new tests, including that a key in the error's text never reaches the record or the log.
+- *The alert did not stay silent (2 Dec).* `Index/ops-alerts/oddspapi.json` is the OddsPapi quota alert. The price
+  check's alert is `price-confirmation.json`, which keeps only today. In the stored reads the rule (at least 5 faults,
+  and most of the day's checks) held every day from 21 Nov (for example 24 Nov: 133 of 151; 29 Nov: 220 of 275).
+  Replayed in a scratch folder, the hook tries to send from the 5th fault. Today's state reads `"alerted": true` at
+  14:23 (23 checks, 21 `history_error`). The worker's log shows no failed delivery since 3 Nov. So one message a day
+  most likely reached the owner's Telegram from 21 Nov; there is no record to prove it for earlier days. Not a bug.
 
 ## How to resume in a new session
 
