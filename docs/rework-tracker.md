@@ -5030,6 +5030,54 @@ hold until the owner says go; the frontend starts with mockups.
 
   2 tests.
 
+**D143 phase 3 (bot, cyber) — the SpixTracker bot (owner said go on 2 Dec; logged under D143 by the orchestrator).**
+Plan: `docs/superpowers/plans/2026-12-02-bet-tracker-bot.md` (6 tasks). The bot links a member's Telegram chat to their
+account and delivers the tracker's outbox. `SPIX_TELEGRAM_BOT` off; nothing sent to Telegram, no launchd install, no
+restart. The owner still has to create the bot with BotFather and add `SPIX_TELEGRAM_BOT_TOKEN=<token>` to `.env`.
+- *Task 1, link store (`web_app/telegram_links.py`).* Its own file, `Index/telegram_bot.db` (WAL;
+  `SPIX_TELEGRAM_BOT_DB` overrides it, and conftest points it at a temporary folder). One-time codes are random,
+  stored only as SHA-256, last 10 minutes and work once; a new code cancels the account's earlier ones, at most 5 an
+  hour. One chat per account and one account per chat: a chat already linked elsewhere is refused, and linking from a
+  new chat moves the link. Unlinking deletes the chat id and its live-message ids. Conftest starts
+  `SPIX_TELEGRAM_BOT` and `SPIX_TELEGRAM_BOT_TOKEN` empty. 10 tests.
+- *Task 2, link routes (`web_app/routers/telegram.py`, mounted in `api.py` beside the bets routes).* 404 while
+  `SPIX_TELEGRAM_BOT` is off; signing in is required. `GET /api/telegram` says whether the account is linked and since
+  when, never the chat id. `POST /api/telegram/link` gives a `https://t.me/<bot>?start=<code>` link that lasts 10
+  minutes, with the privacy line; a sixth code within the hour is a 429. `DELETE /api/telegram/link` deletes the link
+  and calls the tracker's `stop_delivery`. The bot's username is `SPIX_TELEGRAM_BOT_USERNAME` (not a secret; default
+  `SpixTrackerBot`). 6 tests.
+- *Task 3, Telegram client (`web_app/telegram_bot/client.py`).* httpx, plain text, link previews off. A failure is a
+  `TelegramError` with a short kind (blocked, chat gone, rate limited with Telegram's wait, not modified, message
+  gone, bad request, unauthorized, server, network) and no chained exception, since every request URL holds the
+  token. httpx logs each URL at INFO, so its loggers are held at WARNING; a test checks no log line carries the token.
+  7 tests.
+- *Task 4, commands and buttons (`web_app/telegram_bot/commands.py`).* `/start <code>` links the chat and calls the
+  tracker's `start_delivery`; a bad code says why (expired, used, unknown, or the chat is on another account: "/unlink
+  first"). `/bets` sends each tracked bet's legs (the tracker's own live lines) with a Mute or Unmute button,
+  `/settings` switches decisions only or every update and quiet hours 23:00–08:00 with buttons, `/pause` holds
+  messages for 2 hours, until 08:00 London or until `/resume`, and `/unlink` deletes the link and stops delivery.
+  `/help` names Spix's card count, the privacy line, 18+ and GamCare. An unlinked chat gets one line pointing to My
+  bets; a group gets a refusal. A button acts only on the pressing chat's own account, and a mute only on its own
+  bet. A test checks no reply mentions odds, prices, cash-out, bookmakers or "unlucky". "Open in Spix" waits for a
+  public address. 15 tests.
+- *Task 5, sender (`web_app/telegram_bot/sender.py`).* Reads the outbox only through the tracker's store. A ping is a
+  new message with sound. A bet's first live message is sent silently with a Mute (or Unmute) button and its id kept
+  in `telegram_bot.db`; later ones edit it, an unchanged edit counts as sent, and a live message that is gone is sent
+  again. No linked chat: failed `not_linked`. Blocked bot or deleted chat: failed `blocked`, the link removed,
+  `stop_delivery` called, and the member's other messages that round left dropped. A refused message: failed
+  `bad_request`, and the round goes on. Rate limit, network, server or a refused token: the message stays queued and
+  the round ends, with Telegram's wait. Pacing: 1.1 s between messages to one chat, at most 20 a second. 13 tests.
+- *Task 6, the bot job (`web_app/telegram_bot/runner.py`; `PYTHONPATH=Scripts .venv/bin/python -m web_app.telegram_bot
+  [--once | --check]`).* Off unless `SPIX_TELEGRAM_BOT` is on (exits 0). No token: exits 2 naming the setting, never a
+  value. Each cycle long-polls Telegram for up to 5 s, answers the commands, then sends one round of the outbox. The
+  update offset is saved after each update, so a failing one is skipped, not repeated. Rate limited: waits Telegram's
+  time; network or server trouble: 2, 4, 8… up to 60 s; a refused token stops the job (exit 3). `--check` makes one
+  `getMe` call and prints only the bot's name, for the owner once the token is in `.env`. No launchd file: the
+  orchestrator adds one when the owner says so. 8 tests.
+  - **Still to do before members:** the owner creates the bot with BotFather and adds `SPIX_TELEGRAM_BOT_TOKEN=<token>`
+    (and, if the username is not `SpixTrackerBot`, `SPIX_TELEGRAM_BOT_USERNAME=<name>`) to `.env`; a launchd job;
+    "Open in Spix" buttons once the site has a public address; the privacy policy (cyber's GDPR work) names the chat id.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.
