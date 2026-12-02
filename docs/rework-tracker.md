@@ -5030,8 +5030,12 @@ hold until the owner says go; the frontend starts with mockups.
   - **The live message:** it starts at the first kickoff, as the plan says, instead of when the bet is saved.
   - **Naming:** members name their bet when tracking starts; an empty name falls back to the day (frontend), so the
     optional `name` covers it.
-  - **Open:** an awarded match (AWD, WO) still reads "Awarded without a full match: check your bookmaker." That is
-    the owner's call.
+  - **Awarded matches:** an awarded match (AWD, WO) reads the owner's wording "Awarded without a full match: Spix
+    can't settle this leg."
+  - **Corners before the statistics arrive (found in the live dry run, 2 Dec):** in Real Sociedad v Real Madrid,
+    `/fixtures?ids=` carried the events from kickoff but no statistics until about 15'. The tracker had told the
+    member "Spix can't count corners for this match" at 5' and then counted them anyway. Missing statistics now mean
+    "not yet" until 45'; only at half time or later is a corners leg one Spix can't count. 2 tests.
 
   2 tests.
 

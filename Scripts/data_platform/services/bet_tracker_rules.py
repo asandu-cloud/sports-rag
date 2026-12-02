@@ -37,7 +37,7 @@ NO_CORNERS = "Spix can't count corners for this match."
 NO_CORNERS_EXTRA_TIME = "Spix can't count corners for this match: the statistics include extra time."
 POSTPONED_NOTE = "Postponed. This leg waits for the new date."
 CALLED_OFF_NOTE = "Called off: most bookmakers void this leg."  # the owner's wording, 2 Dec
-AWARDED_NOTE = "Awarded without a full match: check your bookmaker."
+AWARDED_NOTE = "Awarded without a full match: Spix can't settle this leg."  # the owner's wording, 2 Dec
 
 
 def _line(value: Any) -> Optional[float]:
@@ -176,6 +176,10 @@ def evaluate(leg: Mapping[str, Any], state: Mapping[str, Any], *, settled: bool 
     final = status in PAST_90 or status in FINISHED
     home, away = state.get(market) if market in TOTALS else state.get("goals") or (None, None)
     if home is None or away is None:
+        minute = state.get("minute")
+        if market == "corners" and status in LIVE and status != "HT" and (minute is None or minute < 45):
+            # the feed's statistics can start a quarter of an hour in (Real Sociedad v Real Madrid, 2 Dec)
+            return {**result, "state": "live"}
         if market == "corners":
             return {**result, "note": NO_CORNERS_EXTRA_TIME if status in PAST_90 else NO_CORNERS}
         return {**result, "state": "live" if not final else "unknown"}
