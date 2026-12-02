@@ -58,7 +58,7 @@ on it. The Discord bot still runs the old engine until A7.
 - **Cobalt palette live 9 Nov (D80).** Cobalt `#0246A4` replaced the turf green, lime cream `#D5F097` the
   highlighter, and mint cream `#F2FFFA` is the light ground; the dark theme uses a light cobalt `#88B4F2`. Since
   9 Nov evening the dark theme is "cobalt night" (D85): near-black greys with a faint cobalt tint (`--bg #111316`)
-  and mint cream text. Cache tags are `back-20261124a` (style.css; D123, D125, D126, D130, D132, D133), `lineups-20261125d` (app.js, lineups.js/.css; D134),
+  and mint cream text. Cache tags are `tracker-20261202c` (style.css and app.js; D143), `lineups-20261125d` (lineups.js/.css; D134),
   `research-20261125a` (the research files; D107, D111, D112, D114, D116–D118, D121, D133, D134), `loaders-20261124a` (loaders.js/.css; D112, D113, D132) and `night-20261109a` (theme.js). Open for the owner: the steel blue of the Away segment and the "preliminary" label now sits close to
   the cobalt.
 - **Home page opening live 11 Nov (D98, owner).** "Every match, read for you", with three tilted packs from the
@@ -280,8 +280,12 @@ on it. The Discord bot still runs the old engine until A7.
     `PYTHONPATH=Scripts .venv/bin/python -m web_app.telegram_bot --check`. No launchd file yet.
   - Owner's screen choices (2 Dec): a switch in the slip, the "Tracked" tab with legs open and meters, an optional
     name (empty falls back to the day), and the void note "Called off: most bookmakers void this leg."
-  - Still to build: the screens (frontend, waits for the owner's go). Plans:
-    `docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`, `docs/superpowers/plans/2026-12-02-bet-tracker-bot.md`.
+  - Screens merged 2 Dec (frontend 1346a53, phase 4): the slip's "Follow these legs" switch and the Tracked page. They
+    stay hidden while `/api/bets` answers 404, so nothing shows until the tracker is on and the website is restarted.
+    Still to build: the Telegram connect and settings screens.
+  - First live test, 2 Dec evening: the bot ran from the orchestrator's session and the tracker from the backend's,
+    both on scratch files with the switches set inline, on a 4-leg test bet. The live site is unchanged.
+  - Plans: `docs/superpowers/plans/2026-12-02-bet-tracker-{backend,bot,frontend}.md`.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
