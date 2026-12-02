@@ -5051,6 +5051,15 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
   gone, bad request, unauthorized, server, network) and no chained exception, since every request URL holds the
   token. httpx logs each URL at INFO, so its loggers are held at WARNING; a test checks no log line carries the token.
   7 tests.
+- *Task 4, commands and buttons (`web_app/telegram_bot/commands.py`).* `/start <code>` links the chat and calls the
+  tracker's `start_delivery`; a bad code says why (expired, used, unknown, or the chat is on another account: "/unlink
+  first"). `/bets` sends each tracked bet's legs (the tracker's own live lines) with a Mute or Unmute button,
+  `/settings` switches decisions only or every update and quiet hours 23:00–08:00 with buttons, `/pause` holds
+  messages for 2 hours, until 08:00 London or until `/resume`, and `/unlink` deletes the link and stops delivery.
+  `/help` names Spix's card count, the privacy line, 18+ and GamCare. An unlinked chat gets one line pointing to My
+  bets; a group gets a refusal. A button acts only on the pressing chat's own account, and a mute only on its own
+  bet. A test checks no reply mentions odds, prices, cash-out, bookmakers or "unlucky". "Open in Spix" waits for a
+  public address. 15 tests.
 
 ## How to resume in a new session
 
