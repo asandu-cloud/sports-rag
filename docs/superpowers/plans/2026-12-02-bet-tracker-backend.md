@@ -35,7 +35,7 @@ This file covers its backend phases 1 and 2. Cyber builds the bot (phase 3), the
 | 3 | Messages: what changed between two states becomes outbox rows | Done | dde7088.. | 9 passed |
 | 4 | The tracker job: polling in batches of 20, its cap, `bet-tracker` command, launchd file (not installed) | Done | 8451e4a.. | 12 passed |
 | 5 | `/api/bets` routes (`bet-tracker.v1`) | Done | 4affcbe.. | 10 passed |
-| 6 | Replay on stored matches, final grades checked against `home_wins.grade` | Not started | | |
+| 6 | Replay on stored matches, final grades checked against `home_wins.grade` | In progress | | |
 
 ### 1. Leg rules (`Scripts/data_platform/services/bet_tracker_rules.py`)
 - `match_state(row) -> dict`: status, minute, teams, kickoff, 90-minute goals (`score.fulltime` once extra time
