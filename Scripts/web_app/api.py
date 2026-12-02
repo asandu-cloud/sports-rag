@@ -173,6 +173,15 @@ try:
 except Exception as _research_assistant_exc:
     log.warning("Research Assistant router not mounted: %s", _research_assistant_exc)
 
+# The bet tracker (D143) answers only while SPIX_BET_TRACKER is on; off, every route is a 404. It keeps bets in its own
+# file and reads the stored schedule only inside read_gate().
+try:
+    from web_app.routers.bets import router as bets_router
+    app.include_router(bets_router)
+    log.info("Bet tracker router mounted at /api/bets/*")
+except Exception as _bets_exc:
+    log.warning("Bet tracker router not mounted: %s", _bets_exc)
+
 # The home page's wins reel (D99) reads only the file the daily refresh writes, never platform.db.
 try:
     from web_app.routers.home import router as home_router

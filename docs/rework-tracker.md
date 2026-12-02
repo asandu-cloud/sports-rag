@@ -4983,6 +4983,21 @@ hold until the owner says go; the frontend starts with mockups.
     not installed.
 
   12 tests.
+- *Task 5, routes (`web_app/routers/bets.py`, mounted in `api.py`).* 404 while `SPIX_BET_TRACKER` is off; signing in
+  is required.
+  - **The routes:** `POST /api/bets` saves the slip's legs, and `GET /api/bets` lists bets (`?status=`).
+    `GET/PATCH/DELETE /api/bets/{id}` reads, renames, mutes or stops one bet. `GET/PUT /api/bets/settings` holds the
+    member's settings.
+  - **Refused:** legs Spix can't follow, a duplicate leg, an unknown match and a finished match.
+  - **The match's details:** copied from the stored schedule inside `read_gate()`. While the refresh writes, the
+    slip's own details are used.
+  - **Free and paid:** a free account follows 1 bet at a time, a paid one any number (owner to confirm).
+  - **Updates:** a bet's page lists its messages so far, the frontend's "Updates so far" (asked 2 Dec).
+  - **Ownership:** bets are visible only to their own account.
+  - **Note:** the stored schedule says "NS" until the next morning, so a match finished today is still accepted and
+    is graded on the tracker's first answer.
+
+  10 tests.
 
 ## How to resume in a new session
 

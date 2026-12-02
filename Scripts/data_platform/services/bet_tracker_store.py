@@ -328,5 +328,13 @@ class Store:
                 self.conn.execute(f"UPDATE outbox SET status = 'summarised' WHERE id IN ({','.join('?' * len(ids))})",
                                   ids)
 
+    def bet_updates(self, bet_id: int) -> List[Dict[str, Any]]:
+        """The bet's messages so far, oldest first, for the My bets page: everything but the live message and what
+        was dropped or superseded."""
+        rows = self.conn.execute(
+            "SELECT kind, text, created_at FROM outbox WHERE bet_id = ? AND live = 0 "
+            "AND status IN ('queued', 'sent', 'held', 'summarised', 'failed') ORDER BY id", (bet_id,))
+        return [{"at": row["created_at"], "kind": row["kind"], "text": row["text"]} for row in rows]
+
     def held_users(self) -> List[str]:
         return [row[0] for row in self.conn.execute("SELECT DISTINCT user_id FROM outbox WHERE status = 'held'")]
