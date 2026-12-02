@@ -4957,6 +4957,18 @@ hold until the owner says go; the frontend starts with mockups.
   messages only the newest is handed out. Held messages (mute, pause, quiet hours) wait for one summary. A failure is
   recorded as a short code, never as text. Settings default to decisions only. The tests pin `SPIX_BET_TRACKER` off.
   9 tests.
+- *Task 3, messages (`services/bet_tracker_messages.py`).* Between two readings of a bet:
+  - **Decisions only (the default):** a leg won or lost early ("won whatever happens next"), full time with that
+    match's legs and the bet's record, the bet finished, a correction when a decided leg reopens, and "can't follow"
+    once.
+  - **Every update:** adds progress ("3 of 4. 1 more needed.", or the score) and a correction when a count goes down.
+  - **One poll, one notification:** a poll's pings for one bet go out as one message. The live message lists every
+    leg, kickoffs in London time, and gets a new key only when its text changes.
+  - **Held pings:** pause and quiet hours hold them, then one summary follows.
+  - **Wording:** cards say "on Spix's count". A test checks that no message mentions odds, prices, cash-out,
+    bookmakers or "unlucky".
+
+  9 tests.
 
 ## How to resume in a new session
 
