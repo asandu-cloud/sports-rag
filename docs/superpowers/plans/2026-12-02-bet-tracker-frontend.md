@@ -39,7 +39,7 @@ come later, on their own go.
 |---|------|--------|---------|-------|
 | 1 | Tracker helpers: a leg's chip, meter and line; the bet's summary; the default name; error words; the slip row, bet, list, detail and empty states | Done | d9051ef, this | test_bet_tracker_web.js passes; all JS tests pass |
 | 2 | The slip's switch: follow, name, replace or let go on change, sign-in and limit | Done | e661ac7, this | all JS tests pass; staging 8100 with scratch files: on, rename, a leg removed (replaced), cleared (kept), free limit |
-| 3 | The Tracked page: tab, Live and Finished, list and detail, rename, mute, stop, 60 s refresh | Not started | | |
+| 3 | The Tracked page: tab, Live and Finished, list and detail, rename, mute, stop, 60 s refresh | In progress | | |
 
 ### Task 1: helpers (`app.js`, inside the pure render helpers)
 
