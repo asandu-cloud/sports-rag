@@ -4765,6 +4765,23 @@ Findings only; nothing changed. Each fix below is the owner's call.
      minutes. Clearing the marker earlier would need the later stages to run as their own gated steps.
   4. *Corners:* use a market-implied corners figure in the "why" line and the story, or drop the number for corners.
   5. *Count requests:* keep a per-job daily tally from the remaining-requests header.
+- **2 Dec (orchestrator): the 1 Dec limit was most likely the plan lapsing, not 5,400 unknown requests.** From 1 Dec
+  17:15 local (15:15 UTC), every refresh try was refused at `/fixtures` with "Free plans do not have access to this
+  season, try from 2022 to 2024": the account had fallen to the free plan, which allows 100 requests a day. The
+  14:45 UTC "request limit" answer is what that limit gives after a run's 2,050 requests, so the count of 5,400
+  unexplained requests, worked out against 7,500, no longer holds. `.env` last changed on 25 Nov, so the key was the
+  same. The same free-plan answers appear in the worker and refresh logs on 30–31 Oct, so the plan does not renew
+  by itself.
+  - The Mac then slept on battery with its lid shut (the charger was not detected) and skipped the 07:15 run and the
+    hourly tries. The first try with the lid open, at 13:27, failed on the free plan again.
+  - The owner renewed the plan and plugged in on 2 Dec. The refresh ran 13:37–14:09 local and succeeded (31
+    minutes), clearing the marker after about 46 hours (from 1 Dec 16:15).
+  - D138's first run (backend's count): the legacy step took 423 s (about 2,190 s before) and about 410 requests
+    (about 2,450 before). 364 of its 389 match downloads were European matches the provider has no statistics for,
+    asked once and stored as empty.
+  - If the plan is monthly, the next lapse is about 2 Jan 2027.
+  - Proposal, for the owner: the refresh's Telegram alert names a free-plan or request-limit answer in plain words,
+    so a lapsed plan is seen at once.
 
 **D139 — A measurement run cut short by sleep is a warning (1 Dec; backend, owner approved D137's proposal 2).**
 `MeasurementRuntime.status()` now reads a latest `partial` run whose report says `busy: True` (out of time before any
@@ -4834,6 +4851,21 @@ board, and a heavy download day (the first run after D138, a long weekend) no lo
 - 9 new tests (`test_refresh_outside_gate.py`); the plan-order test is updated. Suite: 3,293 passed, plus the 3
   known worktree errors. Golden check: no changes across 54 fixtures. No migration, no `.env` line, no website
   restart: the next scheduled refresh picks it up.
+
+**D142 — No Value pick published since 18 Nov: the price check fails (2 Dec; orchestrator finding, backend to
+diagnose).** Found while checking why the 30 Nov scorecard (run by hand on 2 Dec) is identical to 23 Nov's.
+- `published_recommendations`: the last release was on 18 Nov. From 19 Nov every Match Read is `no_bet`, about 1,300
+  reads, against 29 of 254 `recommended` on 17–18 Nov. Most likely is not affected; the Value list has been empty.
+- The selector still chooses picks (105 times in 120 reads from 28 Nov to 1 Dec). Each one then fails the price
+  check before publication (`context.price_confirmation`: `not_confirmed`, reason `history_error`), which fails
+  closed.
+- Price checks by day: 34 confirmed on 17–18 Nov, and the first `history_error` on 18 Nov 04:12 UTC. From 20 Nov
+  none was confirmed: 802 `history_error`, 147 `bookmaker_not_carried`. Still failing on 1 Dec at 14:09 UTC, after
+  the 1st, when the quota is thought to reset.
+- No alert fired (`Index/ops-alerts/oddspapi.json` has sent nothing). The scorecard showed it only as no new picks.
+- The backend diagnoses it read-only: what the error wraps; whether it is OddsPapi's quota, plan, key or API; the
+  smallest fix; and whether that fix changes published picks under the stage rule. No OddsPapi call without the
+  owner's OK.
 
 ## How to resume in a new session
 
