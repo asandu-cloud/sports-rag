@@ -101,8 +101,18 @@ def test_corners_wait_for_settled_statistics_and_say_when_they_cannot_count():
     final = match_state(row(status="FT", goals=(1, 0), fulltime=(1, 0), corners=(4, 4)))
     assert evaluate(leg("corners", "over", 9.5), final, settled=False)["state"] == "live"
     assert evaluate(leg("corners", "over", 9.5), final, settled=True)["state"] == "lost"
-    missing = evaluate(leg("corners", "over", 9.5), match_state(row(stats=False)))
+    missing = evaluate(leg("corners", "over", 9.5), match_state(row(minute=60, stats=False)))
     assert missing["state"] == "unknown" and "can't count corners" in missing["note"]
+
+
+def test_statistics_missing_early_in_a_match_are_not_yet_a_problem():
+    """Real Sociedad v Real Madrid, 2 Dec: the feed's statistics arrived only about 15 minutes in."""
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    early = evaluate(leg("corners", "over", 9.5), match_state(row(status="1H", minute=12, stats=False)))
+    assert (early["state"], early["count"], early["note"]) == ("live", None, None)
+    half_time = evaluate(leg("corners", "over", 9.5), match_state(row(status="HT", minute=45, stats=False)))
+    assert half_time["state"] == "unknown"
 
 
 def test_btts_result_and_handicap():
@@ -129,7 +139,7 @@ def test_not_started_postponed_and_abandoned():
     postponed = evaluate(leg("goals", "over", 2.5), match_state(row(status="PST", goals=(None, None))))
     assert postponed["state"] == "waiting" and "postponed" in postponed["note"].lower()
     abandoned = evaluate(leg("goals", "over", 2.5), match_state(row(status="ABD", goals=(1, 0))))
-    assert abandoned["state"] == "void" and "check your bookmaker" in abandoned["note"]
+    assert abandoned["state"] == "void" and abandoned["note"] == "Called off: most bookmakers void this leg."
 
 
 def test_a_won_leg_reopens_when_var_takes_the_goal_back():
@@ -155,3 +165,11 @@ def test_labels_and_unsupported_legs():
     assert not supported(leg("correct_score", "2-1"))
     assert not supported(leg("spreads", "home", None))
     assert not supported(leg("goals", "over", True))
+
+
+def test_an_awarded_match_has_the_owners_note():
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    awarded = evaluate(leg("goals", "over", 2.5), match_state(row(status="AWD", goals=(3, 0))))
+    assert awarded["state"] == "unknown"
+    assert awarded["note"] == "Awarded without a full match: Spix can't settle this leg."

@@ -40,7 +40,7 @@ scales; the owner alone on the Mac until the server move.
   corners from the statistics (None when missing or once extra time is played).
 - `evaluate(leg, state) -> dict`: state (waiting, live, won, half_won, lost, half_lost, stake_back, void, unknown),
   count, needed, note. Over won / under lost early; both teams to score decided once both score; result and handicap
-  only at full time. Postponed waits; abandoned and cancelled void with "check your bookmaker".
+  only at full time. Postponed waits; abandoned and cancelled void with "Called off: most bookmakers void this leg." (owner, 2 Dec).
 - `label(leg, home, away) -> str`.
 
 ### 2. Store (`Scripts/data_platform/services/bet_tracker_store.py`)
