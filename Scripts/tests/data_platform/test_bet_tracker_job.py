@@ -186,3 +186,26 @@ def test_the_live_message_starts_at_the_first_kickoff(setup):
     feed.rows["99"] = answer(status="1H", minute=1)
     tracker.cycle(KICKOFF + timedelta(minutes=1))
     assert [m["kind"] for m in store.pending_messages(100)] == ["live"]
+
+
+def test_an_early_corners_decision_waits_for_two_agreeing_answers(setup):
+    """Man City v Leeds, 2 Dec: the feed's corners went 8 -> 7 and 7 -> 6 during the match."""
+    store, feed, tracker, _, _ = setup
+    store.add_bet("42", None, [{"event_id": "99", "league": "EPL", "home_team": "Everton", "away_team": "Wolves",
+                                "kickoff": KICKOFF.isoformat(), "market": "corners", "side": "over", "line": 9.5,
+                                "label": "Corners over 9.5"}], now=KICKOFF)
+    corners = lambda: next(leg for leg in store.list_bets("42")[0]["legs"] if leg["market"] == "corners")
+    feed.rows["99"] = answer(minute=70, corners=(6, 3))
+    tracker.cycle(KICKOFF + timedelta(minutes=85))
+    feed.rows["99"] = answer(minute=71, corners=(6, 4))  # 10: a win, if it holds
+    tracker.cycle(KICKOFF + timedelta(minutes=86))
+    assert corners()["state"] == "live" and corners()["count"] == 10
+    feed.rows["99"] = answer(minute=72, corners=(6, 3))  # the feed takes it back: no won, no correction
+    tracker.cycle(KICKOFF + timedelta(minutes=87))
+    assert corners()["state"] == "live"
+    assert not [m for m in pings(store) if m["kind"] in ("won", "correction")]
+    feed.rows["99"] = answer(minute=73, corners=(6, 4))
+    tracker.cycle(KICKOFF + timedelta(minutes=88))
+    feed.rows["99"] = answer(minute=74, corners=(6, 4))  # the same 10 twice: won
+    tracker.cycle(KICKOFF + timedelta(minutes=89))
+    assert corners()["state"] == "won"

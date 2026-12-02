@@ -5036,6 +5036,24 @@ hold until the owner says go; the frontend starts with mockups.
     `/fixtures?ids=` carried the events from kickoff but no statistics until about 15'. The tracker had told the
     member "Spix can't count corners for this match" at 5' and then counted them anyway. Missing statistics now mean
     "not yet" until 45'; only at half time or later is a corners leg one Spix can't count. 2 tests.
+- *Live dry run, 2 Dec (10 matches, 18:00–22:29 UTC, scratch file, log only).* The setup: one bet per match with
+  6 legs (cards, corners, goals, both teams to score, result, handicap), every update on.
+  - **Outcome:** all 10 bets finished: 31 legs won, 5 half won, 24 lost, none left open. 408 API-Football requests
+    in total, one per minute for each batch of matches in play. No request failed.
+  - **Phase-0 check:** one `/fixtures?ids=` answer carries the events and the statistics together. The statistics
+    can start late, about 15' in Real Sociedad v Real Madrid (fixed above).
+  - **How far corners run behind:** this cannot be measured from the feed alone. Every match's corners were settled
+    within 2 polls after full time.
+  - **The feed's corners can go back down:** Man City v Leeds went 8 to 7 at 21:03 and 7 to 6 at 21:12 (UTC). A
+    corners leg is now decided early only when two answers in a row agree, so a "won" cannot be followed by a
+    correction. That costs about a minute. 1 test. The replay still agrees on 220 of 220 legs.
+  - **The other corrections** were a goal taken back in Aston Villa v Everton (29'), sent to every-update members
+    only.
+  - **The live message** is edited about once a minute per bet while a match is on (876 edits for 10 bets).
+- *The owner's own bets, 2 Dec (real tracker and bot, switched on by the owner in the evening).* Bet 1 ("2.8", 4
+  legs) and bet 2 ("Tonight test", 4 legs, added by the backend through the Store on the orchestrator's request)
+  both finished with every leg won. Telegram got 3 "won", 2 full time, 2 finished and 287 live edits, all sent,
+  none failed. 163 requests.
 
   2 tests.
 
