@@ -263,6 +263,18 @@ on it. The Discord bot still runs the old engine until A7.
   - Other options, still open: a paid OddsPapi plan, or checking prices against API-Football's own odds. The second
     is a new rule and needs its own stage week. Live odds on the free plan would need about 730 requests a month
     against 250.
+- **Telegram bet tracker (D143, owner, 2 Dec).** Plan: the "Spix Bet Tracker Plan" artifact. A member tracks a bet
+  built from Spix's markets and hears on Telegram as its legs are decided.
+  - The owner's decisions: Spix markets only; free accounts track 1 bet at a time, paid unlimited; decisions only by
+    default ("every update" only when a member turns it on); the bot is SpixTracker (username like @SpixTrackerBot,
+    made with BotFather later); a cap of 2,000 API-Football requests a day (`SPIX_BET_TRACKER_DAILY_CAP`), alert at
+    80%, raised as Spix scales; the owner alone on the Mac until the server move.
+  - Backend merged 2 Dec (287af8d): leg rules, `Index/bet_tracker.db` (its own file, never platform.db), messages,
+    the tracker job (`python -m Scripts.data_platform bet-tracker`), `/api/bets`, and a replay tool that agrees with
+    the reel's grades on 220 of 220 legs. Off: `SPIX_BET_TRACKER` unset, so the routes answer 404 and the job exits.
+    `Scripts/ops/bet_tracker.plist.template` is not installed. Messages go to a log only.
+  - Still to build: the bot (cyber), the screens with mockups first (frontend). Plan:
+    `docs/superpowers/plans/2026-12-02-bet-tracker-backend.md`.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
