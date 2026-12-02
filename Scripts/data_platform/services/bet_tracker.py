@@ -6,7 +6,7 @@ Behind ``SPIX_BET_TRACKER`` (off). Run by ``python -m Scripts.data_platform bet-
 - A match is followed from 5 minutes before kickoff while one of its legs is undecided, asked about at most once a
   minute, 20 matches to one ``/fixtures?ids=`` request (the same request as the board's live status).
 - Each answer is counted from scratch (``bet_tracker_rules``), each leg updated, and what changed becomes messages
-  (``bet_tracker_messages``). A corners leg is graded once two polls after full time agree.
+  (``bet_tracker_messages``). A corners leg is decided, early or at full time, only once two answers agree.
 - Its own daily cap of requests (``SPIX_BET_TRACKER_DAILY_CAP``, default 2,000); the owner hears at 80% and at the
   cap. A match with no answer 6 hours after kickoff is closed as lost track of.
 - Every queued message is also written to the log. Nothing here reads ``platform.db``.
@@ -147,10 +147,17 @@ class Tracker:
         answer_hash = hashlib.sha256(json.dumps(row, sort_keys=True, default=str).encode()).hexdigest()[:24]
         self.store.save_match(event_id, state, polled_at=now, answer_hash=answer_hash, final_polls=polls)
         home, away = state["goals"]
+        last_corners = list(((followed or {}).get("state") or {}).get("corners") or [])
+        corners_held = last_corners == list(state["corners"])
         for leg in legs:
             if _closed(leg):
                 continue
             result = evaluate(leg, state, settled=settled)
+            if (leg["market"] == "corners" and not final and result["state"] in DECIDED
+                    and result["state"] != "void" and not corners_held):
+                # the feed's corners can go back down (Man City v Leeds, 2 Dec: 8 -> 7, 7 -> 6), so an early
+                # decision waits for a second answer with the same count
+                result = {**result, "state": "live"}
             fields = {"state": result["state"], "count": result["count"], "needed": result["needed"],
                       "note": result["note"], "minute": state["minute"], "match_status": state["status"],
                       "score_home": home, "score_away": away,
