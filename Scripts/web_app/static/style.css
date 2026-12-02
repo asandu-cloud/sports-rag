@@ -1903,7 +1903,7 @@ html:not([data-tracker="on"]) [data-view="tracked"] { display: none !important; 
 .tk-list { display: flex; flex-direction: column; gap: 8px; }
 .tk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-soft); border-radius: 12px; cursor: pointer; }
 .tk-row:hover { background: var(--surface-hover); }
-.tk-row.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.tk-row.on { border-color: var(--accent); background: var(--surface-hover); }
 .tk-row-name { display: block; font-weight: 700; }
 .tk-row-meta { display: block; font-size: 13px; color: var(--text3); }
 .tk-tally { display: flex; gap: 3px; flex: none; }
