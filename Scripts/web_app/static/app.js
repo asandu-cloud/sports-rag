@@ -1051,7 +1051,7 @@ function trackerSlipRow(state) {
     : on ? `Updates ${state.telegram ? 'on Telegram and ' : ''}on the <button type="button" class="tk-link" data-tk-open>Tracked</button> page`
     : state.telegram ? 'Spix counts each leg and messages you on Telegram.' : 'Spix keeps count on the Tracked page.';
   const name = on && state.bet
-    ? `<label class="tk-name">Name this bet <span>(optional)</span><input id="trackerName" type="text" maxlength="60" autocomplete="off" value="${esc(state.bet.name || '')}" data-tk-name="${esc(state.bet.id)}"></label>`
+    ? `<label class="tk-name"><span>Name this bet <em>(optional)</em></span><input id="trackerName" type="text" maxlength="60" autocomplete="off" value="${esc(state.bet.name || '')}" data-tk-name="${esc(state.bet.id)}"></label>`
     : '';
   const error = state.error ? `<p class="tk-error" role="alert">${esc(state.error.message)}</p>` : '';
   return `<div class="tk-row-top"><span class="tk-row-words"><span class="tk-row-title">${on ? 'Following these legs' : 'Follow these legs'}</span>`
@@ -1402,6 +1402,7 @@ const auth = {
     if (loginBtn) loginBtn.classList.toggle('hidden', !onLanding || Boolean(this._user));
     if (badge) badge.classList.toggle('hidden', !onLanding || !this._user);
     window.spixAssistant?.onAuth(); // D93: the Research Assistant asks again when someone signs in or out
+    window.spixTracker?.onAuth(); // D143: the tracker too
     if (!this._user) return;
     if (avatar) {
       if (this._user.avatar_url) {
@@ -1595,7 +1596,7 @@ const slip = {
       }
     }
     this.legs = this.legs.filter(l => !replaced.includes(l));
-    this.legs.push({ key, fixture, fixtureId, pick, odds, market, leg, grid: options.grid || null });
+    this.legs.push({ key, fixture, fixtureId, pick, odds, market, leg, grid: options.grid || null, match: options.match || null });
     this.notice = '';
     this._render();
     this._update();
@@ -1700,6 +1701,7 @@ const slip = {
     const bar = document.getElementById('slipMobileBar');
     if (bar) bar.classList.toggle('hidden', n === 0);
     this.researchBar();
+    globalThis.spixTracker?.onSlipChange(); // D143; globalThis so the slip also runs outside a browser (tests)
   },
 
   _calcPayout() {
@@ -1876,6 +1878,159 @@ const assistant = {
 window.spixAssistant = assistant;
 assistant.bind();
 assistant.refresh();
+
+// ----- Bet tracker (D143 phase 4) -----
+// The slip's "Follow these legs" switch. It shows only while /api/bets answers (404 while SPIX_BET_TRACKER is off).
+// Turning it on follows the slip's legs as they are. If a leg is then added or removed before any kickoff, the bet is
+// replaced (DELETE removes a bet whose matches have not started). Once a match has kicked off, or the slip is cleared,
+// the slip lets go of the bet, which stays on the Tracked page.
+const tracker = {
+  enabled: false,
+  telegram: false,
+  bet: null,        // the bet the slip's switch follows, as the API returned it
+  followed: '',     // the slip's legs it was made from
+  busy: false,
+  error: null,
+  _signedIn: null,
+
+  _headers(json = false) {
+    const headers = json ? { 'Content-Type': 'application/json' } : {};
+    const token = auth.getToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return headers;
+  },
+
+  async _call(method, path = '', body) {
+    try {
+      const response = await fetch('/api/bets' + path, { method, headers: this._headers(body !== undefined),
+        body: body === undefined ? undefined : JSON.stringify(body) });
+      return { response, data: await response.json().catch(() => null) };
+    } catch (e) {
+      return { response: { ok: false, status: 0 }, data: null };
+    }
+  },
+
+  async refresh() {
+    this._signedIn = auth.isLoggedIn();
+    let enabled = false;
+    try {
+      const response = await fetch('/api/bets?status=tracking', { headers: this._headers() });
+      enabled = response.status !== 404;
+    } catch (e) { /* stays hidden */ }
+    let telegram = false;
+    if (enabled && this._signedIn) {
+      try {
+        const response = await fetch('/api/telegram', { headers: this._headers() });
+        if (response.ok) telegram = Boolean((await response.json())?.linked);
+      } catch (e) { /* no Telegram wording */ }
+    }
+    this.enabled = enabled;
+    this.telegram = telegram;
+    if (!this._signedIn) { this.bet = null; this.followed = ''; }
+    document.documentElement.dataset.tracker = enabled ? 'on' : 'off';
+    this.renderSlip();
+  },
+
+  onAuth() {
+    if (this._signedIn !== null && auth.isLoggedIn() !== this._signedIn) this.refresh();
+  },
+
+  _slipKey(legs) { return legs ? JSON.stringify(legs.map(l => [l.event_id, l.market, l.side, l.line])) : ''; },
+  _started(bet) { return (bet?.legs || []).some(l => l.state !== 'waiting' || Date.parse(l.kickoff) <= Date.now()); },
+
+  async follow() {
+    if (!auth.isLoggedIn()) { auth.showLoginModal(); return; }
+    const legs = trackerSlipLegs(slip.legs);
+    if (!legs || this.busy) return;
+    this.busy = true;
+    this.error = null;
+    this.renderSlip();
+    const name = trackerDefaultName(legs.map(l => l.kickoff));
+    const { response, data } = await this._call('POST', '', { name, legs });
+    this.busy = false;
+    if (response.ok && data?.id != null) {
+      this.bet = data;
+      this.followed = this._slipKey(legs);
+    } else {
+      this.error = trackerError(data, response.status);
+      if (response.status === 401) auth.showLoginModal();
+    }
+    this.renderSlip();
+  },
+
+  async unfollow() {
+    if (!this.bet || this.busy) return;
+    this.busy = true;
+    this.error = null;
+    this.renderSlip();
+    const { response, data } = await this._call('DELETE', `/${this.bet.id}`);
+    this.busy = false;
+    if (response.ok || response.status === 404) { this.bet = null; this.followed = ''; }
+    else this.error = trackerError(data, response.status);
+    this.renderSlip();
+  },
+
+  async rename(value) {
+    if (!this.bet) return;
+    const legs = this.bet.legs || [];
+    const name = value.trim() || trackerDefaultName(legs.map(l => l.kickoff));
+    if (name === this.bet.name) return;
+    const { response, data } = await this._call('PATCH', `/${this.bet.id}`, { name });
+    if (response.ok && data?.id != null) this.bet = data;
+    else this.error = trackerError(data, response.status);
+    this.renderSlip();
+  },
+
+  // The slip changed: replace an unstarted bet with the new legs, or let a started one go.
+  async onSlipChange() {
+    if (!this.enabled) return;
+    if (!this.bet || this.busy) { this.renderSlip(); return; }
+    const legs = trackerSlipLegs(slip.legs);
+    if (this._slipKey(legs) === this.followed) { this.renderSlip(); return; }
+    // An emptied slip (the bet placed, the slip cleared) or a started bet: the slip lets go and the bet stays followed.
+    if (!legs || this._started(this.bet)) { this.bet = null; this.followed = ''; this.renderSlip(); return; }
+    const name = this.bet.name;
+    await this.unfollow();
+    if (this.bet) return;
+    this.busy = true;
+    this.renderSlip();
+    const { response, data } = await this._call('POST', '', { name, legs });
+    this.busy = false;
+    if (response.ok && data?.id != null) { this.bet = data; this.followed = this._slipKey(legs); }
+    else this.error = trackerError(data, response.status);
+    this.renderSlip();
+  },
+
+  renderSlip() {
+    const el = document.getElementById('trackerSlip');
+    if (!el) return;
+    const show = this.enabled && slip.legs.length > 0;
+    el.classList.toggle('hidden', !show);
+    if (!show) { el.innerHTML = ''; return; }
+    const typing = document.activeElement?.id === 'trackerName' ? document.activeElement.value : null;
+    const blocked = !this.bet && !trackerSlipLegs(slip.legs) ? 'old' : null;
+    el.innerHTML = trackerSlipRow({ on: Boolean(this.bet), bet: this.bet, telegram: this.telegram, busy: this.busy, error: this.error, blocked });
+    el.classList.toggle('on', Boolean(this.bet));
+    if (typing !== null) {
+      const input = document.getElementById('trackerName');
+      if (input) { input.value = typing; input.focus(); }
+    }
+  },
+
+  bind() {
+    const el = document.getElementById('trackerSlip');
+    if (!el) return;
+    el.addEventListener('click', event => {
+      if (event.target.closest('[data-tk-switch]')) { if (this.bet) this.unfollow(); else this.follow(); }
+      else if (event.target.closest('[data-tk-open]') && document.getElementById('viewTracked')) { if (slip.open) slip.toggle(); app.switchTab('tracked'); }
+    });
+    el.addEventListener('change', event => { if (event.target.id === 'trackerName') this.rename(event.target.value); });
+    el.addEventListener('keydown', event => { if (event.target.id === 'trackerName' && event.key === 'Enter') event.target.blur(); });
+  },
+};
+window.spixTracker = tracker;
+tracker.bind();
+tracker.refresh();
 
 document.getElementById('slipStake').addEventListener('input', () => slip._calcPayout());
 slip._render();
@@ -3278,6 +3433,7 @@ const appModule = {
       fixtureId: f.id,
       leg: { market: leg.market, side: leg.side, line: leg.line, chance: leg.chance, worth: leg.worth ?? null },
       grid: block.score_grid || null,
+      match: { home: f.home, away: f.away, kickoff: f.kickoff || null, league: f.league || null },
     });
   },
 
@@ -3438,6 +3594,7 @@ document.addEventListener('research-add-leg', event => {
   slip.add(`${fixture.home} vs ${fixture.away}`, leg.label, leg.typical_price ?? null, recsMarketName(leg.market), {
     fixtureId: String(fixture.event_id),
     leg: { market: leg.market, side: leg.side, line: leg.line, chance: leg.chance, worth: leg.worth ?? null },
+    match: { home: fixture.home, away: fixture.away, kickoff: fixture.kickoff || null, league: fixture.league || null },
   });
 });
 

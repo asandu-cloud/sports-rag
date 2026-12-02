@@ -151,4 +151,12 @@ assert.match(text(h.renderTrackerEmpty('tracking', true)), /Turn on "Follow thes
 assert.match(text(h.renderTrackerEmpty('finished', true)), /No finished bets yet/);
 assert.match(h.renderTrackerEmpty('tracking', false), /data-tk-login/);
 
+// Every slip leg that carries a market also carries its match, so the POST can send the slip's own details.
+assert.match(source, /match: \{ home: f\.home, away: f\.away, kickoff: f\.kickoff \|\| null, league: f\.league \|\| null \}/);
+assert.match(source, /match: \{ home: fixture\.home, away: fixture\.away, kickoff: fixture\.kickoff \|\| null, league: fixture\.league \|\| null \}/);
+assert.match(source, /grid: options\.grid \|\| null, match: options\.match \|\| null \}/);
+// The switch sits under the slip's title and stays hidden until /api/bets answers.
+const page = fs.readFileSync(path.join(__dirname, '../web_app/static/index.html'), 'utf8');
+assert.match(page, /<div class="tk-slip hidden" id="trackerSlip"><\/div>/);
+
 console.log('bet tracker web: all checks passed');

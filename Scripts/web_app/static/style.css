@@ -1470,6 +1470,26 @@ button.fixture-teams:hover { color: var(--accent-l); }
 }
 .slip-row { display: flex; justify-content: space-between; align-items: center; }
 .slip-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 6px; background: var(--amber-dim); color: var(--amber); font-size: 14px; }
+/* D143: the slip's "Follow these legs" row, under the title */
+.tk-slip { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; flex-direction: column; gap: 8px; }
+.tk-slip.on { background: var(--accent-dim); }
+.tk-row-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tk-row-words { display: flex; flex-direction: column; min-width: 0; }
+.tk-row-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.tk-row-sub { font-size: 12.5px; color: var(--text3); }
+.tk-link { font: inherit; color: var(--accent-l); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tk-switch { flex: none; width: 40px; height: 24px; border-radius: 999px; border: 0; background: var(--border2); position: relative; cursor: pointer; transition: background .15s var(--ease); }
+.tk-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); transition: left .15s var(--ease); }
+.tk-switch[aria-checked="true"] { background: var(--accent); }
+.tk-switch[aria-checked="true"]::after { left: 19px; background: var(--on-accent); }
+.tk-switch[aria-busy="true"] { opacity: .6; cursor: progress; }
+.tk-switch:disabled { opacity: .4; cursor: not-allowed; }
+.tk-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tk-name { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--text2); }
+.tk-name em { font-style: normal; font-weight: 400; color: var(--text3); }
+.tk-name input { font: inherit; font-size: 14px; font-weight: 500; color: var(--text); background: var(--surface); border: 1px solid var(--border2); border-radius: 8px; padding: 7px 10px; }
+.tk-error { margin: 0; font-size: 13px; color: var(--loss); }
+@media (prefers-reduced-motion: reduce) { .tk-switch, .tk-switch::after { transition: none; } }
 .slip-chance {
   display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px;
   margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);

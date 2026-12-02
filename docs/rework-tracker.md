@@ -5106,6 +5106,15 @@ their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
   - the slip's row, a bet, the list, the detail with updates newest first, and the empty states.
 
   No price, payout or bookmaker link. `test_bet_tracker_web.js`.
+- *Task 2, the slip's switch.* "Follow these legs" under the slip's title, shown while `/api/bets` answers.
+  - Signed out, tapping it opens sign-in. On, it posts the slip's legs with their match details and the day as the
+    name; the name field renames the bet.
+  - A leg added or removed before kickoff replaces the bet. After a kickoff, or when the slip is cleared, the bet stays
+    followed.
+  - The free limit and other refusals show the server's words. Legs from the older lists can't be followed.
+
+  Checked on staging (8100) with throwaway users and tracker files, on Spurs v Fulham, Bayern v Paderborn and
+  Bologna v Roma.
 
 ## How to resume in a new session
 

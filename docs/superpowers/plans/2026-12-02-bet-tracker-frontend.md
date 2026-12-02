@@ -17,9 +17,10 @@ come later, on their own go.
   kickoff ("Wednesday night" from 17:00 London, otherwise "Wednesday"), so the bot and the page show the same name.
   Renaming later is a PATCH.
 - **Changing the slip while following.** Turning the switch on follows the legs in the slip at that moment.
-  - If the slip then changes before any kickoff, the bet is replaced: DELETE removes an unstarted bet, then POST the new
-    legs.
-  - After a kickoff, the slip lets go: the switch turns off, and the bet stays on the Tracked page.
+  - If a leg is added or removed before any kickoff, the bet is replaced: DELETE removes an unstarted bet, then POST
+    the new legs.
+  - After a kickoff, or when the slip is cleared (the bet placed, the slip emptied), the slip lets go: the switch turns
+    off, and the bet stays on the Tracked page.
 - **Legs from the older lists** (Best Pick, Market) carry no market or side, so a slip holding one can't be followed.
   The row says so.
 - **Without Telegram** (bot off or not linked), following still works on the Tracked page, and the wording leaves
@@ -37,7 +38,7 @@ come later, on their own go.
 | # | Task | Status | Commits | Tests |
 |---|------|--------|---------|-------|
 | 1 | Tracker helpers: a leg's chip, meter and line; the bet's summary; the default name; error words; the slip row, bet, list, detail and empty states | Done | d9051ef, this | test_bet_tracker_web.js passes; all JS tests pass |
-| 2 | The slip's switch: follow, name, replace or let go on change, sign-in and limit | In progress | | |
+| 2 | The slip's switch: follow, name, replace or let go on change, sign-in and limit | Done | e661ac7, this | all JS tests pass; staging 8100 with scratch files: on, rename, a leg removed (replaced), cleared (kept), free limit |
 | 3 | The Tracked page: tab, Live and Finished, list and detail, rename, mute, stop, 60 s refresh | Not started | | |
 
 ### Task 1: helpers (`app.js`, inside the pure render helpers)
