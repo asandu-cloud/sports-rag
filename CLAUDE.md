@@ -247,13 +247,22 @@ on it. The Discord bot still runs the old engine until A7.
       about 410 requests, against about 37 minutes and 2,450 before;
     - the legacy step runs before the gate is taken, and a failed legacy step no longer closes the board (D140,
       merged 2 Dec; the next scheduled refresh picks it up);
-    - the corners figure uses the bookmakers' average, as goals do (D141, waiting for the owner's merge and restart).
+    - the corners figure uses the bookmakers' average, as goals do (D141, live 2 Dec at 15:14, owner; website
+      restarted, pid 68490). For example, Ipswich v Villa (28 Nov) reads 9.4 corners instead of the stats model's 7.9.
 - **No Value pick published since 18 Nov (D142, found 2 Dec).** Every pick the selector chose from 20 Nov failed the
-  price check before publication, almost all with an OddsPapi `history_error`, and the check fails closed. Most
-  likely is not affected. A daily Telegram alert most likely went out from 21 Nov; the owner was asked whether it
-  arrived. The backend ruled out the quota, the key and the network. The likeliest cause is that OddsPapi stopped
-  serving pre-kickoff history around 18 Nov. From 2 Dec each failed check records OddsPapi's error class, HTTP status
-  and code, and the fix follows from what it shows.
+  price check before publication, and the check fails closed. Most likely is not affected. The daily Telegram alert
+  went out and reached the owner.
+  - The cause: OddsPapi answers `/v4/historical-odds` with 403 `RESTRICTED_ACCESS`, recorded from 2 Dec 15:05. Most
+    likely the free plan lost the price history around 18 Nov.
+  - The account looks healthy: free plan, active, 2 of 250 requests used in December, no restriction flagged
+    (one free `/v4/account` call, owner's OK). `/v4/fixtures` kept working.
+  - The true close reads the same history, so Pinnacle's closing price has not been recorded since 22 Nov. That is a
+    gap in measurement, not in picks.
+  - Owner, 2 Dec: check the account first. The owner checks the OddsPapi dashboard and email and asks their support.
+    If access comes back, Value returns as approved on 3 Nov with no code change.
+  - Other options, still open: a paid OddsPapi plan, or checking prices against API-Football's own odds. The second
+    is a new rule and needs its own stage week. Live odds on the free plan would need about 730 requests a month
+    against 250.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
