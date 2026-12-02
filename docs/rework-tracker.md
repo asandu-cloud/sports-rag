@@ -5040,6 +5040,12 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
   hour. One chat per account and one account per chat: a chat already linked elsewhere is refused, and linking from a
   new chat moves the link. Unlinking deletes the chat id and its live-message ids. Conftest starts
   `SPIX_TELEGRAM_BOT` and `SPIX_TELEGRAM_BOT_TOKEN` empty. 10 tests.
+- *Task 2, link routes (`web_app/routers/telegram.py`, mounted in `api.py` beside the bets routes).* 404 while
+  `SPIX_TELEGRAM_BOT` is off; signing in is required. `GET /api/telegram` says whether the account is linked and since
+  when, never the chat id. `POST /api/telegram/link` gives a `https://t.me/<bot>?start=<code>` link that lasts 10
+  minutes, with the privacy line; a sixth code within the hour is a 429. `DELETE /api/telegram/link` deletes the link
+  and calls the tracker's `stop_delivery`. The bot's username is `SPIX_TELEGRAM_BOT_USERNAME` (not a secret; default
+  `SpixTrackerBot`). 6 tests.
 
 ## How to resume in a new session
 

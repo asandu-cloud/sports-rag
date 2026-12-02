@@ -182,6 +182,14 @@ try:
 except Exception as _bets_exc:
     log.warning("Bet tracker router not mounted: %s", _bets_exc)
 
+# Linking Telegram to an account for the SpixTracker bot (D143 phase 3) answers only while SPIX_TELEGRAM_BOT is on.
+try:
+    from web_app.routers.telegram import router as telegram_router
+    app.include_router(telegram_router)
+    log.info("Telegram link router mounted at /api/telegram/*")
+except Exception as _telegram_exc:
+    log.warning("Telegram link router not mounted: %s", _telegram_exc)
+
 # The home page's wins reel (D99) reads only the file the daily refresh writes, never platform.db.
 try:
     from web_app.routers.home import router as home_router
