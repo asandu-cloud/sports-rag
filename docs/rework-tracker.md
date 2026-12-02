@@ -5115,6 +5115,16 @@ their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
 
   Checked on staging (8100) with throwaway users and tracker files, on Spurs v Fulham, Bayern v Paderborn and
   Bologna v Roma.
+- *Task 3, the Tracked page.* A "Tracked" tab (with the count of live bets) and a menu entry, `#tracked`, shown while
+  `/api/bets` answers.
+  - Live and Finished. Desktop: the list beside the chosen bet; phone: every bet open.
+  - Rename in place (empty falls back to the day), Mute only with Telegram linked, and Stop following with an in-page
+    Stop or Keep. The page reloads every 60 s while it is open and a bet is live.
+  - A leg decided before full time says its minute ("3 goals by 66'", "1–1 at 18'"), never "at full time".
+  - Checked on staging with last weekend's real matches (Everton v Liverpool, Sunderland v Spurs, Arsenal v City, Leeds
+    v Coventry, Ipswich v Villa) replayed through the real tracker into a scratch file.
+
+  Nothing shows on the live site until the owner adds `SPIX_BET_TRACKER=on`; no restart is needed for this merge.
 
 ## How to resume in a new session
 

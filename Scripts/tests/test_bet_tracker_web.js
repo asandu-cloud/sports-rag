@@ -70,6 +70,13 @@ const handicap = leg({ market: 'spreads', side: 'away', line: 0.5, label: 'Newca
   match_status: 'FT', score: { home: 0, away: 1 } });
 assert.equal(h.trackerLegMeter(handicap), '');
 assert.match(text(h.trackerLegLine(handicap)), /^0–1 at full time$/);
+// A leg decided before full time keeps the score and count of that moment, said with its minute, never "at full time".
+const earlyBtts = leg({ market: 'btts', side: 'yes', line: null, label: 'Both teams to score: yes', state: 'won', count: 2, needed: 2,
+  minute: 18, match_status: '1H', score: { home: 1, away: 1 } });
+assert.equal(text(h.trackerLegLine(earlyBtts)), "1–1 at 18'");
+const earlyCorners = leg({ market: 'corners', label: 'Corners over 8.5', state: 'won', count: 9, needed: 9, minute: 60, match_status: '2H',
+  score: { home: 1, away: 1 } });
+assert.equal(text(h.trackerLegLine(earlyCorners)), "9 corners by 60' · needed 9");
 // A note from the server is shown as it comes.
 const calledOff = leg({ state: 'void', match_status: 'ABD', note: 'Called off: most bookmakers void this leg.' });
 assert.equal(text(h.trackerLegLine(calledOff)), 'Called off: most bookmakers void this leg.');
@@ -158,5 +165,17 @@ assert.match(source, /grid: options\.grid \|\| null, match: options\.match \|\| 
 // The switch sits under the slip's title and stays hidden until /api/bets answers.
 const page = fs.readFileSync(path.join(__dirname, '../web_app/static/index.html'), 'utf8');
 assert.match(page, /<div class="tk-slip hidden" id="trackerSlip"><\/div>/);
+
+// The Tracked page: a tab and a menu entry, hidden while the tracker is off; #tracked opens it.
+assert.match(page, /data-view="tracked" onclick="app\.switchTab\('tracked'\)">Tracked</);
+assert.match(page, /data-view="tracked" onclick="mobileMenu\.go\('tracked'\)"/);
+assert.match(page, /<section class="app-view hidden" id="viewTracked"/);
+assert.match(page, /Get help from GamCare<\/a><\/p>\s*<\/section>\s*<!-- Best Bets View -->/);
+const css = fs.readFileSync(path.join(__dirname, '../web_app/static/style.css'), 'utf8');
+assert.match(css, /html:not\(\[data-tracker="on"\]\) \[data-view="tracked"\] \{ display: none !important; \}/);
+assert.match(source, /tracked: 'viewTracked'/);
+assert.match(source, /location\.hash === '#tracked' \? 'tracked'/);
+// The page reloads every 60 s only while it is open, the tab is visible and no name is being typed.
+assert.match(source, /appModule\.currentTab === 'tracked' && !document\.hidden && this\.renaming === null/);
 
 console.log('bet tracker web: all checks passed');

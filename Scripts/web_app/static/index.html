@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#0246A4">
   <script>try{var t=localStorage.getItem('spix-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}try{var q=new URLSearchParams(location.search).get('logo');if(q==='old'||q==='new')sessionStorage.setItem('spix-logo',q);if(sessionStorage.getItem('spix-logo')==='old')document.documentElement.dataset.logo='old';}catch(e){}</script>
   <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=tracker-20261202a">
+  <link rel="stylesheet" href="/static/style.css?v=tracker-20261202b">
   <link rel="stylesheet" href="/static/landing.css?v=wins-20261112a">
   <link rel="stylesheet" href="/static/home-hero.css?v=home-20261113a">
   <link rel="stylesheet" href="/static/home-wins.css?v=wins-20261113a">
@@ -44,6 +44,7 @@
         <button class="nav-link app-nav hidden" data-view="research" onclick="app.switchTab('research')">Research Area</button>
         <button class="nav-link app-nav hidden" data-view="assistant" onclick="app.switchTab('assistant')">Research Assistant</button>
         <button class="nav-link app-nav hidden" data-view="best-bets" onclick="app.switchTab('best-bets')">Best Bets</button>
+        <button class="nav-link app-nav hidden" data-view="tracked" onclick="app.switchTab('tracked')">Tracked<span class="tk-count hidden" id="trackedCount"></span></button>
       </nav>
       <div class="topbar-right">
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
@@ -249,6 +250,22 @@
           <p class="ra-care">Past matches, not predictions. 18+ · Betting involves risk. <a href="https://www.gamcare.org.uk/get-support/" target="_blank" rel="noopener">Get help from GamCare</a></p>
         </section>
 
+        <!-- Tracked (D143): the bets a member follows, leg by leg. The tab shows only while /api/bets answers. -->
+        <section class="app-view hidden" id="viewTracked" aria-labelledby="trackedTitle">
+          <div class="page-header tk-head">
+            <div>
+              <h1 class="page-title" id="trackedTitle">Tracked</h1>
+              <p class="page-subtitle">The bets you follow, counted leg by leg as the matches are played.</p>
+            </div>
+            <div class="tk-tabs" role="tablist" aria-label="Which bets">
+              <button type="button" role="tab" id="trackedTabLive" aria-selected="true" data-tk-view="tracking">Live</button>
+              <button type="button" role="tab" id="trackedTabDone" aria-selected="false" data-tk-view="finished">Finished</button>
+            </div>
+          </div>
+          <div class="tk-page" id="trackedBody" aria-live="polite"></div>
+          <p class="tk-care">Cards are counted Spix's way: a yellow is 1, a red 2, at most 3 a player. Corners and cards come from the match feed, which can lag a few minutes. 18+ · Betting involves risk. <a href="https://www.gamcare.org.uk/get-support/" target="_blank" rel="noopener">Get help from GamCare</a></p>
+        </section>
+
         <!-- Best Bets View -->
         <section class="app-view hidden" id="viewBestBets">
           <div class="page-header">
@@ -360,6 +377,7 @@
       <button class="mobile-menu-link" type="button" data-view="research" onclick="mobileMenu.go('research')"><span>Research Area</span><small>Players, teams and referees</small></button>
       <button class="mobile-menu-link" type="button" data-view="assistant" onclick="mobileMenu.go('assistant')"><span>Research Assistant</span><small>Ask about a team, player or referee</small></button>
       <button class="mobile-menu-link" type="button" data-view="best-bets" onclick="mobileMenu.go('best-bets')"><span>Best Bets</span><small>Up to five of the clearest reads</small></button>
+      <button class="mobile-menu-link" type="button" data-view="tracked" onclick="mobileMenu.go('tracked')"><span>Tracked</span><small>The bets you follow, leg by leg</small></button>
     </nav>
     <button class="mobile-menu-slip" type="button" onclick="mobileMenu.openSlip()" aria-controls="betSlip" aria-expanded="false">
       <span>Bet Slip</span><span class="slip-toggle-count" id="menuSlipCount">0</span>
@@ -400,7 +418,7 @@
   <script src="/static/loaders.js?v=loaders-20261124a"></script>
   <script src="/static/lineups.js?v=lineups-20261125d"></script>
   <script type="module" src="/static/research/research.js?v=research-20261125a"></script>
-  <script src="/static/app.js?v=tracker-20261202b"></script>
+  <script src="/static/app.js?v=tracker-20261202c"></script>
   <script src="/static/home-hero.js?v=home-20261112b"></script>
   <script src="/static/home-wins.js?v=wins-20261114a"></script>
 </body>

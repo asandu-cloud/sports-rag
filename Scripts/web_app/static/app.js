@@ -970,6 +970,8 @@ function trackerLegMeter(leg) {
 function trackerLegLine(leg) {
   const score = trackerScore(leg);
   const tail = score ? ` · ${score}` : '';
+  // A leg decided before full time keeps the figures of that moment: said with its minute, never as the final ones.
+  const early = leg.state !== 'live' && leg.match_status !== 'FT' && leg.minute != null && ['1H', 'HT', '2H', 'ET', 'BT'].includes(leg.match_status);
   if (leg.note) return esc(leg.note);
   if (leg.state === 'waiting') return `Kicks off ${esc(trackerKickoff(leg.kickoff))}. Spix starts counting at kickoff.`;
   if (leg.state === 'unknown') return "Spix can't follow this leg.";
@@ -984,6 +986,7 @@ function trackerLegLine(leg) {
       return `<b>${leg.count} of ${leg.needed}</b> · ${left} more ${trackerUnit(leg.market, left)} wins it${tail}`;
     }
     const needed = leg.side === 'under' ? `needed ${leg.needed - 1} or fewer` : `needed ${leg.needed}`;
+    if (early) return `<b>${leg.count} ${trackerUnit(leg.market, leg.count)}</b> by ${leg.minute}' · ${needed}`;
     return `<b>${leg.count} ${trackerUnit(leg.market, leg.count)}</b> · ${needed}${tail}`;
   }
   if (leg.market === 'btts' && leg.state === 'live' && score) {
@@ -991,7 +994,7 @@ function trackerLegLine(leg) {
     return `<b>${esc(score)}</b>${side ? ` · ${esc(side)} need a goal` : ''}`;
   }
   if (!score) return '';
-  return leg.state === 'live' ? `<b>${esc(score)}</b>` : `<b>${esc(score)}</b> at full time`;
+  return leg.state === 'live' ? `<b>${esc(score)}</b>` : `<b>${esc(score)}</b> ${early ? `at ${leg.minute}'` : 'at full time'}`;
 }
 
 function renderTrackerLeg(leg) {
@@ -1281,17 +1284,17 @@ const router = {
     auth._updateUI();
     const ready = page === 'app' ? (tab === 'research'
       ? customElements.whenDefined('spix-research').then(() => document.querySelector('spix-research').showRoute(next.researchRoute || 'players', { backToBoard: Boolean(next.fromBoard) }))
-      : tab === 'assistant' ? window.spixAssistant.show() : appModule.init()) : Promise.resolve();
+      : tab === 'assistant' ? window.spixAssistant.show() : tab === 'tracked' ? window.spixTracker.show() : appModule.init()) : Promise.resolve();
     if (tab === 'research') appModule.researchRoute = next.researchRoute || 'players';
     appModule.currentTab = tab;
-    const viewId = { fixtures: 'viewFixtures', 'best-bets': 'viewBestBets', research: 'viewResearch', assistant: 'viewAssistant', match: 'viewMatch' }[tab];
+    const viewId = { fixtures: 'viewFixtures', 'best-bets': 'viewBestBets', research: 'viewResearch', assistant: 'viewAssistant', tracked: 'viewTracked', match: 'viewMatch' }[tab];
     document.querySelectorAll('.app-view').forEach(el => el.classList.toggle('hidden', el.id !== viewId));
     document.querySelectorAll('[data-view]').forEach(el => {
       const active = el.dataset.view === tab;
       el.classList.toggle('active', active);
       if (active) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
-    const url = page === 'app' ? '/app' + (tab === 'best-bets' ? '#best-bets' : tab === 'research' ? '#research/' + next.researchRoute : tab === 'assistant' ? '#assistant' : '') : '/';
+    const url = page === 'app' ? '/app' + (tab === 'best-bets' ? '#best-bets' : tab === 'research' ? '#research/' + next.researchRoute : tab === 'assistant' ? '#assistant' : tab === 'tracked' ? '#tracked' : '') : '/';
     if (!restored) history[previous ? 'pushState' : 'replaceState'](next, '', url + (previous ? '' : location.search));
     const view = document.getElementById(page === 'app' ? viewId : 'landingPage');
     ui.enter(view, restored ? -1 : 1);
@@ -1913,9 +1916,11 @@ const tracker = {
   async refresh() {
     this._signedIn = auth.isLoggedIn();
     let enabled = false;
+    let live = null;
     try {
       const response = await fetch('/api/bets?status=tracking', { headers: this._headers() });
       enabled = response.status !== 404;
+      if (response.ok) live = (await response.json())?.bets || [];
     } catch (e) { /* stays hidden */ }
     let telegram = false;
     if (enabled && this._signedIn) {
@@ -1928,11 +1933,126 @@ const tracker = {
     this.telegram = telegram;
     if (!this._signedIn) { this.bet = null; this.followed = ''; }
     document.documentElement.dataset.tracker = enabled ? 'on' : 'off';
+    this._count(live);
     this.renderSlip();
   },
 
+  _count(live) {
+    const el = document.getElementById('trackedCount');
+    if (!el) return;
+    el.textContent = live?.length ? String(live.length) : '';
+    el.classList.toggle('hidden', !live?.length);
+  },
+
+  // ----- The Tracked page -----
+  view: 'tracking',
+  bets: null,
+  selected: null,
+  renaming: null,
+  confirmStop: null,
+  pageError: null,
+  _timer: null,
+
+  show() {
+    this.renaming = null;
+    this.confirmStop = null;
+    return this.load();
+  },
+
+  async load() {
+    clearTimeout(this._timer);
+    if (!auth.isLoggedIn()) { this.bets = null; this.renderPage(); return; }
+    const { response, data } = await this._call('GET', '');
+    if (response.ok) { this.bets = data?.bets || []; this.pageError = null; }
+    else if (response.status === 401) this.bets = null;
+    else this.pageError = trackerError(data, response.status);
+    this._count((this.bets || []).filter(b => b.status === 'tracking'));
+    if (this.bet) this.bet = (this.bets || []).find(b => b.id === this.bet.id && b.status === 'tracking') || this.bet;
+    this.renderPage();
+    // Every 60 s while the page is open and a bet is still followed, the pace the tracker reads matches.
+    if ((this.bets || []).some(b => b.status === 'tracking')) {
+      this._timer = setTimeout(() => { if (appModule.currentTab === 'tracked' && !document.hidden && this.renaming === null) this.load(); else this._timer = null; }, 60000);
+    }
+  },
+
+  _shown() {
+    const bets = (this.bets || []).filter(b => (this.view === 'tracking' ? b.status === 'tracking' : b.status !== 'tracking'));
+    return this.view === 'tracking' ? bets : bets.sort((a, b) => String(b.finished_at || b.updated_at).localeCompare(String(a.finished_at || a.updated_at)));
+  },
+
+  renderPage() {
+    const body = document.getElementById('trackedBody');
+    if (!body) return;
+    document.querySelectorAll('[data-tk-view]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.tkView === this.view)));
+    const live = (this.bets || []).filter(b => b.status === 'tracking').length;
+    document.getElementById('trackedTabLive').textContent = live ? `Live · ${live}` : 'Live';
+    const error = this.pageError ? `<p class="tk-error" role="alert">${esc(this.pageError.message)}</p>` : '';
+    if (this.bets === null) { body.innerHTML = error + renderTrackerEmpty(this.view, auth.isLoggedIn()); return; }
+    const bets = this._shown();
+    if (!bets.length) { body.innerHTML = error + renderTrackerEmpty(this.view, true); return; }
+    if (!bets.some(b => b.id === this.selected)) this.selected = bets[0].id;
+    const options = { telegram: this.telegram, renaming: this.renaming, confirmStop: this.confirmStop };
+    const chosen = bets.find(b => b.id === this.selected);
+    // Desktop: the list beside the chosen bet and its updates. Phone: every bet open, one under the other.
+    body.innerHTML = error
+      + `<div class="tk-split"><nav class="tk-list" aria-label="Bets">${renderTrackerList(bets, this.selected)}</nav>`
+      + `<div class="tk-detail">${renderTrackerDetail(chosen, options)}</div></div>`
+      + `<div class="tk-stack">${bets.map(b => renderTrackerBet(b, options)).join('')}</div>`;
+    const input = body.querySelector('.tk-rename input');
+    if (input && input.getClientRects().length) input.focus();
+    else body.querySelectorAll('.tk-rename input').forEach(i => { if (i.getClientRects().length) i.focus(); });
+  },
+
+  async _patch(id, change) {
+    const { response, data } = await this._call('PATCH', `/${id}`, change);
+    if (!response.ok) this.pageError = trackerError(data, response.status);
+    await this.load();
+  },
+
+  async stop(id) {
+    this.confirmStop = null;
+    const { response, data } = await this._call('DELETE', `/${id}`);
+    if (!response.ok && response.status !== 404) this.pageError = trackerError(data, response.status);
+    if (this.bet?.id === id) { this.bet = null; this.followed = ''; this.renderSlip(); }
+    await this.load();
+  },
+
+  bindPage() {
+    const view = document.getElementById('viewTracked');
+    if (!view) return;
+    view.addEventListener('click', event => {
+      const t = event.target.closest('[data-tk-view], [data-tk-select], [data-tk-rename], [data-tk-mute], [data-tk-stop], [data-tk-stop-yes], [data-tk-stop-no], [data-tk-login]');
+      if (!t) return;
+      const id = key => Number(t.dataset[key]);
+      if (t.dataset.tkView) { this.view = t.dataset.tkView; this.confirmStop = null; this.renaming = null; this.renderPage(); }
+      else if (t.dataset.tkSelect) { this.selected = id('tkSelect'); this.confirmStop = null; this.renaming = null; this.renderPage(); }
+      else if (t.dataset.tkRename) { this.renaming = id('tkRename'); this.confirmStop = null; this.renderPage(); }
+      else if (t.dataset.tkMute) this._patch(id('tkMute'), { muted: t.getAttribute('aria-pressed') !== 'true' });
+      else if (t.dataset.tkStopYes) this.stop(id('tkStopYes'));
+      else if (t.dataset.tkStop) { this.confirmStop = id('tkStop'); this.renaming = null; this.renderPage(); }
+      else if (t.hasAttribute('data-tk-stop-no')) { this.confirmStop = null; this.renderPage(); }
+      else auth.showLoginModal();
+    });
+    view.addEventListener('submit', event => {
+      const form = event.target.closest('[data-tk-rename-form]');
+      if (!form) return;
+      event.preventDefault();
+      const betId = Number(form.dataset.tkRenameForm);
+      const bet = (this.bets || []).find(b => b.id === betId);
+      const name = form.querySelector('input').value.trim() || trackerDefaultName((bet?.legs || []).map(l => l.kickoff));
+      this.renaming = null;
+      this._patch(betId, { name });
+    });
+    view.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && (this.renaming !== null || this.confirmStop !== null)) { this.renaming = null; this.confirmStop = null; this.renderPage(); }
+    });
+  },
+
   onAuth() {
-    if (this._signedIn !== null && auth.isLoggedIn() !== this._signedIn) this.refresh();
+    if (this._signedIn !== null && auth.isLoggedIn() !== this._signedIn) {
+      this.refresh();
+      if (appModule.currentTab === 'tracked') this.load();
+    }
   },
 
   _slipKey(legs) { return legs ? JSON.stringify(legs.map(l => [l.event_id, l.market, l.side, l.line])) : ''; },
@@ -2030,6 +2150,7 @@ const tracker = {
 };
 window.spixTracker = tracker;
 tracker.bind();
+tracker.bindPage();
 tracker.refresh();
 
 document.getElementById('slipStake').addEventListener('input', () => slip._calcPayout());
@@ -3606,7 +3727,7 @@ const initialPath = window.location.pathname.replace(/\/+$/, '') || '/';
 const initialAnchor = initialPath === '/app' ? '' : location.hash;
 appModule._previewOn(); // D84: remember ?preview= before the first page change drops the query
 router.go(initialPath === '/app' ? 'app' : 'landing',
-  location.hash.startsWith('#research') ? 'research' : location.hash === '#best-bets' ? 'best-bets' : location.hash === '#assistant' ? 'assistant' : 'fixtures', null,
+  location.hash.startsWith('#research') ? 'research' : location.hash === '#best-bets' ? 'best-bets' : location.hash === '#assistant' ? 'assistant' : location.hash === '#tracked' ? 'tracked' : 'fixtures', null,
   location.hash.startsWith('#research/') ? location.hash.slice('#research/'.length) : 'players');
 
 if (initialAnchor && document.getElementById(initialAnchor.slice(1))) {
