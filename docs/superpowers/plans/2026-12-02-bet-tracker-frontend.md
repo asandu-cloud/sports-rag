@@ -36,7 +36,7 @@ come later, on their own go.
 
 | # | Task | Status | Commits | Tests |
 |---|------|--------|---------|-------|
-| 1 | Tracker helpers: a leg's chip, meter and line; the bet's summary; the default name; error words | In progress | | |
+| 1 | Tracker helpers: a leg's chip, meter and line; the bet's summary; the default name; error words; the slip row, bet, list, detail and empty states | Done | d9051ef, this | test_bet_tracker_web.js passes; all JS tests pass |
 | 2 | The slip's switch: follow, name, replace or let go on change, sign-in and limit | Not started | | |
 | 3 | The Tracked page: tab, Live and Finished, list and detail, rename, mute, stop, 60 s refresh | Not started | | |
 

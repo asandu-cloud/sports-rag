@@ -5087,6 +5087,26 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
     (and, if the username is not `SpixTrackerBot`, `SPIX_TELEGRAM_BOT_USERNAME=<name>`) to `.env`; a launchd job;
     "Open in Spix" buttons once the site has a public address; the privacy policy (cyber's GDPR work) names the chat id.
 
+**D143 phase 4 (frontend): the slip's switch and the Tracked page (owner said go on 2 Dec).**
+The owner chose from the mockups (https://claude.ai/artifact/9xHwbHpaEreXiddNytZvyh, version 7):
+- the switch at the top of the slip (option B);
+- legs open with meters (option A);
+- the tab named "Tracked";
+- the member names the bet; if left empty, it gets the day ("Wednesday night").
+
+Plan: `docs/superpowers/plans/2026-12-02-bet-tracker-frontend.md`. The Telegram connect and settings screens wait for
+their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
+- *Task 1, helpers (`app.js`, pure render helpers).* Drawn from `bet-tracker.v1`:
+  - a leg's chip, meter and line in each state, including a live leg with no count yet (greyed boxes, "Waiting for
+    the first corners figures", never 0) and the server's notes as they come;
+  - the bet's summary;
+  - the default name (London day, "night" from 17:00);
+  - the API's errors;
+  - the slip's legs as the POST body (none from the older lists);
+  - the slip's row, a bet, the list, the detail with updates newest first, and the empty states.
+
+  No price, payout or bookmaker link. `test_bet_tracker_web.js`.
+
 ## How to resume in a new session
 
 1. Read this file, then `git log --oneline` since the last commit listed above.
