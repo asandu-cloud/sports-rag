@@ -4951,6 +4951,12 @@ hold until the owner says go; the frontend starts with mockups.
   `asian_outcome` says so outright; a half win at a quarter line waits. Both teams to score is decided when both
   have scored; result and handicap only at full time. Corners wait for settled statistics. Postponed waits; called
   off is void with "check your bookmaker". 22 tests.
+- *Task 2, the store (`services/bet_tracker_store.py`).* `Index/bet_tracker.db` (WAL; `SPIX_BET_TRACKER_DB` overrides
+  the path, and the tests point it at a temporary folder). Bets and legs read back as `bet-tracker.v1`, only for their
+  own account. The outbox has a unique key per change, so the same change seen twice is queued once. Of a bet's live
+  messages only the newest is handed out. Held messages (mute, pause, quiet hours) wait for one summary. A failure is
+  recorded as a short code, never as text. Settings default to decisions only. The tests pin `SPIX_BET_TRACKER` off.
+  9 tests.
 
 ## How to resume in a new session
 
