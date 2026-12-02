@@ -36,7 +36,7 @@ _OUTCOME = {"hit": "won", "half_hit": "half_won", "push": "stake_back", "half_mi
 NO_CORNERS = "Spix can't count corners for this match."
 NO_CORNERS_EXTRA_TIME = "Spix can't count corners for this match: the statistics include extra time."
 POSTPONED_NOTE = "Postponed. This leg waits for the new date."
-CALLED_OFF_NOTE = "Called off: void by most bookmakers, check your bookmaker."
+CALLED_OFF_NOTE = "Called off: most bookmakers void this leg."  # the owner's wording, 2 Dec
 AWARDED_NOTE = "Awarded without a full match: check your bookmaker."
 
 

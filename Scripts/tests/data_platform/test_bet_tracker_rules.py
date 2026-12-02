@@ -129,7 +129,7 @@ def test_not_started_postponed_and_abandoned():
     postponed = evaluate(leg("goals", "over", 2.5), match_state(row(status="PST", goals=(None, None))))
     assert postponed["state"] == "waiting" and "postponed" in postponed["note"].lower()
     abandoned = evaluate(leg("goals", "over", 2.5), match_state(row(status="ABD", goals=(1, 0))))
-    assert abandoned["state"] == "void" and "check your bookmaker" in abandoned["note"]
+    assert abandoned["state"] == "void" and abandoned["note"] == "Called off: most bookmakers void this leg."
 
 
 def test_a_won_leg_reopens_when_var_takes_the_goal_back():
