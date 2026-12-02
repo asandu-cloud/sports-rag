@@ -267,8 +267,12 @@ class Store:
                  int(on)))
 
     def stop_delivery(self, user_id: str) -> None:
-        """The bot calls this when Telegram says the member blocked it or unlinked: nothing more is queued."""
+        """The bot calls this when Telegram says the member blocked it or unlinked: nothing more is queued, and
+        what was waiting is dropped."""
         self._delivery(user_id, False)
+        with self.conn:
+            self.conn.execute("UPDATE outbox SET status = 'dropped' WHERE user_id = ? AND status IN ('queued', 'held')",
+                              (str(user_id),))
 
     def start_delivery(self, user_id: str) -> None:
         """The bot calls this when a member links Telegram."""

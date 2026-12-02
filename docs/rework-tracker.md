@@ -4969,6 +4969,20 @@ hold until the owner says go; the frontend starts with mockups.
     bookmakers or "unlucky".
 
   9 tests.
+- *Task 4, the tracker job (`services/bet_tracker.py`, `python -m Scripts.data_platform bet-tracker`).*
+  - **What it asks:** a cycle every 30 s. A match is followed from 5 minutes before kickoff while one of its legs is
+    undecided, at most once a minute, 20 matches to a `/fixtures?ids=` request (the live status's own request).
+  - **Grading:** corners are graded once two polls after full time agree. A match with no answer 6 hours after
+    kickoff is closed as "Spix lost track of this match".
+  - **Cap:** its own, `SPIX_BET_TRACKER_DAILY_CAP` (default 2,000). The owner is told at 80% and at the cap.
+  - **Delivery:** a muted bet gets only its silent live message. A blocked bot (`stop_delivery`) drops whatever was
+    waiting. Every queued message is also written to the log. Errors are logged by type only.
+  - **Off by default:** with `SPIX_BET_TRACKER` off the command exits at once. `--db <file>` runs it on a scratch
+    file for a dry run.
+  - **launchd:** `Scripts/ops/bet_tracker.plist.template` (under `caffeinate -i`, restarted only after a crash) is
+    not installed.
+
+  12 tests.
 
 ## How to resume in a new session
 
