@@ -1,5 +1,6 @@
 /* Line-ups (D134, owner 25 Nov, version A): the match page's section and the Research Area's Team news (adopted into
-   its shadow root). Colours come from the page's tokens, so the dark theme follows. */
+   its shadow root), and since 3 Dec the Fixtures panel. Colours come from the page's tokens, so the dark theme follows;
+   the layout follows the section's own width (a container), not the window's. */
 #matchLineups:not(:empty) { margin-top: 28px; }
 .lu-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .lu-head h2 { margin: 0; }
@@ -7,48 +8,65 @@
 .lu-chip.ok { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .lu-when { font-size: 13px; color: var(--text3); font-variant-numeric: tabular-nums; }
 .lu-lead { margin: 6px 0 16px; color: var(--text2); font-size: 15px; line-height: 1.5; max-width: 62ch; }
-.lu-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.lu-team { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 16px; min-width: 0; }
 .lu-th { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .lu-th strong { font-size: 16px; color: var(--text); }
 .lu-th span { font-size: 13px; color: var(--text3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lu-coach { margin: 2px 0 0; font-size: 13px; color: var(--text3); }
-.lu-th + .lu-pitch, .lu-coach + .lu-pitch, .lu-th + .lu-list, .lu-th + .lu-note { margin-top: 12px; }
 .lu-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); border-radius: 3px; }
 .lu-link:hover { color: var(--accent); text-decoration-color: currentColor; }
 .lu-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* The pitch: keeper at the foot, the penalty box behind him, the halfway line at the top. */
-.lu-pitch { position: relative; aspect-ratio: 4 / 4.4; border-radius: 8px; background: var(--surface2); display: flex;
-  flex-direction: column-reverse; justify-content: space-around; padding: 10px 4px; overflow: hidden; }
-.lu-pitch::before { content: ''; position: absolute; left: 30%; right: 30%; bottom: 0; height: 15%; border: 1px solid var(--border); border-bottom: 0; }
-.lu-pitch::after { content: ''; position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid var(--border); }
-.lu-row { position: relative; z-index: 1; display: flex; justify-content: space-evenly; }
-.lu-p { display: grid; justify-items: center; gap: 4px; width: 20%; min-width: 0; text-align: center; font-size: 12.5px; line-height: 1.2; color: var(--text); }
-/* The padding keeps the underline (3 px below the text) inside the clipped box. */
-.lu-p .lu-link, .lu-p .lu-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding-bottom: 5px; }
-.lu-long { font-size: 11px; }
-.lu-dot { width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text2); display: grid;
-  place-items: center; font-size: 11px; font-weight: 600; color: var(--text2); font-variant-numeric: tabular-nums; }
-.lu-bench { margin: 12px 0 0; font-size: 13.5px; color: var(--text2); line-height: 1.5; }
-.lu-bench b { color: var(--text); font-weight: 600; }
+/* One pitch (owner, 3 Dec): home at the top, away at the foot, the benches under it, or beside it when wide. */
+.lu { container-type: inline-size; }
+.lu-match { display: grid; gap: 16px; }
+.lu-board { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.lu-tbar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.lu-crest { width: 28px; height: 28px; padding: 3px; border-radius: 7px; background: var(--crest-bg); object-fit: contain; }
+.lu-tn { min-width: 0; display: grid; }
+.lu-tn strong { font-size: 15px; color: var(--text); }
+.lu-tn small { font-size: 12.5px; color: var(--text3); }
+.lu-fm { margin-left: auto; font-weight: 700; font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.lu-field { position: relative; aspect-ratio: 68 / 112; background: var(--surface2); }
+.lu-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lu-lines * { fill: none; stroke: var(--border); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.lu-half { position: absolute; left: 0; right: 0; height: 50%; }
+.lu-half.home { top: 0; } .lu-half.away { bottom: 0; }
+.lu-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center; font-size: 13.5px; color: var(--text3); }
+.lu-p { position: absolute; width: 24%; transform: translate(-50%, -17px); display: grid; justify-items: center; gap: 3px;
+  text-align: center; font-size: 12px; font-weight: 600; line-height: 1.15; color: var(--text); }
+.lu-disc { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lu-p.h .lu-disc { background: var(--accent); color: var(--on-accent); }
+.lu-p.a .lu-disc { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text2); }
+.lu-p .lu-link, .lu-p .lu-name { max-width: 100%; overflow-wrap: anywhere; padding-bottom: 2px; }
+.lu-marks { position: absolute; top: -4px; left: calc(50% + 10px); display: flex; gap: 2px; }
+.lu-m { display: block; width: 8px; height: 11px; border-radius: 2px; box-shadow: 0 0 0 1.5px var(--surface2); }
+.lu-m.y { background: var(--card-yellow); }
+.lu-m.r { background: var(--loss); }
+.lu-m.g { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1.5px var(--surface2), inset 0 0 0 1.5px var(--text); position: relative; }
+.lu-m.g::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--text); }
+.lu-benches { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.lu-bench h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--text3); font-weight: 650; }
+.lu-bench ul { list-style: none; margin: 0; padding: 0; }
+.lu-bench li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; font-size: 13.5px; padding: 3px 0; color: var(--text); }
+.lu-bench b { font-weight: 600; color: var(--text3); text-align: right; font-variant-numeric: tabular-nums; }
+.lu-bench span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-bench em { font-style: normal; font-size: 11px; color: var(--text3); }
+@container (min-width: 720px) {
+  .lu-match { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .lu-benches { grid-template-columns: 1fr; gap: 20px; max-width: 340px; }
+}
 
-/* Past starts. */
+/* Past starts, by line, two teams side by side. */
+.lu-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lu-team { min-width: 0; }
+.lu-line { margin: 10px 0 2px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--text3); font-weight: 650; }
 .lu-list { list-style: none; margin: 0; padding: 0; }
-.lu-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 15px; color: var(--text); }
-.lu-list li:first-child { border-top: 0; }
-.lu-list small { display: block; font-size: 12.5px; color: var(--text3); }
-.lu-sq { display: inline-flex; gap: 3px; }
-.lu-sq i { width: 9px; height: 9px; border-radius: 2px; background: var(--surface2); border: 1px solid var(--border); }
-.lu-sq i.on { background: var(--text2); border-color: var(--text2); }
-.lu-of { font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: right; }
+.lu-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; color: var(--text); }
+.lu-list li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-sq { display: inline-flex; gap: 2px; }
+.lu-sq i { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
+.lu-sq i.on { background: var(--accent); }
 .lu-note { margin: 12px 0 0; font-size: 13.5px; color: var(--text3); }
 
-@media (max-width: 720px) {
-  .lu-two { grid-template-columns: 1fr; }
-  .lu-pitch { aspect-ratio: 4 / 4.8; }
-  .lu-p { font-size: 12px; }
-  .lu-long { font-size: 10.5px; }
-}
+@container (max-width: 300px) { .lu-two, .lu-benches { grid-template-columns: 1fr; } }

@@ -5205,6 +5205,17 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   stored values until the morning refresh.
 - Owner, 3 Dec (after go-live): Fixtures sits before Matchday in the header and the phone menu. The app still opens on
   Matchday.
+- Owner, 3 Dec: line-ups on one pitch, as on Sofascore (mockup https://claude.ai/artifact/3fD9KXZYHctX9az2mDEMQy,
+  approved). The shared line-ups section (`lineups.js`/`.css`, so the Fixtures panel, the match page and Team news)
+  draws both named elevens on one vertical pitch: home at the top in cobalt discs, away at the foot in white ones,
+  placed by API-Football's grid (home columns right to left, away mirrored), surname under each disc, team, coach and
+  formation above and below. The Fixtures panel passes the match's events, so yellow and red cards and goals show on
+  the discs (own goals left off; a surname two team-mates share gets none). Benches by number, name and line under the
+  pitch, beside it when the section is 720 px or wider (a container query, so the 420 px panel gets the narrow
+  layout). One team named: its half of the pitch, the other half says it is not named yet, and that team's past starts
+  sit beside the bench. Before the elevens: past starts by line (keeper, defence, midfield, attack) with five dots,
+  two teams side by side. Surnames on the pitch and the list ("J. van Hecke": "van Hecke"). Substitutions are not in
+  the events, so the pitch keeps the starting eleven. Cache tags `lineups-20261203a`, `fixtab-20261203f`.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
