@@ -137,3 +137,116 @@ def stored_day(target_date, leagues, *, session_factory=None) -> List[Dict[str, 
                 side = "home" if is_home else "away"
                 rows[internal]["red_cards"][side], rows[internal]["corners"][side] = red, corners
     return list(rows.values())
+
+
+EVENT_TYPES = {("Goal", "Normal Goal"): "goal", ("Goal", "Own Goal"): "own_goal", ("Goal", "Penalty"): "penalty",
+               ("Goal", "Missed Penalty"): "missed_penalty",
+               ("Card", "Yellow Card"): "yellow", ("Card", "Red Card"): "red",
+               ("Card", "Second Yellow card"): "second_yellow"}
+ANSWER_STATS = {"possession": "Ball Possession", "xg": "expected_goals", "shots": "Total Shots",
+                "shots_on": "Shots on Goal", "shots_inside_box": "Shots insidebox", "corners": "Corner Kicks",
+                "fouls": "Fouls", "yellow": "Yellow Cards", "red": "Red Cards", "offsides": "Offsides",
+                "saves": "Goalkeeper Saves"}
+STORED_STATS = {"possession": "possession", "xg": "expected_goals", "shots": "shots_total", "shots_on": "shots_on",
+                "shots_inside_box": "shots_inside_box", "corners": "corners", "fouls": "fouls_committed",
+                "yellow": "yellow_cards", "red": "red_cards", "offsides": "offsides", "saves": "goalkeeper_saves"}
+
+
+def event_items(events: Iterable[Mapping[str, Any]], home_id: Any, away_id: Any) -> List[Dict[str, Any]]:
+    """Goals and cards in time order. An own goal's side is the team it counts for, as API-Football files it (11 of
+    11 stored matches with own goals agree, 3 Dec)."""
+    items = []
+    for event in events or []:
+        kind = EVENT_TYPES.get(((event or {}).get("type"), event.get("detail")))
+        team = (event.get("team") or {}).get("id")
+        if kind is None or team not in (home_id, away_id):
+            continue
+        time = event.get("time") or {}
+        items.append({"minute": time.get("elapsed"), "extra": time.get("extra"), "type": kind,
+                      "side": "h" if team == home_id else "a", "player": (event.get("player") or {}).get("name")})
+    return sorted(items, key=lambda item: ((item["minute"] or 0), (item["extra"] or 0)))
+
+
+def _number(value: Any) -> Any:
+    if isinstance(value, str):
+        value = value.strip().rstrip("%")
+        try:
+            number = float(value)
+        except ValueError:
+            return None
+        return int(number) if number.is_integer() else number
+    return value
+
+
+def stats_from_answer(answer: Mapping[str, Any], home_id: Any, away_id: Any) -> Optional[Dict[str, Dict[str, Any]]]:
+    if not answer.get("statistics"):
+        return None
+    out = {side: {key: _number(statistic(answer, team, name)) for key, name in ANSWER_STATS.items()}
+           for side, team in (("home", home_id), ("away", away_id))}
+    for values in out.values():
+        if isinstance(values["possession"], (int, float)):
+            values["possession"] = round(values["possession"] / 100, 2)  # "61%" is a share of 0.61
+    return out
+
+
+def stats_from_rows(rows: Mapping[str, Mapping[str, Any]]) -> Optional[Dict[str, Dict[str, Any]]]:
+    """The stored team statistics, possession as a share (0–1) like the poller's."""
+    if not rows:
+        return None
+    out = {}
+    for side in ("home", "away"):
+        row = rows.get(side) or {}
+        values = {key: row.get(column) for key, column in STORED_STATS.items()}
+        if values["possession"] is not None:
+            values["possession"] = round(float(values["possession"]), 2)
+        if values["xg"] is not None:
+            values["xg"] = round(float(values["xg"]), 2)
+        out[side] = values
+    return out
+
+
+def pick_items(picks: Iterable[Mapping[str, Any]], facts: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """Most likely as shown, each with its verdict and, once the match is over, the reel's grade."""
+    from .home_wins import grade
+    return [{"label": pick.get("label"), "market": pick.get("market"), "side": pick.get("side"),
+             "line": pick.get("line"), "chance": pick.get("chance"),
+             "price_shown": pick.get("typical_price"), "verdict": (pick.get("evidence") or {}).get("verdict"),
+             "result": grade(pick, facts) if facts else None} for pick in picks]
+
+
+def stored_match(event_id: str, *, session_factory=None) -> Optional[Dict[str, Any]]:
+    """One stored match's kickoff, status, both teams' API-Football ids, its events and team statistics. The caller
+    holds the refresh gate."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import aliased
+
+    from ..db import session_scope
+    from ..models import Fixture, FixtureEvent, FixtureTeamStats, Team
+
+    home, away = aliased(Team), aliased(Team)
+    with (session_factory or session_scope)() as session:
+        found = session.execute(
+            select(Fixture.id, Fixture.kickoff_utc, Fixture.status, home.api_football_id, away.api_football_id)
+            .join(home, home.id == Fixture.home_team_id).join(away, away.id == Fixture.away_team_id)
+            .where(Fixture.api_football_id == int(event_id))).first()
+        if found is None:
+            return None
+        internal, kickoff, status, home_id, away_id = found
+        events = [raw for (raw,) in session.execute(select(FixtureEvent.raw_json)
+                                                    .where(FixtureEvent.fixture_id == internal)
+                                                    .order_by(FixtureEvent.event_index))]
+        stats = {}
+        for row in session.execute(select(FixtureTeamStats).where(FixtureTeamStats.fixture_id == internal)).scalars():
+            stats["home" if row.is_home else "away"] = {column: getattr(row, column)
+                                                        for column in STORED_STATS.values()}
+    from datetime import timezone
+    kickoff = kickoff.replace(tzinfo=timezone.utc) if kickoff.tzinfo is None else kickoff.astimezone(timezone.utc)
+    return {"kickoff": kickoff.isoformat(), "status": status, "home_id": home_id, "away_id": away_id,
+            "events": [raw if isinstance(raw, dict) else __import__("json").loads(raw) for raw in events],
+            "stats": stats}
+
+
+def read_summary(block: Mapping[str, Any]) -> Dict[str, Any]:
+    """The panel's part of the research view's read block (``research_match.read_block``)."""
+    return {key: block.get(key) for key in ("status", "read_at", "result", "goals", "btts_yes", "corners_expected",
+                                            "cards_expected")}

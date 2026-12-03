@@ -154,7 +154,7 @@ class Archive:
             if not snapshots:
                 return None
             loaded = [(updated_at, self._books(db, sha, int(event_id))) for updated_at, sha in snapshots]
-        markets: Dict[str, Any] = {}
+        markets: Dict[str, Any] = {market: None for market in OUTCOMES}  # a market the bookmakers did not quote: null
         for market in OUTCOMES:
             block = market_block(loaded[-1][1], market)
             if not block:

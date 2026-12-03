@@ -107,3 +107,69 @@ def test_the_day_is_read_once_a_minute_and_served_stale_while_the_refresh_writes
     assert body["stale"] is True and body["matches"][0]["goals"]["home"] == 2
     response = site.get("/api/fixtures-tab/day/2026-12-04")
     assert response.status_code == 503 and response.headers["Retry-After"]
+
+
+STORED_MATCH = {"kickoff": CHELSEA["kickoff"], "status": "FT", "home_id": 49, "away_id": 52,
+                "events": [{"time": {"elapsed": 49}, "team": {"id": 52}, "player": {"name": "Mateta"},
+                            "type": "Goal", "detail": "Normal Goal"}],
+                "stats": {"home": {"possession": 0.61, "corners": 12}, "away": {"possession": 0.39, "corners": 1}}}
+CARD = {"created_at": "2026-12-02T17:01:00", "recommendations": {"most_likely": PICKS}}
+
+
+@pytest.fixture()
+def panel(site, monkeypatch):
+    matches = {"1557490": STORED_MATCH, "1557496": {**STORED_MATCH, "kickoff": SPURS["kickoff"], "status": "NS",
+                                                    "events": [], "stats": {}}}
+    monkeypatch.setattr(fixtures_tab, "_read_match", lambda event_id: (matches.get(event_id), []))
+    monkeypatch.setattr(fixtures_tab, "_match_read", lambda reads, now, event_id: (
+        CARD, [], "before_kickoff" if event_id == "1557490" else "ready"))
+    monkeypatch.setattr(fixtures_tab, "_read_block", lambda card, canonical, status: {
+        "status": status, "read_at": card["created_at"], "result": {"home": 0.6, "draw": 0.24, "away": 0.16},
+        "goals": {"home": 1.7, "away": 1.0, "total": 2.7}, "btts_yes": 0.55, "corners_expected": 10.4,
+        "cards_expected": 4.1, "lines": {"big": "not for the panel"}})
+    monkeypatch.setattr(fixtures_tab, "_match_prices", lambda event_id, kickoff, now: {
+        "markets": {"result": None, "goals": None, "btts": None, "corners": None},
+        "history": [{"at": "2026-12-02T18:00:15+00:00", "home": 1.6, "draw": 4.4, "away": 5.0}],
+        "as_of": "2026-12-02T18:00:15+00:00", "frozen": True})
+    return site
+
+
+def test_a_finished_match_panel(panel):
+    body = panel.get("/api/fixtures-tab/match/1557490").json()
+    assert body["event_id"] == "1557490" and body["status"] == "FT" and body["goals"] == {"home": 2, "away": 1}
+    assert body["events"] == [{"minute": 49, "extra": None, "type": "goal", "side": "a", "player": "Mateta"}]
+    assert body["stats"]["home"]["possession"] == 0.61 and body["stats"]["away"]["corners"] == 1
+    assert [(p["label"], p["result"]) for p in body["picks"]] == [
+        ("Under 11.5 corners", "miss"), ("Over 2.5 goals", "hit"), ("Crystal Palace +1.5", "hit")]
+    assert body["picks"][0]["side"] == "under" and body["picks"][0]["line"] == 11.5
+    assert body["read"]["status"] == "before_kickoff" and "lines" not in body["read"]
+    assert body["prices"]["result"]["home"]["middle"] == 1.6 and body["prices"]["history"][0]["home"] == 1.6
+    assert body["prices"]["markets"]["btts"] is None and body["prices"]["frozen"] is True
+
+
+def test_an_upcoming_match_panel_has_the_read_and_ungraded_picks(panel):
+    body = panel.get("/api/fixtures-tab/match/1557496").json()
+    assert body["status"] == "NS" and body["stats"] is None and body["events"] == []
+    assert body["read"]["status"] == "ready" and all(p["result"] is None for p in body["picks"])
+
+
+def test_an_unknown_match_or_one_outside_the_days_is_not_found(panel, monkeypatch):
+    assert panel.get("/api/fixtures-tab/match/424242").status_code == 404
+    old = {**STORED_MATCH, "kickoff": "2026-10-01T19:00:00+00:00"}
+    monkeypatch.setattr(fixtures_tab, "_read_match", lambda event_id: (old, []))
+    assert panel.get("/api/fixtures-tab/match/1557490").status_code == 404
+    assert panel.get("/api/fixtures-tab/match/abc").status_code == 422
+
+
+def test_the_panel_waits_out_the_refresh(panel, monkeypatch):
+    from data_platform.services.refresh_coordination import RefreshBusy
+
+    def busy(event_id):
+        raise RefreshBusy("refresh")
+    monkeypatch.setattr(fixtures_tab, "_read_match", busy)
+    assert panel.get("/api/fixtures-tab/match/1557490").status_code == 503
+
+
+def test_the_match_route_is_off_with_the_switch(panel, monkeypatch):
+    monkeypatch.setenv("SPIX_FIXTURES_TAB", "")
+    assert panel.get("/api/fixtures-tab/match/1557490").status_code == 404

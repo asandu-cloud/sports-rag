@@ -5188,3 +5188,14 @@ Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
   and prices; a cold read of a busy day takes 2–3 s, then the cache answers. 12 tests (6 rows, 6 route).
   `test_phase4_baseline_freeze.py` fails in the backend worktree only (its replay guard resolves the linked `Index`
   outside the worktree); the rest of the suite passes (3,462).
+- *Task 4, the match route.* `GET /api/fixtures-tab/match/{event_id}`: the day entry plus `events` (goals, own goals,
+  penalties, missed penalties, yellow, red, second yellow; an own goal sits with the team it counts for, as
+  API-Football files it: 11 of 11 stored matches agree), `stats` per side (possession as a share, xG, shots, on target,
+  inside the box, corners, fouls, cards, offsides, saves; null before kickoff), `picks` (Most likely as the board showed
+  it at kickoff, or the current read's, with side, line, chance, the price shown, the evidence verdict and the reel's
+  grade once over), `read` (the research view's figures) and `prices` (four markets with first prices, and up to 10
+  points of history). Before the refresh stores the match, events and statistics come from the live poller. 404 for a
+  match Spix does not know or outside the tab's days; 503 while the refresh writes. Real data: Chelsea v Palace 2–1,
+  8 events, picks lost/won/won; Spurs v Fulham with its preliminary read and three ungraded picks. One known limit:
+  a finished match's verdicts are worked out again when the panel opens, so they can differ a little from the ones
+  shown at kickoff. 11 route tests and 9 row and panel tests; suite 3,470 passed.
