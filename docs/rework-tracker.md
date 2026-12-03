@@ -5154,3 +5154,14 @@ their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
 phone menu entry read "Matchday" (the menu line under it now reads "Every match on the board, with its Match Read").
 The view's id, `#fixtures` and the routing stay as they were, so old links still open the board. `index.html` only, so
 no cache tag moves. JS tests pass. No published pick changes.
+
+**D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
+the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
+see everything; the live minute moves every minute; 7 days back, today and 7 days ahead; the live cap rises from 400
+to about 1,000 a day with one poller shared with the bet tracker. Plan: `docs/superpowers/plans/2026-12-03-fixtures-tab-backend.md`.
+Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
+- *Task 1, prices.* `services/fixture_prices.py` reads the odds archive read-only: a row's result prices are the middle
+  (median) and best across bookmakers at the last update before kickoff, `frozen` once the match has kicked off. The
+  panel adds goals 2.5, both teams to score and the main corners line (the line most bookmakers quote), each outcome's
+  first archived price, and up to 10 points of history. Chelsea v Palace (2 Dec): home 1.60 middle, 1.65 best, 9
+  bookmakers, as of 18:00:15, 90 minutes before kickoff. 5 tests.
