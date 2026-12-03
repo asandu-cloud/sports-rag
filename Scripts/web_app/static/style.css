@@ -52,6 +52,7 @@
   --amber-dim: #FBE9CA;
   --loss: #AA342C;
   --loss-dim: #FFE4E1;
+  --card-yellow: #E8B400;   /* a yellow card in the Fixtures tab's timeline (D144) */
   --info: #2D5F87;
   --info-dim: #E0EDF9;
   /* Chart colours (the chart-1/chart-2 pair was CVD-checked with turf; chart-2 is unused) */
@@ -111,7 +112,7 @@
   --marker: #D5F097; --on-marker: #111316;
   --green: #88B4F2; --green-dim: #1F2938;
   --amber: #F2B966; --amber-dim: #3A2B16;
-  --loss: #F4928A; --loss-dim: #402624;
+  --loss: #F4928A; --loss-dim: #402624; --card-yellow: #F2C94C;
   --info: #98C3E8; --info-dim: #21303C;
   --chart-1: #5189D6; --chart-2: #2773C0; --chart-muted: #6B7076; --chart-track: #1F2938;
   --chart-team: #88B4F2;

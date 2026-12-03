@@ -1,0 +1,123 @@
+// The Fixtures tab's panel (D144): what opens when a match is tapped. Its tabs by the match's state; Summary after
+// kickoff (goals and cards by minute, Spix's picks graded with the reason in one line, the referee and line-ups);
+// Spix's read before kickoff (chances, figures, the Most likely picks with their verdict and Add); the called-off and
+// moved notes. Chelsea 2–1 Crystal Palace (2 Dec) and Tottenham v Fulham (3 Dec) are real, from the approved mockup.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const STATIC = path.join(__dirname, '../web_app/static');
+const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
+// chanceWords lives in app.js, which loads first on the page.
+const words = app.slice(app.indexOf('const CHANCE_FRACTIONS'), app.indexOf('function chancePercent'));
+assert.ok(words.includes('function chanceWords'));
+const source = fs.readFileSync(path.join(STATIC, 'fixtures-tab.js'), 'utf8');
+const fx = Function(words + source + 'return { fxTabs, fxWhy, fxSummary, fxRead, fxPanel, fxShort };')();
+const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+  .replace(/\s+/g, ' ').trim();
+
+const ev = (minute, extra, type, side, player) => ({ minute, extra, type, side, player });
+const chelsea = {
+  event_id: '1557490', league: 'EPL', kickoff: '2026-12-02T19:30:00+00:00',
+  home: { name: 'Chelsea', team_id: 49, logo: null }, away: { name: 'Crystal Palace', team_id: 52, logo: null },
+  status: 'FT', elapsed: 90, extra: null, goals: { home: 2, away: 1 }, red_cards: { home: 0, away: 0 }, lineups_confirmed: true,
+  read: null, picks: [
+    { label: 'Under 11.5 corners', market: 'corners', side: 'under', line: 11.5, chance: 0.69, price_shown: 1.37, verdict: null, result: 'miss' },
+    { label: 'Over 2.5 goals', market: 'goals', side: 'over', line: 2.5, chance: 0.64, price_shown: 1.5, verdict: null, result: 'hit' },
+    { label: 'Crystal Palace +1.5', market: 'spreads', side: 'away', line: 1.5, chance: 0.64, price_shown: 1.5, verdict: null, result: 'hit' }],
+  events: [ev(28, null, 'yellow', 'a', 'Adam Wharton'), ev(43, null, 'yellow', 'a', 'Chris Richards'), ev(49, null, 'goal', 'a', 'Jean-Philippe Mateta'),
+    ev(68, null, 'yellow', 'h', 'Moisés Caicedo'), ev(86, null, 'yellow', 'a', 'Ben Chilwell'), ev(90, null, 'yellow', 'a', 'Jørgen Strand Larsen'),
+    ev(90, 4, 'goal', 'h', 'Levi Colwill'), ev(90, 6, 'goal', 'h', 'Estêvão')],
+  stats: { home: { possession: 0.73, xg: 1.87, shots: 24, shots_on: 10, shots_inside_box: 14, corners: 12, fouls: 4, yellow: 1, red: 0, offsides: 2, saves: 1 },
+    away: { possession: 0.27, xg: 1.2, shots: 9, shots_on: 2, shots_inside_box: 5, corners: 1, fouls: 12, yellow: 4, red: 0, offsides: 2, saves: 8 } },
+  prices: { markets: null, history: [], as_of: null, frozen: true },
+};
+const research = { referee: { name: 'Thomas Kirk', matches: 7, cards_per_match: 4.4, league_cards_per_match: 4.2 },
+  lineups: { status: 'confirmed', checked_at: '2026-12-02T19:16:19+00:00' } };
+
+const spurs = {
+  ...chelsea, event_id: '1557496', kickoff: '2026-12-03T20:00:00+00:00', home: { name: 'Tottenham', team_id: 47, logo: null },
+  away: { name: 'Fulham', team_id: 36, logo: null }, status: 'NS', elapsed: null, goals: { home: null, away: null }, lineups_confirmed: false,
+  events: [], stats: null,
+  read: { read_at: '2026-12-03T08:53:11+00:00', status: 'preliminary', result: { home: 0.5498, draw: 0.2516, away: 0.1986 },
+    goals: { home: 1.7, away: 1.0, total: 2.7 }, btts_yes: 0.5019, corners_expected: 10.7, cards_expected: 4.1 },
+  picks: [
+    { label: 'Under 12.5 corners', market: 'corners', side: 'under', line: 12.5, chance: 0.73, price_shown: 1.3, verdict: 'Two of the three groups agree.', result: null },
+    { label: 'Under 3.5 goals', market: 'goals', side: 'under', line: 3.5, chance: 0.72, price_shown: 1.35, verdict: 'All three groups agree.', result: null },
+    { label: 'Fulham +1.5', market: 'spreads', side: 'away', line: 1.5, chance: 0.71, price_shown: 1.39, verdict: 'All three groups agree.', result: null }],
+};
+const spursResearch = { referee: { name: 'Paul Tierney', matches: 8, cards_per_match: 3.9, league_cards_per_match: 4.2 },
+  lineups: { status: 'not_out_yet', checked_at: null } };
+
+// The tabs by state.
+assert.deepEqual(fx.fxTabs(chelsea), ['Summary', 'Stats', 'Prices', 'Form', 'Line-ups']);
+assert.deepEqual(fx.fxTabs({ ...chelsea, status: '2H', elapsed: 60 }), ['Summary', 'Stats', 'Prices', 'Form', 'Line-ups']);
+assert.deepEqual(fx.fxTabs(spurs), ["Spix's read", 'Prices', 'Form', 'Line-ups']);
+assert.deepEqual(fx.fxTabs({ ...spurs, status: 'PST' }), ['Summary', 'Form']);
+
+// Why a pick won or lost, in one line.
+assert.equal(fx.fxWhy(chelsea.picks[0], chelsea), '13 corners');
+assert.equal(fx.fxWhy(chelsea.picks[1], chelsea), '3 goals');
+assert.equal(fx.fxWhy(chelsea.picks[2], chelsea), 'Palace lost by 1');
+assert.equal(fx.fxWhy({ label: 'Chelsea -1.5', market: 'spreads', side: 'home', line: -1.5 }, chelsea), 'Chelsea won by 1');
+assert.equal(fx.fxWhy({ label: 'Both teams to score', market: 'btts', side: 'yes' }, chelsea), 'Both scored');
+assert.equal(fx.fxWhy({ label: 'Chelsea', market: 'moneyline', side: 'home' }, chelsea), 'Chelsea won 2–1');
+assert.equal(fx.fxWhy(chelsea.picks[0], { ...chelsea, stats: null }), '', 'no corners figure, no line');
+assert.equal(fx.fxShort('Manchester United'), 'Man United');
+
+// Summary after full time: newest first, the picks graded with their reason, the referee and line-ups.
+const summary = text(fx.fxSummary(chelsea, research));
+assert.ok(summary.indexOf("90+6'") < summary.indexOf("49'"), 'newest first');
+assert.match(summary, /Estêvão/);
+assert.match(summary, /Colwill/, 'a surname for a long name');
+assert.match(summary, /Lost Under 11\.5 corners 13 corners/);
+assert.match(summary, /Won Over 2\.5 goals 3 goals/);
+assert.match(summary, /Won Crystal Palace \+1\.5 Palace lost by 1/);
+assert.match(summary, /2 of 3 won/);
+assert.match(summary, /Thomas Kirk 4\.4 cards a match in 7; league 4\.2/);
+assert.match(summary, /Confirmed 19:16/);
+// After kickoff, line-ups that never came are left out rather than "not named yet".
+assert.doesNotMatch(text(fx.fxSummary(chelsea, { ...research, lineups: { status: 'unavailable', checked_at: null } })), /Line-ups/);
+// Half grades and a push use the board's words; a pick not graded yet shows no grade.
+const graded = text(fx.fxSummary({ ...chelsea, picks: [{ ...chelsea.picks[0], result: 'half_hit' }, { ...chelsea.picks[1], result: 'push' },
+  { ...chelsea.picks[2], result: null }] }, research));
+assert.match(graded, /Half won Under 11\.5/);
+assert.match(graded, /Stake back Over 2\.5/);
+assert.doesNotMatch(graded, /(Won|Lost) Crystal Palace/);
+// Live, before any event; and without research data.
+assert.match(text(fx.fxSummary({ ...chelsea, status: '1H', elapsed: 9, goals: { home: 0, away: 0 }, events: [], picks: chelsea.picks.map(p => ({ ...p, result: null })) }, null)),
+  /No goals or cards yet\./);
+
+// Spix's read before kickoff: chances, figures, picks with verdicts and Add.
+const readHtml = fx.fxRead(spurs, spursResearch, new Set());
+const read = text(readHtml);
+assert.match(read, /Tottenham 55% Draw 25% Fulham 20%/);
+assert.match(read, /Goals expected 2\.7 Tottenham 1\.7, Fulham 1\.0/);
+assert.match(read, /Both teams score 50%/);
+assert.match(read, /Corners expected 10\.7/);
+assert.match(read, /Cards expected 4\.1 referee Paul Tierney/);
+assert.match(read, /Under 12\.5 corners about 3 in 4 · 73% · Two of the three groups agree\. 1\.30 Add/);
+assert.equal((readHtml.match(/data-fx-add="\d"/g) || []).length, 3);
+assert.match(read, /Preliminary read, 08:53/);
+// The backend's read time has no zone and is UTC: a July read at 14:05 UTC is 15:05 in London.
+assert.match(text(fx.fxRead({ ...spurs, read: { ...spurs.read, read_at: '2026-07-03T14:05:00.123' } }, spursResearch, new Set())), /Preliminary read, 15:05/);
+assert.match(read, /Line-ups Not named yet/);
+const added = fx.fxRead(spurs, spursResearch, new Set([1]));
+assert.match(added, /data-fx-add="1"[^>]*>Added ✓/);
+assert.match(text(added), /1 in your slip\. Switch on "Follow these legs" there/);
+assert.match(text(fx.fxRead({ ...spurs, read: null, picks: [] }, spursResearch, new Set())), /Spix's read for this match is not out yet\./);
+
+// The whole panel: head, tab bar with the chosen tab, body; the called-off and moved notes; escaping.
+const panel = fx.fxPanel(spurs, "Spix's read", spursResearch, { added: new Set(), day: '2026-12-03' });
+assert.match(text(panel), /^Premier League · Thu 3 Dec Tottenham 20:00 Fulham Spix's read Prices Form Line-ups/);
+assert.match(panel, /role="tab" aria-selected="true"[^>]*data-fx-tab="Spix's read"/);
+const ft = fx.fxPanel(chelsea, 'Summary', research, { added: new Set(), day: '2026-12-02' });
+assert.match(text(ft), /^Premier League · Wed 2 Dec · Full time Chelsea 2 – 1 Crystal Palace Summary/);
+const off = text(fx.fxPanel({ ...spurs, status: 'PST' }, 'Summary', spursResearch, { added: new Set(), day: '2026-12-03' }));
+assert.match(off, /Called off: most bookmakers void this bet\./);
+assert.match(text(fx.fxPanel({ ...chelsea, status: 'INT', elapsed: 40 }, 'Summary', research, { added: new Set(), day: '2026-12-02' })),
+  /Play stopped\. Bets stand while it can resume\./);
+assert.match(text(fx.fxPanel({ ...spurs, kickoff: '2026-12-05T15:00:00+00:00' }, "Spix's read", spursResearch, { added: new Set(), day: '2026-12-03' })),
+  /This match moved to Sat 5 Dec\./);
+assert.match(fx.fxPanel({ ...spurs, home: { name: 'A<b>' } }, 'Prices', null, { added: new Set(), day: '2026-12-03' }), /A&lt;b&gt;/);
+
+console.log('fixtures tab panel: ok');

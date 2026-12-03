@@ -5175,3 +5175,11 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   never on another tab or a hidden page; a goal flashes its row for 4 s; a failed poll or a refresh hold keeps the list
   with "Updated HH:MM". Cache tags: `app.js` and the new files at `fixtab-20261203a`. Checked on staging with a
   stand-in route serving the mockup's real 2 Dec matches; the backend's routes are not merged yet.
+- Task 3 (frontend): a tapped row opens the match panel, beside the list from 1100 px (the league list gives way to the
+  select) and as a full sheet below it, where Back closes it. Its head (league, day, score or kickoff), the called-off,
+  stopped and moved notes, and tabs by state. Summary after kickoff: goals and cards by minute, Spix's picks graded with
+  the reason in one line ("13 corners", "Palace lost by 1"), the referee, and line-ups only while they are news. Spix's
+  read before kickoff: the chances, the goals, both-score, corners and cards figures, the Most likely picks with their
+  verdict and Add (the board's leg payload, so "Follow these legs" works), and "Open the Match Read". An open live
+  match refreshes with the list. Zoneless backend times are read as UTC. New token `--card-yellow` in `style.css`
+  (cache tag `fixtab-20261203b`). Checked on staging against the backend's real samples (backend 5b29d2b).

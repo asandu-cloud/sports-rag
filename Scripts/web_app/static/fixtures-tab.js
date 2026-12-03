@@ -26,9 +26,15 @@ const fxEsc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&am
 const fxPrice = x => (x == null || !Number.isFinite(Number(x)) ? '–' : Number(x).toFixed(2));
 const fxFold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// The backend's times without a zone ("2026-12-03T08:53:11") are UTC.
+function fxDate(iso) {
+  const s = String(iso || '');
+  return new Date(/T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(s) ? `${s}Z` : s);
+}
+
 // "20:00" and "Thu" in London time.
 function fxLondon(iso, part) {
-  const d = new Date(iso);
+  const d = fxDate(iso);
   if (Number.isNaN(d.getTime())) return '';
   if (part === 'day') return new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, weekday: 'short' }).format(d);
   return new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
@@ -206,6 +212,155 @@ function fxDayName(dateISO) {
   const at = new Date(Date.UTC(y, m - 1, d));
   return `${FX_WEEKDAYS[at.getUTCDay()]} ${d} ${FX_MONTHS[m - 1]}`;
 }
+// ----- The panel (task 3): what opens when a match is tapped -----
+const FX_GRADES = { hit: ['hit', 'Won'], miss: ['miss', 'Lost'], half_hit: ['hit', 'Half won'], half_miss: ['miss', 'Half lost'], push: ['push', 'Stake back'] };
+const FX_SHORT = [['Manchester United', 'Man United'], ['Manchester City', 'Man City'], ['Nottingham Forest', "Nott'm Forest"],
+  ['Crystal Palace', 'Palace'], ['Wolverhampton Wanderers', 'Wolves'], ['Brighton & Hove Albion', 'Brighton'], ['1899 Hoffenheim', 'Hoffenheim']];
+
+function fxShort(name) {
+  const hit = FX_SHORT.find(([long]) => long === name);
+  return hit ? hit[1] : String(name || '');
+}
+
+function fxLondonDate(iso) {
+  const d = fxDate(iso);
+  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: FX_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+const fxPct = p => `${Math.min(99, Math.max(1, Math.round(Number(p) * 100)))}%`;
+const fxNum = x => typeof x === 'number' && Number.isFinite(x);
+
+// The panel's tabs: what happened once the match has kicked off, Spix's read before; a called-off match keeps two.
+function fxTabs(detail) {
+  const phase = fxPhase(detail);
+  if (phase === 'OFF') return ['Summary', 'Form'];
+  if (phase === 'NS' || phase === 'LU') return ["Spix's read", 'Prices', 'Form', 'Line-ups'];
+  return ['Summary', 'Stats', 'Prices', 'Form', 'Line-ups'];
+}
+
+// Why a pick won or lost, in one line, from the score and the corners.
+function fxWhy(pick, detail) {
+  const g = detail.goals || {}, h = g.home, a = g.away;
+  const scored = fxNum(h) && fxNum(a);
+  if (pick.market === 'corners') {
+    const c = [detail.stats?.home?.corners, detail.stats?.away?.corners];
+    return c.every(fxNum) ? `${c[0] + c[1]} corners` : '';
+  }
+  if (!scored) return '';
+  if (pick.market === 'goals') return `${h + a} goals`;
+  if (pick.market === 'btts') return h && a ? 'Both scored' : 'Not both scored';
+  const home = fxShort(detail.home?.name), away = fxShort(detail.away?.name);
+  if (pick.market === 'spreads') {
+    const mine = pick.side === 'home' ? h - a : a - h, team = pick.side === 'home' ? home : away;
+    return mine > 0 ? `${team} won by ${mine}` : mine === 0 ? `${team} drew` : `${team} lost by ${-mine}`;
+  }
+  if (pick.market === 'moneyline') return h === a ? `Drawn ${h}–${a}` : `${h > a ? home : away} won ${h}–${a}`;
+  return '';
+}
+
+function fxMinute(e) {
+  return e.extra ? `${e.minute}+${e.extra}'` : `${e.minute}'`;
+}
+
+// Goals and cards, newest first, each on its team's side of the minute.
+function fxTimeline(detail) {
+  const shown = (detail.events || []).filter(e => e.type !== 'missed_penalty');
+  if (!shown.length) {
+    const phase = fxPhase(detail);
+    return `<p class="fx-quiet">${phase === 'FT' ? 'No goals or cards.' : phase === 'LIVE' || phase === 'HT' ? 'No goals or cards yet.' : 'Goals and cards appear here once the match starts.'}</p>`;
+  }
+  const order = [...shown].sort((x, y) => (y.minute - x.minute) || ((y.extra || 0) - (x.extra || 0)));
+  return `<div class="fx-tl">${order.map(e => {
+    const goal = ['goal', 'own_goal', 'penalty'].includes(e.type);
+    const icon = goal ? '<span class="fx-ic g" title="Goal"></span>' : e.type === 'yellow' ? '<span class="fx-ic y" title="Yellow card"></span>' : '<span class="fx-ic r" title="Red card"></span>';
+    const words = String(e.player || '').split(/\s+/).filter(Boolean);
+    const who = `${fxEsc(words.length ? words[words.length - 1] : '')}${e.type === 'penalty' ? ' (pen)' : e.type === 'own_goal' ? ' (og)' : ''}`;
+    return `<div class="fx-tl-row${goal ? ' goal' : ''}"><span class="h">${e.side === 'h' ? `${who}${icon}` : ''}</span><span class="mn">${fxMinute(e)}</span><span class="a">${e.side === 'a' ? `${icon}${who}` : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+
+// The referee and the line-ups, from the Research Area's match route.
+function fxFacts(research, phase) {
+  if (!research) return '';
+  const ref = research.referee, lu = research.lineups;
+  const cells = [];
+  if (ref?.name) {
+    const rate = fxNum(ref.cards_per_match) && ref.matches ? `${ref.cards_per_match.toFixed(1)} cards a match in ${ref.matches}${fxNum(ref.league_cards_per_match) ? `; league ${ref.league_cards_per_match.toFixed(1)}` : ''}` : 'No matches of theirs counted yet';
+    cells.push(`<div><span>Referee</span><b>${fxEsc(ref.name)}</b><small>${rate}</small></div>`);
+  }
+  // Line-ups only while they are news: named, or still to come before kickoff.
+  if (lu && (lu.status === 'confirmed' || phase === 'NS' || phase === 'LU')) {
+    const named = lu.status === 'confirmed';
+    cells.push(`<div><span>Line-ups</span><b>${named ? `Confirmed${lu.checked_at ? ` ${fxLondon(lu.checked_at)}` : ''}` : 'Not named yet'}</b><small>${named ? 'Named before kickoff' : 'Usually about an hour before kickoff'}</small></div>`);
+  }
+  return cells.length ? `<div class="fx-blk"><h5>Match facts</h5><div class="fx-facts">${cells.join('')}</div></div>` : '';
+}
+
+function fxSummary(detail, research) {
+  const picks = detail.picks || [];
+  const won = picks.filter(p => p.result === 'hit').length, graded = picks.filter(p => FX_GRADES[p.result]).length;
+  const rows = picks.map(p => {
+    const grade = FX_GRADES[p.result];
+    const why = grade ? fxWhy(p, detail) : '';
+    const chance = fxNum(p.chance) ? `${chanceWords(p.chance)} before kickoff` : '';
+    return `<div class="fx-prow">${grade ? `<span class="fx-g ${grade[0]}">${grade[1]}</span>` : '<span class="fx-g open">Open</span>'}<span class="nm">${fxEsc(p.label)}<small>${[fxEsc(why), chance].filter(Boolean).join(' · ')}</small></span><span class="pr">${fxPrice(p.price_shown)}</span></div>`;
+  }).join('');
+  return `<div class="fx-blk"><h5>Goals and cards</h5>${fxTimeline(detail)}</div>
+    <div class="fx-blk"><h5>Spix's picks before kickoff${graded ? ` <small>· ${won} of ${picks.length} won</small>` : ''}</h5>${rows ? `<div class="fx-plist">${rows}</div>` : '<p class="fx-quiet">Spix had no picks for this match.</p>'}</div>
+    ${fxFacts(research, fxPhase(detail))}`;
+}
+
+// Spix's read before kickoff: the chances, the figures, and the Most likely picks with Add.
+function fxRead(detail, research, added, { follow = true } = {}) {
+  const r = detail.read;
+  if (!r?.result) return `<p class="fx-quiet">Spix's read for this match is not out yet.</p>${fxFacts(research, fxPhase(detail))}`;
+  const home = fxShort(detail.home?.name), away = fxShort(detail.away?.name), rp = r.result;
+  const when = r.read_at ? `${r.status === 'preliminary' ? 'Preliminary read' : 'Read'}, ${fxLondon(r.read_at)}` : '';
+  const facts = [];
+  if (fxNum(r.goals?.total)) facts.push(['Goals expected', r.goals.total.toFixed(1), fxNum(r.goals.home) && fxNum(r.goals.away) ? `${fxEsc(home)} ${r.goals.home.toFixed(1)}, ${fxEsc(away)} ${r.goals.away.toFixed(1)}` : '']);
+  if (fxNum(r.btts_yes)) facts.push(['Both teams score', fxPct(r.btts_yes), chanceWords(r.btts_yes)]);
+  if (fxNum(r.corners_expected)) facts.push(['Corners expected', r.corners_expected.toFixed(1), 'across both teams']);
+  if (fxNum(r.cards_expected)) facts.push(['Cards expected', r.cards_expected.toFixed(1), research?.referee?.name ? `referee ${fxEsc(research.referee.name)}` : 'across both teams']);
+  const picks = (detail.picks || []).map((p, i) => {
+    const on = added.has(i);
+    const line = [fxNum(p.chance) ? `${chanceWords(p.chance)} · ${fxPct(p.chance)}` : '', fxEsc(p.verdict || '')].filter(Boolean).join(' · ');
+    return `<div class="fx-prow2"><span class="nm">${fxEsc(p.label)}<small>${line}</small></span><span class="pr">${fxPrice(p.price_shown)}</span><button type="button" class="fx-add${on ? ' on' : ''}" data-fx-add="${i}" aria-pressed="${on}">${on ? 'Added ✓' : 'Add'}</button></div>`;
+  }).join('');
+  const note = added.size ? `<p class="fx-slipnote">${added.size} in your slip.${follow ? ' Switch on "Follow these legs" there to follow them as they are decided.' : ''}</p>` : '';
+  return `<div class="fx-blk"><h5>Spix's chances${when ? ` <small>· ${when}</small>` : ''}</h5>
+      <div class="fx-chbar" aria-hidden="true"><i class="h" style="width:${(rp.home * 100).toFixed(1)}%"></i><i class="d" style="width:${(rp.draw * 100).toFixed(1)}%"></i><i class="a" style="width:${(rp.away * 100).toFixed(1)}%"></i></div>
+      <div class="fx-chk"><span>${fxEsc(home)} <b>${fxPct(rp.home)}</b></span><span>Draw <b>${fxPct(rp.draw)}</b></span><span>${fxEsc(away)} <b>${fxPct(rp.away)}</b></span></div></div>
+    ${facts.length ? `<div class="fx-facts">${facts.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>` : ''}
+    <div class="fx-blk"><h5>Spix's most likely</h5>${picks || '<p class="fx-quiet">No Most likely picks for this match.</p>'}${note}</div>
+    ${fxFacts(research, fxPhase(detail))}
+    <button type="button" class="fx-btn" data-fx-matchread>Open the Match Read</button>`;
+}
+
+// Tabs drawn by later tasks: Stats, Prices (task 4), Form, Line-ups (task 5).
+const FX_TAB_BODIES = {};
+
+// The whole panel: its head (league, day, score or kickoff), any note, the tab bar and the chosen tab.
+function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = true } = {}) {
+  const phase = fxPhase(detail), league = FX_LEAGUES.find(l => l[0] === detail.league);
+  const date = fxLondonDate(detail.kickoff);
+  const state = phase === 'FT' ? ' · Full time' : phase === 'HT' ? ' · Half time' : phase === 'LIVE' ? ` · Live ${fxClock(detail)}` : '';
+  const g = detail.goals || {};
+  const middle = ['FT', 'LIVE', 'HT'].includes(phase) || (phase === 'STOP' && g.home != null)
+    ? `<b class="fx-score">${g.home ?? ''} – ${g.away ?? ''}</b>` : `<b class="fx-ko">${fxLondon(detail.kickoff)}</b>`;
+  const notes = [];
+  if (phase === 'OFF') notes.push('Called off: most bookmakers void this bet.');
+  if (phase === 'STOP') notes.push('Play stopped. Bets stand while it can resume.');
+  if (day && date && date !== day) notes.push(`This match moved to ${fxDayName(date)}.`);
+  const tabs = fxTabs(detail);
+  const chosen = tabs.includes(tab) ? tab : tabs[0];
+  const body = chosen === 'Summary' ? fxSummary(detail, research) : chosen === "Spix's read" ? fxRead(detail, research, added, { follow })
+    : FX_TAB_BODIES[chosen] ? FX_TAB_BODIES[chosen](detail, research) : '';
+  return `<div class="fx-ph"><div class="fx-meta">${fxEsc(league ? league[1] : detail.league)} · ${date ? fxDayName(date) : ''}${state}</div>
+      <div class="fx-pteams"><div>${fxCrest(detail.home)}<span>${fxEsc(detail.home?.name)}</span></div>${middle}<div>${fxCrest(detail.away)}<span>${fxEsc(detail.away?.name)}</span></div></div>
+      ${notes.map(n => `<p class="fx-pnote">${n}</p>`).join('')}</div>
+    <div class="fx-tabs" role="tablist">${tabs.map(x => `<button type="button" role="tab" aria-selected="${x === chosen}" class="${x === chosen ? 'on' : ''}" data-fx-tab="${x}">${x}</button>`).join('')}</div>
+    <div class="fx-tabbody" role="tabpanel">${body}</div>`;
+}
 // ----- End of pure helpers -----
 
 // The tab: fetches a day, draws the strip, the leagues and the rows, and asks again while matches are on.
@@ -217,6 +372,7 @@ const fixturesTab = {
   query: '',
   flash: new Set(),
   selected: null,
+  panel: null,       // {id, detail, research, tab, missing} while a match is open
   _timer: null,
   _ticks: 0,
   _wired: false,
@@ -276,6 +432,10 @@ const fixturesTab = {
     if (this.enabled === null) await this.probe();
     if (!this.enabled) { app.switchTab('fixtures'); return; }
     this._wire();
+    // Back and forward on a phone: the history entry says whether the sheet is open.
+    const want = history.state?.fxPanel;
+    if (want && this.panel?.id !== String(want)) this.open(want, { push: false });
+    else if (!want && this.panel && this._sheet()) this.close();
     const today = this.todayISO();
     if (!this.date || !fxDays(today).some(d => d.date === this.date)) this.date = today;
     if (!this.days[this.date]?.matches || this.date === today) {
@@ -306,6 +466,9 @@ const fixturesTab = {
     if (fast && day?.matches && this._ticks % 5) await this._loadLive(date);
     else await this._load(date);
     if (date === this.date) this.render();
+    // An open panel on a match under way follows it too.
+    const open = this.panel && (this.days[date]?.matches || []).find(m => String(m.event_id) === this.panel.id);
+    if (open && ['LIVE', 'HT'].includes(fxPhase(open))) await this._loadDetail(this.panel.id);
     this._schedule();
   },
 
@@ -319,8 +482,20 @@ const fixturesTab = {
       const league = event.target.closest('[data-fx-league]');
       if (league) { this.league = league.dataset.fxLeague; this.render(); return; }
       const row = event.target.closest('.fx-row[data-event]');
-      if (row) this.open(row.dataset.event);
+      if (row) { this.open(row.dataset.event); return; }
+      const tab = event.target.closest('[data-fx-tab]');
+      if (tab && this.panel) { this.panel.tab = tab.dataset.fxTab; this.renderPanel(true); return; }
+      const add = event.target.closest('[data-fx-add]');
+      if (add) { this._add(Number(add.dataset.fxAdd)); return; }
+      if (event.target.closest('[data-fx-close]')) { this.back(); return; }
+      if (event.target.closest('[data-fx-matchread]') && this.panel?.detail) {
+        const d = this.panel.detail;
+        if (history.state?.fxPanel) { const s = { ...history.state }; delete s.fxPanel; history.replaceState(s, '', location.href); }
+        this.close();
+        appModule.openFixture(d.event_id, d.kickoff);
+      }
     });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && this.panel && this._onTab()) this.back(); });
     document.getElementById('fxSearch').addEventListener('input', event => { this.query = event.target.value; this.render(); });
     document.getElementById('fxLeague').addEventListener('change', event => { this.league = event.target.value; this.render(); });
     document.addEventListener('visibilitychange', () => { if (this._onTab()) this._tick(); });
@@ -328,6 +503,7 @@ const fixturesTab = {
 
   async pick(date) {
     if (date === this.date) return;
+    if (this.panel) this.back();
     this.date = date;
     this.league = 'all';
     this._ticks = 0;
@@ -339,10 +515,91 @@ const fixturesTab = {
     if (date === this.date) { this.render(true); this._schedule(); }
   },
 
-  // Task 3 replaces this with the panel.
-  open(eventId) {
-    this.selected = eventId;
+  // The panel: beside the list from 1100 px, a full sheet below (with a history entry, so Back closes it).
+  _sheet() {
+    return window.matchMedia?.('(max-width: 1099px)').matches;
+  },
+
+  async open(eventId, { push = true } = {}) {
+    const id = String(eventId);
+    if (this.panel?.id === id) return;
+    this.selected = id;
+    this.panel = { id, detail: null, research: null, tab: null, missing: false };
+    if (push && this._sheet()) history.pushState({ ...(history.state || {}), fxPanel: id }, '', location.href);
     this.render();
+    this.renderPanel(true);
+    await Promise.all([this._loadDetail(id), this._loadResearch(id)]);
+  },
+
+  async _loadDetail(id) {
+    try {
+      const response = await fetch(`/api/fixtures-tab/match/${encodeURIComponent(id)}`);
+      if (this.panel?.id !== id) return;
+      if (response.status === 404) this.panel.missing = true;
+      else if (response.ok) this.panel.detail = await response.json();
+    } catch (e) { /* keeps what it has */ }
+    if (this.panel?.id === id) this.renderPanel();
+  },
+
+  async _loadResearch(id) {
+    try {
+      const response = await fetch(`/api/research/matches/${encodeURIComponent(id)}`);
+      if (response.ok && this.panel?.id === id) this.panel.research = await response.json();
+    } catch (e) { /* the panel draws without it */ }
+    if (this.panel?.id === id) this.renderPanel();
+  },
+
+  close() {
+    if (!this.panel) return;
+    this.panel = null;
+    this.selected = null;
+    this.renderPanel();
+    this.render();
+  },
+
+  // The phone sheet's back link: through history when the sheet added an entry, so the gesture and the link agree.
+  back() {
+    if (history.state?.fxPanel) history.back();
+    else this.close();
+  },
+
+  // The slip's legs this match's picks are in (by the slip's own key), so Add shows "Added ✓".
+  _added(detail) {
+    const fixture = `${detail.home?.name} vs ${detail.away?.name}`;
+    const keys = new Set((typeof slip !== 'undefined' ? slip.legs : []).map(l => l.key));
+    return new Set((detail.picks || []).map((p, i) => (keys.has(`${fixture}|${p.label}`) ? i : -1)).filter(i => i >= 0));
+  },
+
+  _add(index) {
+    const d = this.panel?.detail, p = d?.picks?.[index];
+    if (!p || typeof slip === 'undefined') return;
+    slip.add(`${d.home.name} vs ${d.away.name}`, p.label, p.price_shown ?? null, recsMarketName(p.market), {
+      fixtureId: d.event_id,
+      leg: { market: p.market, side: p.side, line: p.line, chance: p.chance, worth: null },
+      match: { home: d.home.name, away: d.away.name, kickoff: d.kickoff || null, league: d.league || null },
+    });
+    this.renderPanel();
+  },
+
+  renderPanel(top = false) {
+    const el = document.getElementById('fxPanel'), body = el.closest('.fx-body');
+    const p = this.panel;
+    body.classList.toggle('has-panel', Boolean(p));
+    el.hidden = !p;
+    document.documentElement.classList.toggle('fx-sheet-open', Boolean(p) && this._sheet());
+    if (!p) { el.innerHTML = ''; return; }
+    const y = top ? 0 : el.scrollTop;
+    const entry = (this.days[this.date]?.matches || []).find(m => String(m.event_id) === p.id);
+    let inner;
+    if (p.detail) {
+      if (!p.tab || !fxTabs(p.detail).includes(p.tab)) p.tab = fxTabs(p.detail)[0];
+      inner = fxPanel(p.detail, p.tab, p.research, { added: this._added(p.detail), day: this.date,
+        follow: Boolean(typeof tracker !== 'undefined' && tracker.enabled) });
+    } else if (p.missing) inner = '<p class="fx-quiet fx-pad">Not found. This match is no longer on Spix\'s list.</p>';
+    else inner = `${entry ? fxPanel({ ...entry, picks: [], read: null, events: [] }, '', null, { day: this.date }).split('<div class="fx-tabs"')[0] : ''}<p class="fx-quiet fx-pad">Loading the match…</p>`;
+    el.innerHTML = `<button type="button" class="fx-close" data-fx-close>${this._sheet() ? '‹ Fixtures' : 'Close'}</button>${inner}
+      <p class="fx-pcare">18+ · Spix's chances come from statistical models, not certainties · GamCare 0808 8020 133</p>`;
+    el.scrollTop = y;
   },
 
   render(centre = false) {
