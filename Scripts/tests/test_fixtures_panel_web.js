@@ -219,5 +219,6 @@ const seen = [];
 const withLu = load((match, opts) => { seen.push([match, opts]); return '<div class="lu">eleven</div>'; });
 assert.equal(withLu.FX_TAB_BODIES['Line-ups'](che, research), '<div class="lu">eleven</div>');
 assert.equal(seen[0][0], research);
+assert.deepEqual(seen[0][1], { events: che.events }, "the match's goals and cards go on the players' discs");
 
 console.log('fixtures tab panel: ok');

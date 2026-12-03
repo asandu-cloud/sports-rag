@@ -1,6 +1,6 @@
 // Line-ups (D134, owner 25 Nov, version A): the match page's Line-ups section and the Research Area's Team news,
-// from the lineups block of /api/research/matches/{event_id} (D135, behind SPIX_LINEUPS). Confirmed elevens are
-// drawn on a pitch in their formation with the bench under it; until a team names its eleven, the players with most
+// from the lineups block of /api/research/matches/{event_id} (D135, behind SPIX_LINEUPS). Since 3 Dec (owner) both
+// named elevens share one pitch, home at the top, with the match's cards and goals on the discs and the benches under; until a team names its eleven, the players with most
 // starts in its last 5, labelled as past starts, never as a prediction. The players are Crystal Palace's and Real
 // Sociedad's from their matches of 21 and 22 Nov; the shirt numbers, grid and coach are test values.
 const assert = require('node:assert/strict');
@@ -9,7 +9,7 @@ const path = require('node:path');
 const STATIC = path.join(__dirname, '../web_app/static');
 const source = fs.readFileSync(path.join(STATIC, 'lineups.js'), 'utf8');
 const css = fs.readFileSync(path.join(STATIC, 'lineups.css'), 'utf8');
-const lu = Function(source + 'return { spixLineups, luShortName, luRows, luState, luRecheckIn };')();
+const lu = Function(source + 'return { spixLineups, luShortName, luRows, luPlaces, luState, luRecheckIn };')();
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
   .replace(/ ([.,:])/g, '$1').trim();
 
@@ -34,11 +34,14 @@ const confirmed = base({status: 'confirmed', checked_at: '2026-11-26T19:24:00+00
   away: {formation: '4-4-2', coach: 'Sergio Francisco', start_xi: sociedadXI, bench: []}});
 const now = new Date('2026-11-26T19:30:00Z');
 
-// Short names on the pitch: initials dropped; a long name keeps its last words.
+// Short names on the pitch: initials dropped, then the surname, from a particle on when there is one.
 assert.equal(lu.luShortName('D. Henderson'), 'Henderson');
-assert.equal(lu.luShortName('Adam Wharton'), 'Adam Wharton');
-assert.equal(lu.luShortName('Jørgen Strand Larsen'), 'Strand Larsen');
-assert.equal(lu.luShortName('Jon Gorrotxategi'), 'Gorrotxategi');
+assert.equal(lu.luShortName('Adam Wharton'), 'Wharton');
+assert.equal(lu.luShortName('Jørgen Strand Larsen'), 'Larsen');
+assert.equal(lu.luShortName('J. van Hecke'), 'van Hecke');
+assert.equal(lu.luShortName('M. van de Ven'), 'van de Ven');
+assert.equal(lu.luShortName('Alexis Mac Allister'), 'Mac Allister');
+assert.equal(lu.luShortName('J.  McGinn'), 'McGinn', 'a double space from the provider');
 assert.equal(lu.luShortName('Pedri'), 'Pedri');
 
 // Pitch rows, keeper first: from API-Football's grid ("row:column") when every starter has one, in column order;
@@ -66,31 +69,45 @@ assert.equal(lu.luState(noStatus(null), new Date('2026-11-26T20:05:00Z')).kind, 
 assert.equal(lu.luState(noStatus(null), new Date('2026-11-26T19:55:00Z')).kind, 'off');
 assert.equal(lu.luState(noStatus({status: 'not_out_yet', home: null, away: null}), new Date('2026-11-26T20:05:00Z')).kind, 'waiting');
 
-// Confirmed: the head, both teams on the pitch with formation, coach, numbers and bench.
-const html = lu.spixLineups(confirmed, {title: '<h2 class="recs-title">Line-ups</h2>', now});
+// Confirmed: the head, one pitch with both elevens (team, coach, formation above and below), the benches under it.
+const events = [{minute: 28, extra: null, type: 'yellow', side: 'h', player: 'Adam Wharton'},
+  {minute: 90, extra: 4, type: 'goal', side: 'a', player: 'Mikel Oyarzabal'}, {minute: 50, extra: null, type: 'own_goal', side: 'a', player: 'Chris Richards'},
+  {minute: 60, extra: null, type: 'yellow', side: 'a', player: 'Adam Wharton'}];
+const html = lu.spixLineups(confirmed, {title: '<h2 class="recs-title">Line-ups</h2>', now, events});
 assert.match(html, /^<div class="lu"><div class="lu-head"><h2 class="recs-title">Line-ups<\/h2><span class="lu-chip ok">Confirmed<\/span><span class="lu-when">Checked \d\d:\d\d<\/span><\/div>/);
 assert.match(text(html), /Both teams have named their starting eleven\./);
-assert.match(text(html), /Crystal Palace 4-3-2-1 Coach Oliver Glasner/);
-assert.match(text(html), /Real Sociedad 4-4-2 Coach Sergio Francisco/, 'a coach given as a plain name');
-assert.match(html, /<div class="lu-pitch" role="list" aria-label="Crystal Palace starting eleven">/);
-assert.equal((html.match(/class="lu-p( lu-long)?" role="listitem" title="[^"]+"/g) || []).length, 22);
-// A long one-word name (a word over 9 letters) is set smaller and ends in an ellipsis rather than breaking mid-word;
-// the full name is the item's title and the link's label.
-assert.match(html, /<span class="lu-p lu-long" role="listitem" title="Jon Gorrotxategi">/);
-assert.match(html, /<span class="lu-p" role="listitem" title="D\. Henderson">/);
-assert.match(css, /\.lu-p \.lu-link, \.lu-p \.lu-name \{[^}]*overflow: hidden; text-overflow: ellipsis;/);
-assert.match(css, /\.lu-long \{ font-size: 11px; \}/);
-assert.match(html, /<span class="lu-dot" aria-hidden="true">1<\/span><a class="lu-link" href="\/app#research\/players\/174" data-research-route="players\/174" aria-label="D\. Henderson, number 1, goalkeeper">Henderson<\/a>/);
+assert.match(text(html), /Crystal Palace Coach Oliver Glasner 4-3-2-1/);
+assert.match(text(html), /Real Sociedad Coach Sergio Francisco 4-4-2/, 'a coach given as a plain name');
+assert.match(html, /<div class="lu-board">[^]*<div class="lu-half home" role="list" aria-label="Crystal Palace starting eleven">[^]*<div class="lu-half away" role="list" aria-label="Real Sociedad starting eleven">/);
+assert.equal((html.match(/class="lu-p h" role="listitem"/g) || []).length, 11);
+assert.equal((html.match(/class="lu-p a" role="listitem"/g) || []).length, 11);
+assert.match(html, /<span class="lu-p h" role="listitem" title="D\. Henderson" style="left:50\.0%;top:9\.0%"><span class="lu-disc" aria-hidden="true">1<\/span><a class="lu-link" href="\/app#research\/players\/174" data-research-route="players\/174" aria-label="D\. Henderson, number 1, goalkeeper">Henderson<\/a>/);
 assert.match(html, /<span class="lu-name"><span aria-hidden="true">Óskarsson<\/span><span class="lu-sr">Orri Óskarsson, number 9, forward<\/span><\/span>/, 'no profile: plain text');
-assert.match(text(html), /Bench Jaydee Canvot, Eddie Nketiah/);
-assert.doesNotMatch(text(html), /Real Sociedad[^]*Bench/, 'an empty bench is left out');
+// The bench and the coach: a bench by number, name and line; an empty bench is left out.
+assert.match(text(html), /Crystal Palace bench 44 Jaydee Canvot DF 14 Eddie Nketiah FW/);
+assert.doesNotMatch(text(html), /Real Sociedad bench/);
 assert.doesNotMatch(text(html), /not a prediction|Most starts/, 'no past-starts list beside two named elevens');
+// The match's own events on the discs: Wharton's yellow (his side only), Oyarzabal's goal; an own goal is left off.
+assert.match(html, /title="Adam Wharton"[^>]*><span class="lu-disc" aria-hidden="true">20<\/span><span class="lu-marks" title="yellow card 28&#39;"><i class="lu-m y"><\/i><\/span><span class="lu-sr">, yellow card 28&#39;<\/span>/);
+assert.match(html, /title="Mikel Oyarzabal"[^>]*><span class="lu-disc" aria-hidden="true">10<\/span><span class="lu-marks" title="goal 90\+4&#39;"><i class="lu-m g"><\/i><\/span>/);
+assert.doesNotMatch(html, /title="Chris Richards"[^>]*><span class="lu-disc" aria-hidden="true">26<\/span><span class="lu-marks"/);
+assert.equal((html.match(/class="lu-marks"/g) || []).length, 2);
+assert.doesNotMatch(lu.spixLineups(confirmed, {title: '', now}), /lu-marks/, 'no events: no marks');
+
+// Where they stand: home from the top, its columns right to left; away from the foot, left to right.
+const at2 = (rows, name) => rows.find(r => r.p.name === name);
+const home = lu.luPlaces(palaceXI, 'home');
+assert.deepEqual(['Tyrick Mitchell', 'Anan Khalaili', 'Chris Richards', 'Axel Disasi'].map(n => at2(home, n).x), [12.5, 37.5, 62.5, 87.5]);
+assert.deepEqual([at2(home, 'D. Henderson').y, at2(home, 'Jørgen Strand Larsen').y], [9, 88], 'keeper near his goal line, striker near halfway');
+const away = lu.luPlaces(palaceXI, 'away');
+assert.deepEqual(['Axel Disasi', 'Chris Richards'].map(n => at2(away, n).x), [12.5, 37.5]);
+assert.deepEqual([at2(away, 'D. Henderson').y, at2(away, 'Jørgen Strand Larsen').y], [88, 15]);
 
 // Waiting: the past starts, keeper first, labelled; the note on when line-ups come and that they show here.
 const waiting = lu.spixLineups(base({status: 'not_out_yet', checked_at: '2026-11-26T19:05:00+00:00', likely, home: null, away: null}), {title: '<h2>Line-ups</h2>', now});
 assert.match(waiting, /<span class="lu-chip">Not out yet<\/span><span class="lu-when">Checked \d\d:\d\d<\/span>/);
 assert.match(text(waiting), /Teams name their line-ups about 20 to 40 minutes before kickoff, and they show here\. Until then, the players who started most of each team's last 5 matches\. This is a record of past starts, not a prediction\./);
-assert.match(text(waiting), /Crystal Palace Most starts, last 5 D\. Henderson Goalkeeper 4 of 5 Jaydee Canvot Defender 3 of 5 Adam Wharton Midfielder 5 of 5/);
+assert.match(text(waiting), /Crystal Palace Most starts, last 5 Goalkeeper Henderson Defence Canvot Midfield Wharton/);
 assert.match(waiting, /<span class="lu-sq" role="img" aria-label="Started 4 of the last 5"><i class="on"><\/i><i class="on"><\/i><i class="on"><\/i><i class="on"><\/i><i><\/i><\/span>/);
 assert.doesNotMatch(text(waiting), /Outfield players only/);
 
@@ -98,7 +115,7 @@ assert.doesNotMatch(text(waiting), /Outfield players only/);
 const off = lu.spixLineups(base(null), {title: '<h2>Line-ups</h2>', now});
 assert.match(text(off), /Not out yet Teams name their line-ups about 20 to 40 minutes before kickoff\. Below, the players who started most of each team's last 5 matches\./);
 assert.doesNotMatch(text(off), /they show here|Checked/);
-assert.match(text(off), /Chris Richards Defender 5 of 5 Adam Wharton Midfielder 5 of 5 Outfield players only\./);
+assert.match(text(off), /Defence Richards Midfield Wharton Outfield players only\./);
 
 // Unavailable, partial and missed.
 assert.match(text(lu.spixLineups(base({status: 'unavailable', home: null, away: null, likely}), {title: '', now})),
@@ -106,7 +123,8 @@ assert.match(text(lu.spixLineups(base({status: 'unavailable', home: null, away: 
 const partial = lu.spixLineups(base({...confirmed.lineups, away: {start_xi: [], bench: []}}), {title: '', now});
 assert.match(text(partial), /^One named Checked \d\d:\d\d Crystal Palace have named their starting eleven\. Real Sociedad have not named theirs yet: below, the players who started most of their last 5 matches, a record of past starts, not a prediction\./);
 assert.match(partial, /aria-label="Crystal Palace starting eleven"/);
-assert.match(text(partial), /Real Sociedad Most starts, last 5 Álex Remiro Goalkeeper 4 of 5/);
+assert.match(text(partial), /Real Sociedad have not named their eleven yet\./, 'the unnamed half says so');
+assert.match(text(partial), /Real Sociedad Most starts, last 5 Goalkeeper Remiro Attack Óskarsson/);
 assert.match(text(lu.spixLineups(base(null, 'FT'), {title: '', now})), /^Not available Spix has no line-ups for this match\. Below, the players who started most of each team's last 5 matches before it\./);
 assert.match(text(lu.spixLineups(base({status: 'not_out_yet', home: null, away: null, likely: {home: [], away: []}}), {title: '', now})),
   /Crystal Palace Most starts, last 5 No recent starts recorded\./);
@@ -141,8 +159,8 @@ assert.doesNotMatch(html, /Injuries/);
 const STATIC_FILE = file => fs.readFileSync(path.join(STATIC, file), 'utf8');
 const app = STATIC_FILE('app.js'), page = STATIC_FILE('index.html');
 assert.match(page, /<div id="matchReadSummary"><\/div>\n          <div id="matchLineups"><\/div>/);
-assert.match(page, /<link rel="stylesheet" href="\/static\/lineups\.css\?v=lineups-20261125d">/);
-assert.match(page, /<script src="\/static\/loaders\.js\?v=loaders-20261124a"><\/script>\n  <script src="\/static\/lineups\.js\?v=lineups-20261125d"><\/script>/);
+assert.match(page, /<link rel="stylesheet" href="\/static\/lineups\.css\?v=lineups-20261203a">/);
+assert.match(page, /<script src="\/static\/loaders\.js\?v=loaders-20261124a"><\/script>\n  <script src="\/static\/lineups\.js\?v=lineups-20261203a"><\/script>/);
 assert.match(app, /    this\.switchTab\('match'\);\n    this\._loadLineups\(f\);\n  \},/);
 const from = app.indexOf('  async _loadLineups(f) {');
 const body = app.slice(from, app.indexOf('\n  },', from) + 4);
@@ -196,7 +214,8 @@ const body = app.slice(from, app.indexOf('\n  },', from) + 4);
 })().catch(error => { console.error(error); process.exit(1); });
 
 // Styles for every part, a phone layout, and the dark theme comes from the page's tokens only.
-for (const cls of ['lu-head', 'lu-chip', 'lu-when', 'lu-lead', 'lu-two', 'lu-team', 'lu-pitch', 'lu-row', 'lu-p', 'lu-dot', 'lu-bench', 'lu-list', 'lu-sq', 'lu-of', 'lu-note'])
+for (const cls of ['lu-head', 'lu-chip', 'lu-when', 'lu-lead', 'lu-match', 'lu-board', 'lu-tbar', 'lu-field', 'lu-half', 'lu-wait', 'lu-p', 'lu-disc', 'lu-marks', 'lu-m', 'lu-benches', 'lu-bench', 'lu-two', 'lu-team', 'lu-line', 'lu-list', 'lu-sq', 'lu-note'])
   assert.match(css, new RegExp(`\\.${cls}[ ,.{:]`), cls);
-assert.match(css, /@media \(max-width: 720px\)/);
+assert.match(css, /\.lu \{ container-type: inline-size; \}/, 'the layout follows the section, so the 420 px Fixtures panel gets the narrow one');
+assert.match(css, /@container \(min-width: 720px\)/);
 assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, 'colours come from the tokens');

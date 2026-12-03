@@ -475,7 +475,7 @@ const FX_TAB_BODIES = {
     : !research ? '<p class="fx-quiet">Form and head to head are not available for this match.</p>'
     : fxForm(research, detail) + fxH2H(research, detail)),
   // The line-ups section the match page and Team news use (lineups.js).
-  'Line-ups': (detail, research) => (research?.lineups && typeof spixLineups === 'function' ? spixLineups(research)
+  'Line-ups': (detail, research) => (research?.lineups && typeof spixLineups === 'function' ? spixLineups(research, { events: detail.events || [] })
     : research === undefined ? '<p class="fx-quiet">Loading line-ups…</p>' : '<p class="fx-quiet">Line-ups come about an hour before kickoff.</p>'),
 };
 
