@@ -51,6 +51,11 @@ Entry points
     Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
     ``--db`` runs it on another file whatever the switch, for a dry run.
 
+``fixtures-live [--once]``
+    The Fixtures tab's live poller (tracker D144): the public leagues' matches every minute while live, and the bet
+    tracker from the same answers when ``SPIX_BET_TRACKER=on``. Off unless ``SPIX_FIXTURES_TAB=on``; while it runs,
+    run it instead of ``bet-tracker``.
+
 ``migrate-users [--sqlite-path ...] [--dry-run]``
     Copy users / subscription_events / referrals from
     ``Index/predictions.db`` into the canonical tables.
@@ -115,6 +120,14 @@ def cmd_research_build(args) -> int:
         return 1
     print(json.dumps(result, indent=2))
     return 0
+
+
+def cmd_fixtures_live(args) -> int:
+    import logging
+    from .services import live_feed
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    return live_feed.run(once=args.once)
 
 
 def cmd_bet_tracker(args) -> int:
@@ -768,6 +781,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--once", action="store_true", help="One cycle, then exit")
     p.add_argument("--db", type=Path, help="Another tracker file (a dry run); runs whatever the switch")
     p.set_defaults(func=cmd_bet_tracker)
+
+    p = sub.add_parser("fixtures-live", help="The Fixtures tab's live poller, shared with the bet tracker (D144)")
+    p.add_argument("--once", action="store_true", help="One cycle, then exit")
+    p.set_defaults(func=cmd_fixtures_live)
 
     p = sub.add_parser("bootstrap", help="Full backfill for one or more competition/season pairs")
     _add_common_args(p)

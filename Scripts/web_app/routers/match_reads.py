@@ -85,9 +85,10 @@ def _get_live_statuses():
     """One in-memory live-status cache per website process (D70), shared by every board request."""
     global _LIVE_STATUSES
     if _LIVE_STATUSES is None:
+        from data_platform.services.live_feed import board_feed
         from data_platform.services.live_status import LiveStatuses
 
-        _LIVE_STATUSES = LiveStatuses()
+        _LIVE_STATUSES = LiveStatuses(feed=board_feed)
     return _LIVE_STATUSES
 
 

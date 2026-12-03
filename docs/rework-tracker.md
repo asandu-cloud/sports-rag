@@ -5165,3 +5165,14 @@ Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
   panel adds goals 2.5, both teams to score and the main corners line (the line most bookmakers quote), each outcome's
   first archived price, and up to 10 points of history. Chelsea v Palace (2 Dec): home 1.60 middle, 1.65 best, 9
   bookmakers, as of 18:00:15, 90 minutes before kickoff. 5 tests.
+- *Task 2, one live poller.* `services/live_feed.py` and the `fixtures-live` command (behind `SPIX_FIXTURES_TAB`): the
+  public leagues' matches from kickoff −60 min every 5 minutes until both elevens are named, then every minute from
+  kickoff to a final status, never after 6 hours; 20 matches a request; cap `SPIX_FIXTURES_LIVE_DAILY_CAP` (default
+  1,000) with alerts at 80% and at the cap. Answers, trimmed of player ratings, go to their own file
+  `Index/live_feed.db` (kept 10 days), so a final score survives a website restart until the refresh stores it.
+  The same job runs the bet tracker after the poller; the tracker takes an answer under 55 s old from the feed and
+  counts a request only when it asks itself. The board's live status (D70) takes an answer under 5 minutes old from the
+  feed and asks only for the rest. With the switch off all three behave as before and no file is made. While it runs,
+  `fixtures-live` replaces `bet-tracker` (not both). Requests a match day, simulated on the stored schedule (line-ups
+  30 min before kickoff, full time 115 min after): Wed 2 Dec 10 matches 273; Sat 5 Dec 45 matches 725; Sun 6 Dec 29
+  matches 726 (spread over the day). The tracker adds nearly nothing, since its matches are the poller's. 15 tests.
