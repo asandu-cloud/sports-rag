@@ -11,7 +11,7 @@ owner's approved mockups.
 `app.js`, as `lineups.js` is. Pure render helpers sit at the top of the file and are tested in node. One `fixturesTab`
 object owns fetching, polling and events, and the router in `app.js` shows it as tab `scores`, at hash `#fixtures`.
 The key is `scores` because `fixtures` is already the internal key of the Matchday board. The tab stays hidden while
-`GET /api/fixtures/day/{date}` answers 404, as the Tracked tab does with `/api/bets`.
+`GET /api/fixtures-tab/day/{date}` answers 404, as the Tracked tab does with `/api/bets`.
 
 **Tech stack:** vanilla JS and CSS. Tests run under `/usr/local/bin/node` with `node:assert`.
 
@@ -32,28 +32,21 @@ The frontend's choices, as drawn in the mockups:
 - Summary opens first after full time, and Spix's read opens first before kickoff;
 - "Open the Match Read" stays.
 
-## Data (the backend's, behind its own switch; the shape is the backend's call)
+## Data (the backend's, confirmed 3 Dec)
 
-- `GET /api/fixtures/day/{YYYY-MM-DD}[?live=1]` returns `{date, generated_at, live_count, matches: [entry]}`.
-  - Each entry has:
-    - `event_id`, `league`, `kickoff`;
-    - `home`/`away` `{name, team_id, logo}`;
-    - `status`, `elapsed`, `extra`, `goals {home, away}`, `red_cards {home, away}`, `lineups_confirmed`;
-    - `read {status: out|waiting|none, opens_at}`;
-    - `prices.result {home, draw, away: {middle, best, books}}`, plus `as_of` and `frozen`;
-    - `picks {won, half, total}`.
-  - `?live=1` returns only the matches that are live, or that kick off within 15 minutes.
-- `GET /api/fixtures/match/{event_id}` returns the entry plus:
-  - `events[]`;
-  - `stats {home, away}`;
-  - `picks[]` (`label, market, side, line, chance, price_shown, verdict, result`);
-  - `read {result {home, draw, away}, goals {home, away, total}, btts_yes, corners_expected, cards_expected, read_at}`;
-  - `prices.markets`, with `{middle, best, first, first_at}` per outcome;
-  - `prices.history[] {at, home, draw, away}`.
-- Form, head to head, referee and line-ups come from the existing `GET /api/research/matches/{event_id}`.
-- **If the backend's final shape differs, only the test fixtures and the field reads in tasks 1, 3 and 4 change.**
-  Task 2 starts only once the backend has said its shape. End-to-end checks (task 6) wait until the backend's routes
-  are merged to main and merged into this branch.
+- Switch `SPIX_FIXTURES_TAB=on` (404 while off); the live poller is the backend's `fixtures-live` command.
+- `GET /api/fixtures-tab/day/{YYYY-MM-DD}` → `{schema_version: "fixtures-tab.v1", date, generated_at, live_count, stale,
+  matches: [entry]}`. `stale` is true while the refresh holds the database (the last read is served, live fields fresh).
+  Entry: `event_id, league, kickoff, home/away {name, team_id, logo}, status, elapsed, extra, goals {home, away},
+  red_cards {home, away}, lineups_confirmed` (true, false, or null before the poller asked), `read {status:
+  out|waiting|none, opens_at}`, `prices.result {home, draw, away: {middle, best, books}, as_of, frozen}` or null,
+  `picks {won, half, total}` or null.
+- `?live=1` → `{schema_version, date, generated_at, live_count, matches: [{event_id, status, elapsed, extra, goals,
+  red_cards, lineups_confirmed}]}` for every match of the day: partial entries, merged field by field into the list.
+- `GET /api/fixtures-tab/match/{event_id}` → the entry plus `events`, `stats`, `picks[]`, `read`, and `prices {markets,
+  history, as_of, frozen}`, in the names of the request (backend task 4; sample JSON comes with its commits).
+- Form, head to head, referee and line-ups: the existing `GET /api/research/matches/{event_id}`.
+- End-to-end checks (task 6) wait until the backend's routes are merged to main and merged here.
 
 ## Global constraints
 
@@ -104,7 +97,7 @@ The frontend's choices, as drawn in the mockups:
 | # | Task | Status | Commits | Tests |
 |---|------|--------|---------|-------|
 | 1 | Row helpers and row CSS: clock, row in every state, day strip, league groups, empty state | Done | 10be8c8, this | test_fixtures_tab_web.js passes; all 25 JS test files pass |
-| 2 | The tab: nav entry, router, hidden on 404, day strip, league sidebar, search, list, polling, goal flash | Not started | | |
+| 2 | The tab: nav entry, router, hidden on 404, day strip, league sidebar, search, list, polling, goal flash | In progress | | |
 | 3 | The panel: shell and tabs, desktop side panel, phone sheet, Summary, Spix's read with Add, called-off note | Not started | | |
 | 4 | Stats and Prices tabs: two-sided bars, price movement, result-price chart | Not started | | |
 | 5 | Form and Line-ups tabs, from the Research match route | Not started | | |
@@ -153,7 +146,7 @@ The frontend's choices, as drawn in the mockups:
   - "{n} live" when any match is live;
   - otherwise "{n} finished" for a past day;
   - otherwise "{r} of {n} reads out".
-- `fxMerge(oldMatches, liveMatches) -> matches`: replaces entries by `event_id`, and keeps the old list when
+- `fxMerge(oldMatches, liveMatches) -> matches`: merges the live poll's fields into each entry by `event_id` (task 2), and keeps the old list when
   `liveMatches` is null.
 - `fxGoals(oldMatches, newMatches) -> Set<event_id>`: the matches whose total goals went up. This drives the flash.
 
