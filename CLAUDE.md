@@ -244,9 +244,10 @@ on it. The Discord bot still runs the old engine until A7.
   - **Fixes, owner approved 1 Dec:**
     - a measurement cut short by sleep is a warning, not a failure (D139, merged 1 Dec);
     - the legacy step downloads only new matches (D138, merged 1 Dec). Its first run on 2 Dec took 7 minutes and
-      about 410 requests, against about 37 minutes and 2,450 before;
+      about 410 requests, against about 37 minutes and 2,450 before. A normal day (3 Dec) downloaded 26 matches;
     - the legacy step runs before the gate is taken, and a failed legacy step no longer closes the board (D140,
-      merged 2 Dec; the next scheduled refresh picks it up);
+      merged 2 Dec). Confirmed 3 Dec: legacy done before the gate, refresh 09:15–09:37 UTC, succeeded. That run
+      started late, at 11:15 local, because the Mac was on battery with the lid shut all morning;
     - the corners figure uses the bookmakers' average, as goals do (D141, live 2 Dec at 15:14, owner; website
       restarted, pid 68490). For example, Ipswich v Villa (28 Nov) reads 9.4 corners instead of the stats model's 7.9.
 - **No Value pick published since 18 Nov (D142, found 2 Dec).** Every pick the selector chose from 20 Nov failed the
