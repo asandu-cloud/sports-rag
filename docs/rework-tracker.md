@@ -5197,6 +5197,12 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   end-to-end check found Spurs v Fulham at 20:00 in the tab and 22:00 on the match page for a reader in Bucharest).
   Days are still the backend's UTC days, so a kickoff after local midnight sits on the day before. Cache tag
   `fixtab-20261203e`.
+- Task 6 (frontend): end to end on the real website (8100, switch set inline) with the backend's routes: Sat 5 Dec's
+  45 matches (45 reads out), Chelsea v Liverpool's read with Add, Chelsea v Palace's Summary, Open the Match Read
+  lands on the match page; with the switch off the route answers 404 and the tab stays hidden. The frontend build is
+  done. To go live: merge, restart the website; `SPIX_FIXTURES_TAB=on` is already in `.env` (checked set and on,
+  not read). Live minutes need the `fixtures-live` job running (no launchd file yet); without it the rows keep the
+  stored values until the morning refresh.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
