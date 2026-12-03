@@ -336,8 +336,100 @@ function fxRead(detail, research, added, { follow = true } = {}) {
     <button type="button" class="fx-btn" data-fx-matchread>Open the Match Read</button>`;
 }
 
-// Tabs drawn by later tasks: Stats, Prices (task 4), Form, Line-ups (task 5).
-const FX_TAB_BODIES = {};
+// ----- Stats and Prices (task 4) -----
+const FX_STATS = [['possession', 'Possession'], ['xg', 'Expected goals'], ['shots', 'Shots'], ['shots_on', 'Shots on target'],
+  ['shots_inside_box', 'Shots in the box'], ['corners', 'Corners'], ['fouls', 'Fouls'], ['yellow', 'Yellow cards'], ['offsides', 'Offsides'],
+  ['saves', 'Goalkeeper saves']];
+
+// The match's numbers as two-sided bars, home left and away right.
+function fxStats(stats, home, away) {
+  if (!stats?.home || !stats?.away) return '<p class="fx-quiet">Stats appear here once the match starts.</p>';
+  const rows = FX_STATS.map(([key, name]) => {
+    const h = stats.home[key], a = stats.away[key];
+    if (!fxNum(h) && !fxNum(a)) return '';
+    const hv = fxNum(h) ? h : 0, av = fxNum(a) ? a : 0, total = hv + av || 1;
+    const fmt = v => (!fxNum(v) ? '–' : key === 'possession' ? `${Math.round(v * 100)}%` : key === 'xg' ? v.toFixed(2) : String(v));
+    return `<div class="fx-srow"><div class="lab"><b>${fmt(h)}</b><span>${name}</span><b>${fmt(a)}</b></div><div class="bars" aria-hidden="true"><i class="h${hv >= av ? ' lead' : ''}" style="--v:${(hv / total * 100).toFixed(1)}%"></i><i class="a${av >= hv ? ' lead' : ''}" style="--v:${(av / total * 100).toFixed(1)}%"></i></div></div>`;
+  }).join('');
+  return `<div class="fx-blk"><h5>Match stats</h5><div class="fx-statlist">${rows}</div></div><p class="fx-cap">${fxEsc(home)} left, ${fxEsc(away)} right.</p>`;
+}
+
+// How a price moved, on the two-place prices the reader sees: down is "shortened", up is "drifted".
+function fxMove(first, now) {
+  if (!fxNum(first) || !fxNum(now)) return { cls: 'eq', text: '' };
+  const d = Number(now.toFixed(2)) - Number(first.toFixed(2));
+  if (Math.abs(d) < 0.005) return { cls: 'eq', text: 'no change' };
+  return d < 0 ? { cls: 'dn', text: `▼ ${Math.abs(d).toFixed(2)}` } : { cls: 'up', text: `▲ ${d.toFixed(2)}` };
+}
+
+const fxShortDay = iso => { const d = fxDate(iso); return Number.isNaN(d.getTime()) ? '' : `${new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, day: 'numeric', month: 'short' }).format(d)} at ${fxLondon(iso)}`; };
+
+// The result prices over time, one line per outcome, on a log scale so equal moves look equal.
+function fxSpark(history, home, away) {
+  const pts = (history || []).filter(x => fxNum(x.home) && fxNum(x.draw) && fxNum(x.away));
+  if (pts.length < 2) return '';
+  const W = 360, H = 120, L = 30, R = 8, T = 8, B = 18;
+  const vals = pts.flatMap(x => [x.home, x.draw, x.away]), lo = Math.min(...vals) * 0.96, hi = Math.max(...vals) * 1.03;
+  const t0 = fxDate(pts[0].at).getTime(), t1 = fxDate(pts[pts.length - 1].at).getTime();
+  const X = at => L + ((fxDate(at).getTime() - t0) / (t1 - t0 || 1)) * (W - L - R);
+  const Y = v => T + (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo) || 1)) * (H - T - B);
+  const last = pts[pts.length - 1];
+  const line = (k, cls) => `<polyline class="${cls}" fill="none" stroke-width="2" points="${pts.map(x => `${X(x.at).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(' ')}"/><circle class="${cls}" cx="${X(last.at).toFixed(1)}" cy="${Y(last[k]).toFixed(1)}" r="3"/>`;
+  const ticks = [1.5, 2, 3, 4, 5, 6, 8, 10].filter(v => v > lo && v < hi);
+  const day = iso => new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, day: 'numeric', month: 'short' }).format(fxDate(iso));
+  return `<svg class="fx-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Result prices over time">
+    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="2" y="${(Y(v) + 3).toFixed(1)}">${v.toFixed(2)}</text>`).join('')}
+    ${line('away', 'a')}${line('draw', 'd')}${line('home', 'h')}
+    <text x="${L}" y="${H - 3}">${day(pts[0].at)}</text><text x="${W - R}" y="${H - 3}" text-anchor="end">${day(last.at)} ${fxLondon(last.at)}</text></svg>
+    <div class="fx-legend"><span><i class="h"></i>${fxEsc(fxShort(home))}</span><span><i class="d"></i>Draw</span><span><i class="a"></i>${fxEsc(fxShort(away))}</span></div>`;
+}
+
+// Which outcome came in, per market, once the match is over (corners need the match's stats).
+function fxCameIn(detail) {
+  if (fxPhase(detail) !== 'FT') return {};
+  const g = detail.goals || {}, m = detail.prices?.markets || {};
+  if (!fxNum(g.home) || !fxNum(g.away)) return {};
+  const total = g.home + g.away, c = [detail.stats?.home?.corners, detail.stats?.away?.corners];
+  const side = (n, line) => (!fxNum(line) || n === line ? null : n > line ? 'over' : 'under');
+  return {
+    result: g.home > g.away ? 'home' : g.away > g.home ? 'away' : 'draw',
+    goals: side(total, m.goals?.line),
+    btts: g.home && g.away ? 'yes' : 'no',
+    corners: c.every(fxNum) ? side(c[0] + c[1], m.corners?.line) : null,
+  };
+}
+
+// Prices: the result chart, then each market's first price, latest (or before-kickoff) price and move.
+function fxPrices(detail) {
+  const P = detail.prices || {}, m = P.markets || {};
+  const home = detail.home?.name, away = detail.away?.name;
+  const markets = [
+    ['result', 'Result', [['home', home], ['draw', 'Draw'], ['away', away]]],
+    ['goals', `Goals ${m.goals?.line ?? ''}`, [['over', `Over ${m.goals?.line ?? ''}`], ['under', `Under ${m.goals?.line ?? ''}`]]],
+    ['btts', 'Both teams to score', [['yes', 'Yes'], ['no', 'No']]],
+    ['corners', `Corners ${m.corners?.line ?? ''}`, [['over', `Over ${m.corners?.line ?? ''}`], ['under', `Under ${m.corners?.line ?? ''}`]]],
+  ].filter(([key, , outs]) => m[key] && outs.some(([k]) => m[key][k]));
+  if (!markets.length) return '<p class="fx-quiet">No prices for this match yet.</p>';
+  const came = fxCameIn(detail), before = Boolean(P.frozen) || fxPhase(detail) !== 'NS' && fxPhase(detail) !== 'LU';
+  const tables = markets.map(([key, title, outs]) => `<div class="fx-blk"><h5>${fxEsc(title)}</h5><div class="fx-mv-head"><span></span><span>First</span><span>${before ? 'Before KO' : 'Now'}</span><span>Move</span></div>
+    <div class="fx-mv">${outs.filter(([k]) => m[key][k]).map(([k, name]) => {
+      const o = m[key][k], won = came[key] === k, mv = fxMove(o.first, o.middle);
+      return `<div class="fx-mv-row${won ? ' won' : ''}"><span class="nm">${won ? '✓ ' : ''}${fxEsc(name)}</span><span class="op">${fxPrice(o.first)}</span><span class="now">${fxPrice(o.middle)}</span><span class="ch ${mv.cls}">${mv.text}</span></div>`;
+    }).join('')}</div></div>`).join('');
+  const r = m.result || {}, firsts = ['home', 'draw', 'away'].map(k => r[k]?.first_at).filter(Boolean).sort();
+  const books = r.home?.books ?? r.draw?.books;
+  const cap = [books ? `The middle price across ${books} bookmakers.` : 'The middle of the bookmakers\' prices.',
+    firsts.length ? `First seen ${fxShortDay(firsts[0])}` : '', P.as_of ? `${firsts.length ? ';' : ''} ${before ? 'last update before kickoff' : 'latest'} ${fxShortDay(P.as_of)}.` : (firsts.length ? '.' : ''),
+    ' ▼ shortened: the bookmakers think it more likely. ▲ drifted: less likely.', Object.keys(came).length ? ' The outcome that came in is marked.' : ''].join(' ').replace(/\s+/g, ' ').replace(' ;', ';').trim();
+  const spark = fxSpark(P.history, home, away);
+  return `${spark ? `<div class="fx-blk"><h5>Result prices over time</h5>${spark}</div>` : ''}${tables}<p class="fx-cap">${cap}</p>`;
+}
+
+// Tabs drawn by their own helpers; Form and Line-ups come in task 5.
+const FX_TAB_BODIES = {
+  Stats: detail => fxStats(detail.stats, detail.home?.name, detail.away?.name),
+  Prices: detail => fxPrices(detail),
+};
 
 // The whole panel: its head (league, day, score or kickoff), any note, the tab bar and the chosen tab.
 function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = true } = {}) {

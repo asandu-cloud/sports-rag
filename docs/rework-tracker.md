@@ -5183,3 +5183,8 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   verdict and Add (the board's leg payload, so "Follow these legs" works), and "Open the Match Read". An open live
   match refreshes with the list. Zoneless backend times are read as UTC. New token `--card-yellow` in `style.css`
   (cache tag `fixtab-20261203b`). Checked on staging against the backend's real samples (backend 5b29d2b).
+- Task 4 (frontend): the Stats tab (possession, expected goals, shots, on target, in the box, corners, fouls, yellow
+  cards, offsides, saves as two-sided bars; a row both sides lack is left out) and the Prices tab (the result prices over
+  time on a log scale, then result, goals, both-score and corners with the first price seen, the price before kickoff
+  or now, and the move: ▼ shortened, ▲ drifted, worked out on the two-place prices shown; after full time the outcome
+  that came in is marked). Cache tag `fixtab-20261203c`.

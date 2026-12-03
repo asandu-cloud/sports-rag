@@ -11,7 +11,7 @@ const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
 const words = app.slice(app.indexOf('const CHANCE_FRACTIONS'), app.indexOf('function chancePercent'));
 assert.ok(words.includes('function chanceWords'));
 const source = fs.readFileSync(path.join(STATIC, 'fixtures-tab.js'), 'utf8');
-const fx = Function(words + source + 'return { fxTabs, fxWhy, fxSummary, fxRead, fxPanel, fxShort };')();
+const fx = Function(words + source + 'return { fxTabs, fxWhy, fxSummary, fxRead, fxPanel, fxShort, fxStats, fxMove, fxPrices, fxSpark };')();
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"')
   .replace(/\s+/g, ' ').trim();
 
@@ -119,5 +119,60 @@ assert.match(text(fx.fxPanel({ ...chelsea, status: 'INT', elapsed: 40 }, 'Summar
 assert.match(text(fx.fxPanel({ ...spurs, kickoff: '2026-12-05T15:00:00+00:00' }, "Spix's read", spursResearch, { added: new Set(), day: '2026-12-03' })),
   /This match moved to Sat 5 Dec\./);
 assert.match(fx.fxPanel({ ...spurs, home: { name: 'A<b>' } }, 'Prices', null, { added: new Set(), day: '2026-12-03' }), /A&lt;b&gt;/);
+
+// ----- Stats and Prices (task 4) -----
+const o = (middle, first, books = 9) => ({ middle, best: middle, books, first, first_at: '2026-11-23T16:20:16+00:00' });
+const chelseaPrices = { result: { home: { middle: 1.6, best: 1.65, books: 9 }, draw: { middle: 4.4, best: 4.67, books: 9 }, away: { middle: 5.0, best: 5.29, books: 9 } },
+  markets: { result: { home: o(1.6, 1.635), draw: o(4.4, 4.295), away: o(5.0, 4.6) },
+    goals: { line: 2.5, over: o(1.52, 1.5, 7), under: o(2.54, 2.55, 7) }, btts: { yes: o(1.55, 1.52, 7), no: o(2.3, 2.4, 7) },
+    corners: { line: 9.5, over: o(1.76, 1.76, 6), under: o(2.01, 2.01, 6) } },
+  history: [{ at: '2026-11-23T16:20:16+00:00', home: 1.635, draw: 4.295, away: 4.6 }, { at: '2026-11-28T09:00:00+00:00', home: 1.62, draw: 4.35, away: 4.8 },
+    { at: '2026-12-02T18:00:15+00:00', home: 1.6, draw: 4.4, away: 5.0 }],
+  as_of: '2026-12-02T18:00:15+00:00', frozen: true };
+const che = { ...chelsea, prices: chelseaPrices };
+
+// Stats: two-sided rows in a fixed order; possession as a percentage, xG to two places; a row both sides lack is left out.
+const stats = text(fx.fxStats(che.stats, 'Chelsea', 'Crystal Palace'));
+assert.match(stats, /^Match stats 73% Possession 27% 1\.87 Expected goals 1\.20 24 Shots 9 10 Shots on target 2 14 Shots in the box 5 12 Corners 1 4 Fouls 12 1 Yellow cards 4 2 Offsides 2 1 Goalkeeper saves 8/);
+assert.match(stats, /Chelsea left, Crystal Palace right\./);
+assert.doesNotMatch(text(fx.fxStats({ home: { ...che.stats.home, offsides: null }, away: { ...che.stats.away, offsides: null } }, 'A', 'B')), /Offsides/);
+assert.match(text(fx.fxStats(null, 'A', 'B')), /Stats appear here once the match starts\./);
+assert.match(fx.fxStats(che.stats, 'Chelsea', 'Crystal Palace'), /style="--v:73\.0%"/);
+
+// A price's move: shortened (down), drifted (up), or no change under half a cent.
+assert.deepEqual(fx.fxMove(1.64, 1.60), { cls: 'dn', text: '▼ 0.04' });
+assert.deepEqual(fx.fxMove(4.60, 5.00), { cls: 'up', text: '▲ 0.40' });
+assert.deepEqual(fx.fxMove(1.76, 1.762), { cls: 'eq', text: 'no change' });
+assert.deepEqual(fx.fxMove(null, 1.5), { cls: 'eq', text: '' });
+
+// Prices after full time: the price before kickoff, the first seen, the move, and the outcome that came in marked.
+const prices = fx.fxPrices(che);
+const pt = text(prices);
+assert.match(pt, /Result First Before KO Move ✓ Chelsea 1\.64 1\.60 ▼ 0\.04 Draw 4\.29 4\.40 ▲ 0\.11 Crystal Palace 4\.60 5\.00 ▲ 0\.40/);
+assert.match(pt, /Goals 2\.5 First Before KO Move ✓ Over 2\.5 1\.50 1\.52 ▲ 0\.02 Under 2\.5 2\.55 2\.54 ▼ 0\.01/);
+assert.match(pt, /Both teams to score First Before KO Move ✓ Yes/);
+assert.match(pt, /Corners 9\.5 First Before KO Move ✓ Over 9\.5 1\.76 1\.76 no change/, '13 corners: over 9.5 came in');
+assert.equal((prices.match(/class="fx-mv-row won"/g) || []).length, 4);
+assert.match(pt, /The middle price across 9 bookmakers\. First seen 23 Nov at 16:20; last update before kickoff 2 Dec at 18:00\./);
+assert.match(pt, /▼ shortened: the bookmakers think it more likely\. ▲ drifted: less likely\./);
+assert.doesNotMatch(pt, /closing/i);
+// Before kickoff: "Now", the latest update, nothing marked.
+const spursP = text(fx.fxPrices({ ...spurs, prices: { ...chelseaPrices, frozen: false, as_of: '2026-12-03T12:19:17+00:00' } }));
+assert.match(spursP, /Result First Now Move Tottenham 1\.64 1\.60/);
+assert.match(spursP, /latest 3 Dec at 12:19\./);
+assert.doesNotMatch(spursP, /✓/);
+// A market the bookmakers have not priced is left out; no prices at all says so.
+assert.doesNotMatch(text(fx.fxPrices({ ...che, prices: { ...chelseaPrices, markets: { ...chelseaPrices.markets, corners: null } } })), /Corners/);
+assert.match(text(fx.fxPrices({ ...che, prices: { result: null, markets: null, history: [], as_of: null, frozen: false } })), /No prices for this match yet\./);
+
+// The result-price chart: one line per outcome; nothing with under two points.
+const spark = fx.fxSpark(chelseaPrices.history, 'Chelsea', 'Crystal Palace');
+assert.equal((spark.match(/<polyline/g) || []).length, 3);
+assert.match(text(spark), /Chelsea Draw Palace/);
+assert.equal(fx.fxSpark(chelseaPrices.history.slice(0, 1), 'A', 'B'), '');
+assert.equal(fx.fxSpark([], 'A', 'B'), '');
+// The panel's tabs draw them.
+assert.match(text(fx.fxPanel(che, 'Stats', research, { day: '2026-12-02' })), /73% Possession 27%/);
+assert.match(text(fx.fxPanel(che, 'Prices', research, { day: '2026-12-02' })), /Result prices over time/);
 
 console.log('fixtures tab panel: ok');

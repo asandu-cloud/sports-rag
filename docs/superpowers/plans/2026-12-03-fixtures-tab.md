@@ -99,7 +99,7 @@ The frontend's choices, as drawn in the mockups:
 | 1 | Row helpers and row CSS: clock, row in every state, day strip, league groups, empty state | Done | 10be8c8, this | test_fixtures_tab_web.js passes; all 25 JS test files pass |
 | 2 | The tab: nav entry, router, hidden on 404, day strip, league sidebar, search, list, polling, goal flash | Done | c5ac387, this | all 25 JS test files pass; staging 8100: route off hides the tab and #fixtures opens Matchday; with a stand-in route on the mockup's 2 Dec data: rows, live chips, days, search, league filter, empty day, desktop and phone (390 px, no overflow), light and dark |
 | 3 | The panel: shell and tabs, desktop side panel, phone sheet, Summary, Spix's read with Add, called-off note | Done | 8128b16, this | all 26 JS test files pass; staging 8100 with the backend's real samples (5b29d2b): Chelsea v Palace Summary (desktop light, phone dark), Spurs v Fulham Spix's read, Add puts the leg in the slip with market, side, line and chance; the phone sheet adds a history entry |
-| 4 | Stats and Prices tabs: two-sided bars, price movement, result-price chart | In progress | | |
+| 4 | Stats and Prices tabs: two-sided bars, price movement, result-price chart | Done | 277055a, this | all 26 JS test files pass; staging with the backend's real Chelsea v Palace sample: Prices on desktop (light), Stats on phone (dark) |
 | 5 | Form and Line-ups tabs, from the Research match route | Not started | | |
 | 6 | End to end on 8100 with the backend's routes: real-data screenshots, desktop and phone, light and dark | Not started | | |
 
