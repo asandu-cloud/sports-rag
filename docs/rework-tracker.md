@@ -5155,6 +5155,55 @@ phone menu entry read "Matchday" (the menu line under it now reads "Every match 
 The view's id, `#fixtures` and the routing stay as they were, so old links still open the board. `index.html` only, so
 no cache tag moves. JS tests pass. No published pick changes.
 
+**D144. Fixtures tab: every match by day, with a panel in tabs (3 Dec; frontend and backend, owner).** The owner
+approved option A (https://claude.ai/artifact/SjD6iD1BNTetfWYnyVozdZ, every row state at
+https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z) and the match panel (https://claude.ai/artifact/SjvesxzBG62prtacqBYqcG)
+and asked for it on the website. Their choices: free accounts see everything; the live minute moves every minute (the
+backend raises the live cap to about 1,000 requests a day); the day strip runs 7 days back, today and 7 ahead. The
+backend builds `/api/fixtures-tab/day/{date}` and `/api/fixtures-tab/match/{event_id}` behind `SPIX_FIXTURES_TAB`; the tab stays
+hidden while the day route answers 404. Plan: `docs/superpowers/plans/2026-12-03-fixtures-tab.md` (6 tasks). The new
+tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board's internal key (nothing links to
+`#fixtures` today; the board's own url is `/app`). No published pick changes.
+- Task 1 (frontend): `fixtures-tab.js` and `.css` draw a row in every state (not started, line-ups named, live with
+  the minute and stoppage time, half time, full time with the winner, the price that came in and picks won, red cards,
+  interrupted, called off), the day strip, league groups, search, the empty day and the merge of a live poll. Not
+  loaded by any page yet. `test_fixtures_tab_web.js`; all JS tests pass.
+- Task 2 (frontend): the "Fixtures" tab after Matchday (desktop and the phone menu) at `/app#fixtures`, hidden while
+  `/api/fixtures-tab/day/{date}` answers 404 (`data-fixtures` on the page). The day strip (7 back, today, 7 ahead), the
+  leagues beside the list (a select on narrower screens), team search, and the rows. Polls every minute with `?live=1`
+  on today while a match is live or due within 15 minutes (the whole day every fifth time), every 5 minutes otherwise,
+  never on another tab or a hidden page; a goal flashes its row for 4 s; a failed poll or a refresh hold keeps the list
+  with "Updated HH:MM". Cache tags: `app.js` and the new files at `fixtab-20261203a`. Checked on staging with a
+  stand-in route serving the mockup's real 2 Dec matches; the backend's routes are not merged yet.
+- Task 3 (frontend): a tapped row opens the match panel, beside the list from 1100 px (the league list gives way to the
+  select) and as a full sheet below it, where Back closes it. Its head (league, day, score or kickoff), the called-off,
+  stopped and moved notes, and tabs by state. Summary after kickoff: goals and cards by minute, Spix's picks graded with
+  the reason in one line ("13 corners", "Palace lost by 1"), the referee, and line-ups only while they are news. Spix's
+  read before kickoff: the chances, the goals, both-score, corners and cards figures, the Most likely picks with their
+  verdict and Add (the board's leg payload, so "Follow these legs" works), and "Open the Match Read". An open live
+  match refreshes with the list. Zoneless backend times are read as UTC. New token `--card-yellow` in `style.css`
+  (cache tag `fixtab-20261203b`). Checked on staging against the backend's real samples (backend 5b29d2b).
+- Task 4 (frontend): the Stats tab (possession, expected goals, shots, on target, in the box, corners, fouls, yellow
+  cards, offsides, saves as two-sided bars; a row both sides lack is left out) and the Prices tab (the result prices over
+  time on a log scale, then result, goals, both-score and corners with the first price seen, the price before kickoff
+  or now, and the move: ▼ shortened, ▲ drifted, worked out on the two-place prices shown; after full time the outcome
+  that came in is marked). Cache tag `fixtab-20261203c`.
+- Task 5 (frontend): the Form tab (each team's last 10 before this match as a W/D/L tally and the last 5 as rows, @ for
+  away; head to head since 2023 counted from the panel's home side, with each meeting's corners and cards) and the
+  Line-ups tab (the shared line-ups section of the match page and Team news, so most starts over the last 5 until the
+  elevens are named), both from `/api/research/matches/{event_id}`, with a loading line and a plain line when it is
+  missing. Dates use fixed month names ("1 Sep 24"). Cache tag `fixtab-20261203d`.
+- Task 6 fix (frontend): times follow the reader's own time zone, as Matchday and the match page show kickoffs (the
+  end-to-end check found Spurs v Fulham at 20:00 in the tab and 22:00 on the match page for a reader in Bucharest).
+  Days are still the backend's UTC days, so a kickoff after local midnight sits on the day before. Cache tag
+  `fixtab-20261203e`.
+- Task 6 (frontend): end to end on the real website (8100, switch set inline) with the backend's routes: Sat 5 Dec's
+  45 matches (45 reads out), Chelsea v Liverpool's read with Add, Chelsea v Palace's Summary, Open the Match Read
+  lands on the match page; with the switch off the route answers 404 and the tab stays hidden. The frontend build is
+  done. To go live: merge, restart the website; `SPIX_FIXTURES_TAB=on` is already in `.env` (checked set and on,
+  not read). Live minutes need the `fixtures-live` job running (no launchd file yet); without it the rows keep the
+  stored values until the morning refresh.
+
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
 see everything; the live minute moves every minute; 7 days back, today and 7 days ahead; the live cap rises from 400

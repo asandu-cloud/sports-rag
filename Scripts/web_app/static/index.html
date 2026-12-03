@@ -11,12 +11,13 @@
   <meta name="theme-color" content="#0246A4">
   <script>try{var t=localStorage.getItem('spix-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}try{var q=new URLSearchParams(location.search).get('logo');if(q==='old'||q==='new')sessionStorage.setItem('spix-logo',q);if(sessionStorage.getItem('spix-logo')==='old')document.documentElement.dataset.logo='old';}catch(e){}</script>
   <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=tracker-20261202c">
+  <link rel="stylesheet" href="/static/style.css?v=fixtab-20261203b">
   <link rel="stylesheet" href="/static/landing.css?v=wins-20261112a">
   <link rel="stylesheet" href="/static/home-hero.css?v=home-20261113a">
   <link rel="stylesheet" href="/static/home-wins.css?v=wins-20261113a">
   <link rel="stylesheet" href="/static/loaders.css?v=loaders-20261124a">
   <link rel="stylesheet" href="/static/lineups.css?v=lineups-20261125d">
+  <link rel="stylesheet" href="/static/fixtures-tab.css?v=fixtab-20261203e">
 </head>
 <body>
 
@@ -41,6 +42,7 @@
         <a class="nav-link landing-nav" href="#pricing">Membership</a>
         <!-- App nav links -->
         <button class="nav-link app-nav hidden" data-view="fixtures" onclick="app.switchTab('fixtures')">Matchday</button>
+        <button class="nav-link app-nav hidden" data-view="scores" onclick="app.switchTab('scores')">Fixtures</button>
         <button class="nav-link app-nav hidden" data-view="research" onclick="app.switchTab('research')">Research Area</button>
         <button class="nav-link app-nav hidden" data-view="assistant" onclick="app.switchTab('assistant')">Research Assistant</button>
         <button class="nav-link app-nav hidden" data-view="best-bets" onclick="app.switchTab('best-bets')">Best Bets</button>
@@ -251,6 +253,31 @@
         </section>
 
         <!-- Tracked (D143): the bets a member follows, leg by leg. The tab shows only while /api/bets answers. -->
+        <!-- Fixtures tab (D144): every match by day, live scores and results; hidden while the day route answers 404 -->
+        <section class="app-view hidden" id="viewScores" aria-labelledby="scoresTitle">
+          <div class="page-header">
+            <h1 class="page-title" id="scoresTitle">Fixtures</h1>
+            <p class="page-subtitle">Every match in Spix's leagues by day: live scores, results and Spix's reads.</p>
+          </div>
+          <div class="fx-days" id="fxDays" aria-label="Day"></div>
+          <div class="fx-body">
+            <nav class="fx-side" id="fxSide" aria-label="Leagues"></nav>
+            <div class="fx-main">
+              <div class="fx-bar">
+                <span class="fx-dayname" id="fxDayName"></span>
+                <span class="fx-note" id="fxNote"></span>
+                <span class="fx-live" id="fxLive" hidden></span>
+                <span class="fx-updated" id="fxUpdated"></span>
+                <select class="fx-league" id="fxLeague" aria-label="League"></select>
+                <input class="fx-search" id="fxSearch" type="search" placeholder="Search a team" aria-label="Search a team" autocomplete="off">
+              </div>
+              <div class="fx-list" id="fxList" aria-live="polite"></div>
+              <p class="fx-care">18+ · Spix's chances come from statistical models, not certainties. Prices are the middle of the bookmakers' prices; after kickoff, the price before kickoff. <a href="https://www.gamcare.org.uk/get-support/" target="_blank" rel="noopener">GamCare 0808 8020 133</a></p>
+            </div>
+            <aside class="fx-panel" id="fxPanel" aria-label="Match" hidden></aside>
+          </div>
+        </section>
+
         <section class="app-view hidden" id="viewTracked" aria-labelledby="trackedTitle">
           <div class="page-header tk-head">
             <div>
@@ -374,6 +401,7 @@
     </div>
     <nav class="mobile-menu-nav" aria-label="Matchday sections">
       <button class="mobile-menu-link" type="button" data-view="fixtures" onclick="mobileMenu.go('fixtures')"><span>Matchday</span><small>Every match on the board, with its Match Read</small></button>
+      <button class="mobile-menu-link" type="button" data-view="scores" onclick="mobileMenu.go('scores')"><span>Fixtures</span><small>Every match by day, live scores and results</small></button>
       <button class="mobile-menu-link" type="button" data-view="research" onclick="mobileMenu.go('research')"><span>Research Area</span><small>Players, teams and referees</small></button>
       <button class="mobile-menu-link" type="button" data-view="assistant" onclick="mobileMenu.go('assistant')"><span>Research Assistant</span><small>Ask about a team, player or referee</small></button>
       <button class="mobile-menu-link" type="button" data-view="best-bets" onclick="mobileMenu.go('best-bets')"><span>Best Bets</span><small>Up to five of the clearest reads</small></button>
@@ -418,7 +446,8 @@
   <script src="/static/loaders.js?v=loaders-20261124a"></script>
   <script src="/static/lineups.js?v=lineups-20261125d"></script>
   <script type="module" src="/static/research/research.js?v=research-20261125a"></script>
-  <script src="/static/app.js?v=tracker-20261202c"></script>
+  <script src="/static/app.js?v=fixtab-20261203a"></script>
+  <script src="/static/fixtures-tab.js?v=fixtab-20261203e"></script>
   <script src="/static/home-hero.js?v=home-20261112b"></script>
   <script src="/static/home-wins.js?v=wins-20261114a"></script>
 </body>
