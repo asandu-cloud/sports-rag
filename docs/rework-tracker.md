@@ -5203,6 +5203,8 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   done. To go live: merge, restart the website; `SPIX_FIXTURES_TAB=on` is already in `.env` (checked set and on,
   not read). Live minutes need the `fixtures-live` job running (no launchd file yet); without it the rows keep the
   stored values until the morning refresh.
+- Owner, 3 Dec (after go-live): Fixtures sits before Matchday in the header and the phone menu. The app still opens on
+  Matchday.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
