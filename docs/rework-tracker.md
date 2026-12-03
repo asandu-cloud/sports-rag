@@ -5188,6 +5188,11 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   time on a log scale, then result, goals, both-score and corners with the first price seen, the price before kickoff
   or now, and the move: ▼ shortened, ▲ drifted, worked out on the two-place prices shown; after full time the outcome
   that came in is marked). Cache tag `fixtab-20261203c`.
+- Task 5 (frontend): the Form tab (each team's last 10 before this match as a W/D/L tally and the last 5 as rows, @ for
+  away; head to head since 2023 counted from the panel's home side, with each meeting's corners and cards) and the
+  Line-ups tab (the shared line-ups section of the match page and Team news, so most starts over the last 5 until the
+  elevens are named), both from `/api/research/matches/{event_id}`, with a loading line and a plain line when it is
+  missing. Dates use fixed month names ("1 Sep 24"). Cache tag `fixtab-20261203d`.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts

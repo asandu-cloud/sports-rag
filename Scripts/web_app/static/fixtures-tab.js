@@ -222,6 +222,12 @@ function fxShort(name) {
   return hit ? hit[1] : String(name || '');
 }
 
+// "1 Sep" (and "1 Sep 24" with the year), with FX_MONTHS, since browsers differ ("Sept").
+function fxDayMonth(iso, year = false) {
+  const [y, m, d] = fxLondonDate(iso).split('-');
+  return y ? `${Number(d)} ${FX_MONTHS[Number(m) - 1]}${year ? ` ${y.slice(2)}` : ''}` : '';
+}
+
 function fxLondonDate(iso) {
   const d = fxDate(iso);
   return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: FX_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -362,7 +368,7 @@ function fxMove(first, now) {
   return d < 0 ? { cls: 'dn', text: `▼ ${Math.abs(d).toFixed(2)}` } : { cls: 'up', text: `▲ ${d.toFixed(2)}` };
 }
 
-const fxShortDay = iso => { const d = fxDate(iso); return Number.isNaN(d.getTime()) ? '' : `${new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, day: 'numeric', month: 'short' }).format(d)} at ${fxLondon(iso)}`; };
+const fxShortDay = iso => (fxDayMonth(iso) ? `${fxDayMonth(iso)} at ${fxLondon(iso)}` : '');
 
 // The result prices over time, one line per outcome, on a log scale so equal moves look equal.
 function fxSpark(history, home, away) {
@@ -376,7 +382,7 @@ function fxSpark(history, home, away) {
   const last = pts[pts.length - 1];
   const line = (k, cls) => `<polyline class="${cls}" fill="none" stroke-width="2" points="${pts.map(x => `${X(x.at).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(' ')}"/><circle class="${cls}" cx="${X(last.at).toFixed(1)}" cy="${Y(last[k]).toFixed(1)}" r="3"/>`;
   const ticks = [1.5, 2, 3, 4, 5, 6, 8, 10].filter(v => v > lo && v < hi);
-  const day = iso => new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, day: 'numeric', month: 'short' }).format(fxDate(iso));
+  const day = iso => fxDayMonth(iso);
   return `<svg class="fx-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Result prices over time">
     ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="2" y="${(Y(v) + 3).toFixed(1)}">${v.toFixed(2)}</text>`).join('')}
     ${line('away', 'a')}${line('draw', 'd')}${line('home', 'h')}
@@ -425,10 +431,51 @@ function fxPrices(detail) {
   return `${spark ? `<div class="fx-blk"><h5>Result prices over time</h5>${spark}</div>` : ''}${tables}<p class="fx-cap">${cap}</p>`;
 }
 
-// Tabs drawn by their own helpers; Form and Line-ups come in task 5.
+// ----- Form and Line-ups (task 5), from the Research Area's match route -----
+// Each team's matches before this one, newest first: the last 10's tally and the last 5 as rows.
+function fxForm(research, detail) {
+  const day = fxLondonDate(detail.kickoff);
+  const team = (side, name) => {
+    const past = (research?.teams?.[side]?.last_matches || []).filter(x => !day || fxLondonDate(x.date) < day).slice(-10).reverse();
+    if (!past.length) return `<div class="fx-form"><h6>${fxEsc(name)}</h6><p class="fx-quiet">No matches stored yet.</p></div>`;
+    const res = x => (x.goals_for > x.goals_against ? 'W' : x.goals_for < x.goals_against ? 'L' : 'D');
+    const n = k => past.filter(x => res(x) === k).length;
+    const rows = past.slice(0, 5).map(x => `<div class="fx-frow"><span class="r ${res(x)}">${res(x)}</span><span class="op">${x.venue === 'away' ? '@ ' : ''}${fxEsc(fxShort(x.opponent?.name))}</span><span class="sc">${x.goals_for}–${x.goals_against}</span></div>`).join('');
+    return `<div class="fx-form"><h6>${fxEsc(name)} <small>Last ${past.length}: ${n('W')}W ${n('D')}D ${n('L')}L</small></h6>${rows}</div>`;
+  };
+  return `<div class="fx-blk"><h5>Form going in</h5><div class="fx-forms">${team('home', detail.home?.name)}${team('away', detail.away?.name)}</div><p class="fx-cap">@ an away match.</p></div>`;
+}
+
+// The two teams' meetings since 2023, counted from the panel's home side.
+function fxH2H(research, detail) {
+  const list = research?.h2h || [];
+  if (!list.length) return '<div class="fx-blk"><h5>Head to head</h5><p class="fx-quiet">No meetings since 2023.</p></div>';
+  const home = detail.home?.name, away = detail.away?.name;
+  let hw = 0, aw = 0, dr = 0;
+  for (const x of list) {
+    const h = x.score?.home, a = x.score?.away;
+    if (h === a) dr += 1;
+    else if ((h > a ? x.home?.name : x.away?.name) === home) hw += 1;
+    else aw += 1;
+  }
+  const date = iso => fxDayMonth(iso, true);
+  const rows = list.map(x => `<div class="fx-hrow"><span class="dt">${date(x.date)}</span><span class="m">${fxEsc(fxShort(x.home?.name))} <b>${x.score?.home}–${x.score?.away}</b> ${fxEsc(fxShort(x.away?.name))}</span></div>`).join('');
+  const nums = k => list.map(x => x[k]).filter(fxNum);
+  const corners = nums('corners'), cards = nums('cards');
+  const cap = [corners.length ? `Corners in these meetings: ${corners.join(', ')}.` : '', cards.length ? `Cards: ${cards.join(', ')}.` : ''].filter(Boolean).join(' ');
+  return `<div class="fx-blk"><h5>Head to head <small>· ${fxEsc(fxShort(home))} ${hw}, ${fxEsc(fxShort(away))} ${aw}, ${dr} drawn</small></h5>${rows}${cap ? `<p class="fx-cap">${cap}</p>` : ''}</div>`;
+}
+
+// Tabs drawn by their own helpers. research: undefined while it loads, null when it failed.
 const FX_TAB_BODIES = {
   Stats: detail => fxStats(detail.stats, detail.home?.name, detail.away?.name),
   Prices: detail => fxPrices(detail),
+  Form: (detail, research) => (research === undefined ? '<p class="fx-quiet">Loading form and head to head…</p>'
+    : !research ? '<p class="fx-quiet">Form and head to head are not available for this match.</p>'
+    : fxForm(research, detail) + fxH2H(research, detail)),
+  // The line-ups section the match page and Team news use (lineups.js).
+  'Line-ups': (detail, research) => (research?.lineups && typeof spixLineups === 'function' ? spixLineups(research)
+    : research === undefined ? '<p class="fx-quiet">Loading line-ups…</p>' : '<p class="fx-quiet">Line-ups come about an hour before kickoff.</p>'),
 };
 
 // The whole panel: its head (league, day, score or kickoff), any note, the tab bar and the chosen tab.
@@ -616,7 +663,7 @@ const fixturesTab = {
     const id = String(eventId);
     if (this.panel?.id === id) return;
     this.selected = id;
-    this.panel = { id, detail: null, research: null, tab: null, missing: false };
+    this.panel = { id, detail: null, research: undefined, tab: null, missing: false };
     if (push && this._sheet()) history.pushState({ ...(history.state || {}), fxPanel: id }, '', location.href);
     this.render();
     this.renderPanel(true);
@@ -636,8 +683,11 @@ const fixturesTab = {
   async _loadResearch(id) {
     try {
       const response = await fetch(`/api/research/matches/${encodeURIComponent(id)}`);
-      if (response.ok && this.panel?.id === id) this.panel.research = await response.json();
-    } catch (e) { /* the panel draws without it */ }
+      const body = response.ok ? await response.json() : null;
+      if (this.panel?.id === id) this.panel.research = body;
+    } catch (e) {
+      if (this.panel?.id === id) this.panel.research = null; // the panel draws without it
+    }
     if (this.panel?.id === id) this.renderPanel();
   },
 

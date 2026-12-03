@@ -11,7 +11,9 @@ const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
 const words = app.slice(app.indexOf('const CHANCE_FRACTIONS'), app.indexOf('function chancePercent'));
 assert.ok(words.includes('function chanceWords'));
 const source = fs.readFileSync(path.join(STATIC, 'fixtures-tab.js'), 'utf8');
-const fx = Function(words + source + 'return { fxTabs, fxWhy, fxSummary, fxRead, fxPanel, fxShort, fxStats, fxMove, fxPrices, fxSpark };')();
+const load = spixLineups => Function('spixLineups', words + source
+  + 'return { fxTabs, fxWhy, fxSummary, fxRead, fxPanel, fxShort, fxStats, fxMove, fxPrices, fxSpark, fxForm, fxH2H, FX_TAB_BODIES };')(spixLineups);
+const fx = load(undefined);
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"')
   .replace(/\s+/g, ' ').trim();
 
@@ -174,5 +176,46 @@ assert.equal(fx.fxSpark([], 'A', 'B'), '');
 // The panel's tabs draw them.
 assert.match(text(fx.fxPanel(che, 'Stats', research, { day: '2026-12-02' })), /73% Possession 27%/);
 assert.match(text(fx.fxPanel(che, 'Prices', research, { day: '2026-12-02' })), /Result prices over time/);
+
+// ----- Form and Line-ups (task 5), from the Research Area's match route (real values, 2 Dec) -----
+const lm = (date, venue, name, gf, ga) => ({ date: `${date}T15:00:00+00:00`, venue, opponent: { name }, goals_for: gf, goals_against: ga });
+const form = {
+  teams: {
+    home: { last_matches: [lm('2026-09-06', 'away', 'Arsenal', 1, 2), lm('2026-09-12', 'home', 'Hull City', 2, 2), lm('2026-09-18', 'away', 'Brentford', 0, 3),
+      lm('2026-10-10', 'home', 'Bournemouth', 5, 1), lm('2026-10-17', 'away', 'Everton', 2, 0), lm('2026-10-24', 'home', 'Tottenham', 0, 2),
+      lm('2026-10-31', 'home', 'Manchester United', 2, 0), lm('2026-11-08', 'away', 'Sunderland', 0, 1), lm('2026-11-21', 'home', 'Leeds', 1, 4),
+      lm('2026-11-27', 'away', 'Nottingham Forest', 2, 3), lm('2026-12-02', 'home', 'Crystal Palace', 2, 1)] },
+    away: { last_matches: [lm('2026-11-21', 'away', 'Coventry', 2, 3), lm('2026-11-26', 'home', 'Real Sociedad', 2, 1), lm('2026-11-29', 'home', 'Hull City', 2, 3)] },
+  },
+  h2h: [
+    { date: '2026-01-25T15:00:00+00:00', home: { name: 'Crystal Palace' }, away: { name: 'Chelsea' }, score: { home: 1, away: 3 }, corners: 9, cards: 7 },
+    { date: '2025-08-17T15:00:00+00:00', home: { name: 'Chelsea' }, away: { name: 'Crystal Palace' }, score: { home: 0, away: 0 }, corners: 13, cards: 5 },
+    { date: '2025-01-04T15:00:00+00:00', home: { name: 'Crystal Palace' }, away: { name: 'Chelsea' }, score: { home: 1, away: 1 }, corners: 12, cards: 2 },
+    { date: '2024-09-01T15:00:00+00:00', home: { name: 'Chelsea' }, away: { name: 'Crystal Palace' }, score: { home: 1, away: 1 }, corners: 8, cards: 6 },
+    { date: '2024-02-12T15:00:00+00:00', home: { name: 'Crystal Palace' }, away: { name: 'Chelsea' }, score: { home: 1, away: 3 }, corners: 8, cards: 4 },
+    { date: '2023-12-27T15:00:00+00:00', home: { name: 'Chelsea' }, away: { name: 'Crystal Palace' }, score: { home: 2, away: 1 }, corners: 7, cards: 5 }],
+};
+// Form going in: the match itself is left out; newest first; the last 10's tally.
+const formText = text(fx.fxForm(form, che));
+assert.match(formText, /Chelsea Last 10: 3W 1D 6L L @ Nott'm Forest 2–3 L Leeds 1–4 L @ Sunderland 0–1 W Man United 2–0 L Tottenham 0–2/);
+assert.doesNotMatch(formText, /Crystal Palace 2–1/, 'the match itself is not form going in');
+assert.match(formText, /Crystal Palace Last 3: 1W 0D 2L L Hull City 2–3 W Real Sociedad 2–1 L @ Coventry 2–3/);
+assert.equal((fx.fxForm(form, che).match(/class="r [WDL]"/g) || []).length, 8, '5 chips and 3 chips');
+// Head to head: the meetings, the tally from the panel's home side, corners and cards.
+const h2h = text(fx.fxH2H(form, che));
+assert.match(h2h, /Head to head · Chelsea 3, Palace 0, 3 drawn/);
+assert.match(h2h, /25 Jan 26 Palace 1–3 Chelsea/);
+assert.match(h2h, /1 Sep 24 Chelsea 1–1 Palace/, 'fixed month names, not the browser\'s "Sept"');
+assert.match(h2h, /Corners in these meetings: 9, 13, 12, 8, 8, 7\. Cards: 7, 5, 2, 6, 4, 5\./);
+assert.match(text(fx.fxH2H({ ...form, h2h: [] }, che)), /No meetings since 2023\./);
+// The Form tab while the research data loads, and when it is not there.
+assert.match(text(fx.FX_TAB_BODIES.Form(che, undefined)), /Loading form and head to head…/);
+assert.match(text(fx.FX_TAB_BODIES.Form(che, null)), /Form and head to head are not available for this match\./);
+// Line-ups: the shared line-ups section (lineups.js) draws them; without it, or without a block, one plain line.
+assert.match(text(fx.FX_TAB_BODIES['Line-ups'](che, { lineups: null })), /Line-ups come about an hour before kickoff\./);
+const seen = [];
+const withLu = load((match, opts) => { seen.push([match, opts]); return '<div class="lu">eleven</div>'; });
+assert.equal(withLu.FX_TAB_BODIES['Line-ups'](che, research), '<div class="lu">eleven</div>');
+assert.equal(seen[0][0], research);
 
 console.log('fixtures tab panel: ok');
