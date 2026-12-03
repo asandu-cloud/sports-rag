@@ -103,7 +103,7 @@ The frontend's choices, as drawn in the mockups:
 
 | # | Task | Status | Commits | Tests |
 |---|------|--------|---------|-------|
-| 1 | Row helpers and row CSS: clock, row in every state, day strip, league groups, empty state | In progress | | |
+| 1 | Row helpers and row CSS: clock, row in every state, day strip, league groups, empty state | Done | 10be8c8, this | test_fixtures_tab_web.js passes; all 25 JS test files pass |
 | 2 | The tab: nav entry, router, hidden on 404, day strip, league sidebar, search, list, polling, goal flash | Not started | | |
 | 3 | The panel: shell and tabs, desktop side panel, phone sheet, Summary, Spix's read with Add, called-off note | Not started | | |
 | 4 | Stats and Prices tabs: two-sided bars, price movement, result-price chart | Not started | | |
@@ -149,7 +149,7 @@ The frontend's choices, as drawn in the mockups:
   - within a league, by kickoff, then home name;
   - `query` matches either team, case- and accent-insensitive.
 - `fxEmpty(dayLabel) -> string`: "No matches in Spix's leagues on {dayLabel}."
-- `fxNote(day) -> string`:
+- `fxNote(matches, past) -> string`:
   - "{n} live" when any match is live;
   - otherwise "{n} finished" for a past day;
   - otherwise "{r} of {n} reads out".

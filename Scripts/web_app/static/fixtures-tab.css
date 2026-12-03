@@ -1,0 +1,62 @@
+/* The Fixtures tab (D144): league heads and match rows in every state, as in the owner's approved mockup (option A).
+   Colours are style.css tokens only, so both themes follow. */
+.fx-lg { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--surface2); border-bottom: 1px solid var(--border-soft); }
+.fx-lg img { width: 18px; height: 18px; object-fit: contain; background: var(--crest-bg); border-radius: 4px; padding: 1px; }
+.fx-lg .c { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--text3); font-weight: 650; }
+.fx-lg .nm { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.fx-lg .cols { margin-left: auto; display: grid; grid-template-columns: repeat(3, 50px) 92px; text-align: center; font-size: 11px; color: var(--text3); font-weight: 650; letter-spacing: .05em; }
+
+.fx-row {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) 30px repeat(3, 50px) 92px; align-items: center;
+  width: 100%; padding: 7px 16px; border: 0; border-bottom: 1px solid var(--border-soft); background: var(--bg);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .6s var(--ease, ease);
+}
+.fx-row:hover { background: var(--surface-hover); }
+.fx-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fx-row.sel { background: var(--accent-dim); }
+.fx-row.goal { background: color-mix(in srgb, var(--marker) 45%, var(--bg)); transition: none; }
+
+.fx-t { font-size: 12.5px; color: var(--text2); font-variant-numeric: tabular-nums; display: grid; justify-items: start; gap: 2px; }
+.fx-t.done { color: var(--text3); font-weight: 650; }
+.fx-t.soon { color: var(--accent); font-weight: 700; }
+.fx-t small { font-size: 10.5px; font-weight: 700; letter-spacing: .02em; }
+.fx-readdot { display: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.fx-min { display: inline-flex; align-items: center; gap: 5px; background: var(--marker); color: var(--on-marker); border-radius: 6px; padding: 2px 7px; font-weight: 800; font-size: 12.5px; white-space: nowrap; }
+.fx-min i { width: 6px; height: 6px; border-radius: 50%; background: var(--on-marker); animation: fx-pulse 1.4s ease-in-out infinite; }
+.fx-min.ht { background: var(--surface2); color: var(--text); }
+@keyframes fx-pulse { 50% { opacity: .25; } }
+
+.fx-teams { display: grid; gap: 3px; min-width: 0; }
+.fx-tm { display: flex; align-items: center; gap: 7px; font-size: 14px; min-width: 0; }
+.fx-tm.w { font-weight: 700; }
+.fx-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-crest { width: 18px; height: 18px; object-fit: contain; flex: 0 0 auto; }
+.fx-rc { width: 9px; height: 12px; border-radius: 2px; background: var(--loss); flex: 0 0 auto; }
+.fx-sc { display: grid; gap: 3px; font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; padding-right: 10px; }
+
+.fx-px { text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; padding: 5px 0; border-radius: 5px; margin: 0 3px; color: var(--text); background: var(--surface2); }
+.fx-px.won { background: var(--marker); color: var(--on-marker); font-weight: 700; }
+.fx-px.dim { color: var(--text3); }
+.fx-px.na { background: none; color: var(--text3); }
+.fx-px.struck { color: var(--text3); text-decoration: line-through; }
+.fx-row.off .fx-tm { color: var(--text3); }
+
+.fx-st { text-align: right; font-size: 12px; line-height: 1.25; }
+.fx-st small { display: block; color: var(--text3); font-size: 10.5px; margin-top: 2px; }
+.fx-tally { font-weight: 700; font-variant-numeric: tabular-nums; }
+.fx-chip { display: inline-block; border-radius: 999px; padding: 1px 8px; font-weight: 650; font-size: 11.5px; white-space: nowrap; }
+.fx-chip.read { color: var(--accent); border: 1px solid var(--accent); }
+.fx-chip.later { color: var(--text3); border: 1px dashed var(--border2); }
+.fx-chip.off { color: var(--amber); background: var(--amber-dim); }
+
+/* Phones: no tag column; a cobalt dot under the time says the read is out. */
+@media (max-width: 640px) {
+  .fx-lg { padding: 8px 12px; }
+  .fx-lg .cols { grid-template-columns: repeat(3, 42px); }
+  .fx-lg .cols span:last-child { display: none; }
+  .fx-row { grid-template-columns: 50px minmax(0, 1fr) 24px repeat(3, 42px); padding: 8px 12px; }
+  .fx-row .fx-st { display: none; }
+  .fx-px { font-size: 12px; margin: 0 2px; }
+  .fx-readdot { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-row { transition: none; } .fx-min i { animation: none; } }

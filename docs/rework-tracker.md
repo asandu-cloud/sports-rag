@@ -5154,3 +5154,17 @@ their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
 phone menu entry read "Matchday" (the menu line under it now reads "Every match on the board, with its Match Read").
 The view's id, `#fixtures` and the routing stay as they were, so old links still open the board. `index.html` only, so
 no cache tag moves. JS tests pass. No published pick changes.
+
+**D144. Fixtures tab: every match by day, with a panel in tabs (3 Dec; frontend and backend, owner).** The owner
+approved option A (https://claude.ai/artifact/SjD6iD1BNTetfWYnyVozdZ, every row state at
+https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z) and the match panel (https://claude.ai/artifact/SjvesxzBG62prtacqBYqcG)
+and asked for it on the website. Their choices: free accounts see everything; the live minute moves every minute (the
+backend raises the live cap to about 1,000 requests a day); the day strip runs 7 days back, today and 7 ahead. The
+backend builds `/api/fixtures/day/{date}` and `/api/fixtures/match/{event_id}` behind its own switch; the tab stays
+hidden while the day route answers 404. Plan: `docs/superpowers/plans/2026-12-03-fixtures-tab.md` (6 tasks). The new
+tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board's internal key (nothing links to
+`#fixtures` today; the board's own url is `/app`). No published pick changes.
+- Task 1 (frontend): `fixtures-tab.js` and `.css` draw a row in every state (not started, line-ups named, live with
+  the minute and stoppage time, half time, full time with the winner, the price that came in and picks won, red cards,
+  interrupted, called off), the day strip, league groups, search, the empty day and the merge of a live poll. Not
+  loaded by any page yet. `test_fixtures_tab_web.js`; all JS tests pass.
