@@ -58,7 +58,7 @@ on it. The Discord bot still runs the old engine until A7.
 - **Cobalt palette live 9 Nov (D80).** Cobalt `#0246A4` replaced the turf green, lime cream `#D5F097` the
   highlighter, and mint cream `#F2FFFA` is the light ground; the dark theme uses a light cobalt `#88B4F2`. Since
   9 Nov evening the dark theme is "cobalt night" (D85): near-black greys with a faint cobalt tint (`--bg #111316`)
-  and mint cream text. Cache tags are `fixtab-20261203a` (app.js; D144), `fixtab-20261203b` (style.css; D144), `fixtab-20261203f` (fixtures-tab.js; D144), `fixtab-20261203e` (fixtures-tab.css; D144), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
+  and mint cream text. Cache tags are `fixtab-20261203a` (app.js; D144), `fixtab-20261203b` (style.css; D144), `fixtab-20261203g` (fixtures-tab.js/.css; D144), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
   `research-20261125a` (the research files; D107, D111, D112, D114, D116–D118, D121, D133, D134), `loaders-20261124a` (loaders.js/.css; D112, D113, D132) and `night-20261109a` (theme.js). Open for the owner: the steel blue of the Away segment and the "preliminary" label now sits close to
   the cobalt.
 - **Home page opening live 11 Nov (D98, owner).** "Every match, read for you", with three tilted packs from the
