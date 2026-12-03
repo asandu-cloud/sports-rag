@@ -5216,6 +5216,14 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   sit beside the bench. Before the elevens: past starts by line (keeper, defence, midfield, attack) with five dots,
   two teams side by side. Surnames on the pitch and the list ("J. van Hecke": "van Hecke"). Substitutions are not in
   the events, so the pitch keeps the starting eleven. Cache tags `lineups-20261203a`, `fixtab-20261203f`.
+- Fix, 3 Dec (owner found it): the Fixtures tab reused seven class names that Matchday's fixture search (D126) already
+  had (`fx-search`, `fx-row`, `fx-day`, `fx-teams`, `fx-meta`, `fx-main`, `fx-empty`). `fixtures-tab.css` loads after
+  `style.css`, so from the D144 go-live Matchday's search box had a second outline and sat on the right, and its
+  results list was squeezed into a narrow column (on phones the team names broke mid-word); Matchday's rules also
+  reached into the new tab. The tab's names are now its own (`fx-find`, `fx-match`, `fx-daybtn`, `fx-pair`,
+  `fx-pmeta`, `fx-listcol`, `fx-nomatch`), and `test_fixtures_tab_web.js` fails if any fx- class the tab styles
+  appears in another stylesheet or in app.js. Research Area's search sits in a shadow root and was never touched.
+  Cache tag `fixtab-20261203g`.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts

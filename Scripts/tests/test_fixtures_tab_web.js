@@ -27,7 +27,7 @@ const chelsea = E({});
 assert.equal(fx.fxPhase(chelsea), 'FT');
 assert.equal(fx.fxClock(chelsea), 'FT');
 const ftRow = fx.fxRow(chelsea);
-assert.match(ftRow, /^<button[^>]*class="fx-row[^"]*"[^>]*data-event="1557490"/);
+assert.match(ftRow, /^<button[^>]*class="fx-match[^"]*"[^>]*data-event="1557490"/);
 assert.match(text(ftRow), /Chelsea Crystal Palace 2 1 1\.60 4\.40 5\.00 2\/3 picks won/);
 const bold = (row, name) => new RegExp(`class="fx-tm w">(?:<img[^>]*>|<span class="fx-crest"></span>)<span class="fx-n">${name}<`).test(row);
 assert.ok(bold(ftRow, 'Chelsea'));
@@ -100,8 +100,8 @@ assert.equal(fx.fxClock({ ...spurs, kickoff: '2026-10-04T16:30:00+00:00' }), '17
 const bare = fx.fxRow({ ...spurs, prices: { result: null } });
 assert.equal(count(bare, /class="fx-px na">–/g), 3);
 // A selected row and a goal flash.
-assert.match(fx.fxRow(chelsea, { selected: true }), /class="fx-row[^"]*\bsel\b/);
-assert.match(fx.fxRow(chelsea, { flash: true }), /class="fx-row[^"]*\bgoal\b/);
+assert.match(fx.fxRow(chelsea, { selected: true }), /class="fx-match[^"]*\bsel\b/);
+assert.match(fx.fxRow(chelsea, { flash: true }), /class="fx-match[^"]*\bgoal\b/);
 // Names are escaped.
 assert.match(fx.fxRow(E({ home: { name: 'A<b>', team_id: 1, logo: null } })), /A&lt;b&gt;/);
 
@@ -180,6 +180,21 @@ assert.deepEqual(fx.fxLeagueCounts([atleti, chelsea, early, { ...live, event_id:
 
 // The stylesheet: tokens only, no literal colours outside the token fallbacks.
 assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
-assert.match(css, /\.fx-row/);
+assert.match(css, /\.fx-match/);
 
+// The tab's class names are its own. Matchday's fixture search (D126) also uses fx- names, and on 3 Dec seven shared
+// names (fx-search, fx-row, fx-day, ...) let this file's styles break that search box and its results. No fx- class
+// this file styles may appear in another stylesheet or in the markup of app.js.
+const classes = source => new Set((source.replace(/\/\*[^]*?\*\//g, '').match(/\.fx-[\w-]+/g) || []).map(c => c.slice(1)));
+const mine = classes(css);
+const others = fs.readdirSync(STATIC).filter(f => f.endsWith('.css') && f !== 'fixtures-tab.css')
+  .map(f => [f, classes(fs.readFileSync(path.join(STATIC, f), 'utf8'))]);
+for (const [file, set] of others) {
+  const shared = [...mine].filter(c => set.has(c));
+  assert.deepEqual(shared, [], `fx- classes shared with ${file}`);
+}
+const appMarkup = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
+const usedByApp = [...mine].filter(c => new RegExp(`(?<![\\w-])${c}(?![\\w-])`).test(appMarkup));
+assert.deepEqual(usedByApp, [], 'fx- classes the board (app.js) also uses');
+assert.ok(others.some(([f, set]) => f === 'style.css' && set.has('fx-search') && set.has('fx-row')), 'the check sees Matchday\'s own names');
 console.log('fixtures tab rows: ok');

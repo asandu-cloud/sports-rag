@@ -106,8 +106,8 @@ function fxRow(entry, { selected = false, flash = false } = {}) {
     }
   }
 
-  const cls = ['fx-row', selected ? 'sel' : '', flash ? 'goal' : '', off ? 'off' : ''].filter(Boolean).join(' ');
-  return `<button type="button" class="${cls}" data-event="${fxEsc(entry.event_id)}">${time}<span class="fx-teams">${team('home', entry.home)}${team('away', entry.away)}</span>${score}${cell('home')}${cell('draw')}${cell('away')}<span class="fx-st">${tag}</span></button>`;
+  const cls = ['fx-match', selected ? 'sel' : '', flash ? 'goal' : '', off ? 'off' : ''].filter(Boolean).join(' ');
+  return `<button type="button" class="${cls}" data-event="${fxEsc(entry.event_id)}">${time}<span class="fx-pair">${team('home', entry.home)}${team('away', entry.away)}</span>${score}${cell('home')}${cell('draw')}${cell('away')}<span class="fx-st">${tag}</span></button>`;
 }
 
 // The day strip: 7 days back, today, 7 ahead, as the reader's calendar dates ("YYYY-MM-DD").
@@ -495,7 +495,7 @@ function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = 
   const chosen = tabs.includes(tab) ? tab : tabs[0];
   const body = chosen === 'Summary' ? fxSummary(detail, research) : chosen === "Spix's read" ? fxRead(detail, research, added, { follow })
     : FX_TAB_BODIES[chosen] ? FX_TAB_BODIES[chosen](detail, research) : '';
-  return `<div class="fx-ph"><div class="fx-meta">${fxEsc(league ? league[1] : detail.league)} · ${date ? fxDayName(date) : ''}${state}</div>
+  return `<div class="fx-ph"><div class="fx-pmeta">${fxEsc(league ? league[1] : detail.league)} · ${date ? fxDayName(date) : ''}${state}</div>
       <div class="fx-pteams"><div>${fxCrest(detail.home)}<span>${fxEsc(detail.home?.name)}</span></div>${middle}<div>${fxCrest(detail.away)}<span>${fxEsc(detail.away?.name)}</span></div></div>
       ${notes.map(n => `<p class="fx-pnote">${n}</p>`).join('')}</div>
     <div class="fx-tabs" role="tablist">${tabs.map(x => `<button type="button" role="tab" aria-selected="${x === chosen}" class="${x === chosen ? 'on' : ''}" data-fx-tab="${x}">${x}</button>`).join('')}</div>
@@ -621,7 +621,7 @@ const fixturesTab = {
       if (day) { this.pick(day.dataset.fxDay); return; }
       const league = event.target.closest('[data-fx-league]');
       if (league) { this.league = league.dataset.fxLeague; this.render(); return; }
-      const row = event.target.closest('.fx-row[data-event]');
+      const row = event.target.closest('.fx-match[data-event]');
       if (row) { this.open(row.dataset.event); return; }
       const tab = event.target.closest('[data-fx-tab]');
       if (tab && this.panel) { this.panel.tab = tab.dataset.fxTab; this.renderPanel(true); return; }
@@ -751,9 +751,9 @@ const fixturesTab = {
     const dayEl = document.getElementById('fxDays');
     dayEl.innerHTML = strip.map(d => {
       const on = d.date === this.date;
-      return `<button type="button" class="fx-day${on ? ' on' : ''}" data-fx-day="${d.date}" aria-pressed="${on}"><span>${d.label}</span><small>${fxDayName(d.date).split(' ').slice(1).join(' ')}</small></button>`;
+      return `<button type="button" class="fx-daybtn${on ? ' on' : ''}" data-fx-day="${d.date}" aria-pressed="${on}"><span>${d.label}</span><small>${fxDayName(d.date).split(' ').slice(1).join(' ')}</small></button>`;
     }).join('');
-    const on = dayEl.querySelector('.fx-day.on');
+    const on = dayEl.querySelector('.fx-daybtn.on');
     if (centre && on) dayEl.scrollLeft = on.offsetLeft - (dayEl.clientWidth - on.offsetWidth) / 2; // the strip only, never the page
 
     const counts = fxLeagueCounts(matches || []);
@@ -777,20 +777,20 @@ const fixturesTab = {
 
     const list = document.getElementById('fxList');
     if (!matches) {
-      list.innerHTML = `<p class="fx-empty">${day.failed ? "The day's matches could not be loaded. Spix tries again in a minute." : "Loading the day's matches…"}</p>`;
+      list.innerHTML = `<p class="fx-nomatch">${day.failed ? "The day's matches could not be loaded. Spix tries again in a minute." : "Loading the day's matches…"}</p>`;
       if (day.failed) { clearTimeout(this._timer); this._timer = setTimeout(() => this._tick(), FX_FAST); }
       return;
     }
     const groups = fxGroups(matches, { league: this.league, query: this.query });
-    if (!total) list.innerHTML = `<p class="fx-empty">${fxEmpty(fxDayName(this.date))}</p>`;
-    else if (!groups.length) list.innerHTML = `<p class="fx-empty">No team matches "${fxEsc(this.query.trim())}" on this day.</p>`;
+    if (!total) list.innerHTML = `<p class="fx-nomatch">${fxEmpty(fxDayName(this.date))}</p>`;
+    else if (!groups.length) list.innerHTML = `<p class="fx-nomatch">No team matches "${fxEsc(this.query.trim())}" on this day.</p>`;
     else {
       list.innerHTML = groups.map(g => fxLeagueHead(g) + g.matches.map(m => fxRow(m, {
         selected: String(m.event_id) === String(this.selected), flash: this.flash.has(String(m.event_id)) })).join('')).join('');
     }
     if (this.flash.size) {
       const shown = new Set(this.flash);
-      setTimeout(() => { shown.forEach(id => this.flash.delete(id)); list.querySelectorAll('.fx-row.goal').forEach(el => el.classList.remove('goal')); }, 4000);
+      setTimeout(() => { shown.forEach(id => this.flash.delete(id)); list.querySelectorAll('.fx-match.goal').forEach(el => el.classList.remove('goal')); }, 4000);
     }
   },
 };
