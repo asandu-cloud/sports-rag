@@ -287,6 +287,12 @@ on it. The Discord bot still runs the old engine until A7.
   - First live test, 2 Dec evening: the bot ran from the orchestrator's session and the tracker from the backend's,
     both on scratch files with the switches set inline, on a 4-leg test bet. The live site is unchanged.
   - Plans: `docs/superpowers/plans/2026-12-02-bet-tracker-{backend,bot,frontend}.md`.
+- **Fixtures tab (D144, owner approved 3 Dec).** Every match from 7 days back to 7 ahead, a live minute every
+  minute, free accounts see everything. Backend merged 3 Dec (5b29d2b): `/api/fixtures-tab/day/{date}` and
+  `/api/fixtures-tab/match/{event_id}` (404 while `SPIX_FIXTURES_TAB` is off), prices from the odds archive, and one
+  poller (`python -m Scripts.data_platform fixtures-live`, its own `Index/live_feed.db`) that also runs the bet tracker
+  and feeds the board's live status. Cap `SPIX_FIXTURES_LIVE_DAILY_CAP` (default 1,000); simulated 273–726 requests a
+  match day. While it runs it replaces `bet-tracker`. No launchd file. The frontend's tab and panel are still to come.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
