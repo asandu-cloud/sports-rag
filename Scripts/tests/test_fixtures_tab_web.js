@@ -8,7 +8,7 @@ const path = require('node:path');
 const STATIC = path.join(__dirname, '../web_app/static');
 const source = fs.readFileSync(path.join(STATIC, 'fixtures-tab.js'), 'utf8');
 const css = fs.readFileSync(path.join(STATIC, 'fixtures-tab.css'), 'utf8');
-const fx = Function(source + 'return { fxPhase, fxClock, fxRow, fxDays, fxGroups, fxEmpty, fxNote, fxMerge, fxGoals };')();
+const fx = Function(source + 'return { fxPhase, fxClock, fxRow, fxDays, fxGroups, fxEmpty, fxNote, fxMerge, fxGoals, fxPollDelay, fxUpdated, fxLeagueHead, fxLeagueCounts };')();
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const count = (html, re) => (html.match(re) || []).length;
 
@@ -142,6 +142,39 @@ const old = [chelsea];
 assert.equal(fx.fxMerge(old, null), old);
 assert.deepEqual([...fx.fxGoals([live], [{ ...live, goals: { home: 2, away: 1 } }])], ['1557490']);
 assert.equal(fx.fxGoals([spurs], [{ ...spurs, status: '1H', goals: { home: 0, away: 0 } }]).size, 0);
+
+// The live poll sends partial entries (?live=1): its fields merge into the day's entry, the rest is kept.
+const partial = fx.fxMerge([spurs, chelsea], [{ event_id: '1557496', status: '1H', elapsed: 12, extra: null, goals: { home: 1, away: 0 },
+  red_cards: { home: 0, away: 0 }, lineups_confirmed: true }]);
+const spursLive = partial.find(m => m.event_id === '1557496');
+assert.equal(spursLive.status, '1H');
+assert.equal(spursLive.home.name, 'Tottenham', 'names kept from the day entry');
+assert.equal(spursLive.prices.result.home.middle, 1.75, 'prices kept');
+assert.equal(partial.find(m => m.event_id === '1557490'), chelsea, 'a match the poll left out is the same object');
+assert.equal(fx.fxMerge([spurs], [{ event_id: '9999999', status: '1H' }]).length, 1, 'an unknown id is not added');
+
+// How often the tab asks: every minute on today while a match is live or kicks off within 15 minutes, else 5 minutes.
+const now = Date.parse('2026-12-03T19:50:00+00:00');
+assert.equal(fx.fxPollDelay([chelsea], '2026-12-02', '2026-12-03', now), 300000, 'a past day');
+assert.equal(fx.fxPollDelay([spurs], '2026-12-03', '2026-12-03', now), 60000, 'kicks off in 10 minutes');
+assert.equal(fx.fxPollDelay([spurs], '2026-12-03', '2026-12-03', Date.parse('2026-12-03T19:20:00+00:00')), 300000, 'kicks off in 40 minutes');
+assert.equal(fx.fxPollDelay([{ ...spurs, status: '2H', elapsed: 60 }], '2026-12-03', '2026-12-03', now), 60000, 'live');
+assert.equal(fx.fxPollDelay([{ ...spurs, status: 'HT' }], '2026-12-03', '2026-12-03', now), 60000, 'half time');
+assert.equal(fx.fxPollDelay([], '2026-12-03', '2026-12-03', now), 300000, 'an empty day');
+// A match the feed has not moved from NS long after kickoff still polls every minute for 3 hours.
+assert.equal(fx.fxPollDelay([spurs], '2026-12-03', '2026-12-03', Date.parse('2026-12-03T20:30:00+00:00')), 60000);
+
+// While the refresh holds the database, or after a failed poll, the list says when it was last updated.
+assert.equal(fx.fxUpdated('2026-12-03T20:41:07+00:00'), 'Updated 20:41');
+assert.equal(fx.fxUpdated(null), '');
+
+// The league head and the sidebar's counts.
+const head = fx.fxLeagueHead({ league: 'EPL', name: 'Premier League', country: 'England', matches: [chelsea] });
+assert.match(text(head), /^England Premier League 1 X 2$/);
+assert.match(head, /src="\/static\/league-logos\/39\.png"/);
+assert.doesNotMatch(fx.fxLeagueHead({ league: 'XYZ', name: 'XYZ', country: '', matches: [] }), /<img/);
+assert.deepEqual(fx.fxLeagueCounts([atleti, chelsea, early, { ...live, event_id: 'x' }]),
+  [{ league: 'EPL', name: 'Premier League', count: 3, live: 1 }, { league: 'LaLiga', name: 'La Liga', count: 1, live: 0 }]);
 
 // The stylesheet: tokens only, no literal colours outside the token fallbacks.
 assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgb\(/);

@@ -5168,3 +5168,10 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   the minute and stoppage time, half time, full time with the winner, the price that came in and picks won, red cards,
   interrupted, called off), the day strip, league groups, search, the empty day and the merge of a live poll. Not
   loaded by any page yet. `test_fixtures_tab_web.js`; all JS tests pass.
+- Task 2 (frontend): the "Fixtures" tab after Matchday (desktop and the phone menu) at `/app#fixtures`, hidden while
+  `/api/fixtures-tab/day/{date}` answers 404 (`data-fixtures` on the page). The day strip (7 back, today, 7 ahead), the
+  leagues beside the list (a select on narrower screens), team search, and the rows. Polls every minute with `?live=1`
+  on today while a match is live or due within 15 minutes (the whole day every fifth time), every 5 minutes otherwise,
+  never on another tab or a hidden page; a goal flashes its row for 4 s; a failed poll or a refresh hold keeps the list
+  with "Updated HH:MM". Cache tags: `app.js` and the new files at `fixtab-20261203a`. Checked on staging with a
+  stand-in route serving the mockup's real 2 Dec matches; the backend's routes are not merged yet.
