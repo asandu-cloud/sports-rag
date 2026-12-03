@@ -101,7 +101,7 @@ The frontend's choices, as drawn in the mockups:
 | 3 | The panel: shell and tabs, desktop side panel, phone sheet, Summary, Spix's read with Add, called-off note | Done | 8128b16, this | all 26 JS test files pass; staging 8100 with the backend's real samples (5b29d2b): Chelsea v Palace Summary (desktop light, phone dark), Spurs v Fulham Spix's read, Add puts the leg in the slip with market, side, line and chance; the phone sheet adds a history entry |
 | 4 | Stats and Prices tabs: two-sided bars, price movement, result-price chart | Done | 277055a, this | all 26 JS test files pass; staging with the backend's real Chelsea v Palace sample: Prices on desktop (light), Stats on phone (dark) |
 | 5 | Form and Line-ups tabs, from the Research match route | Done | bf8ee99, this | all 26 JS test files pass; staging: Chelsea v Palace Form and head to head from the real Research route (desktop light), Spurs v Fulham Line-ups (phone dark, page 390 px wide) |
-| 6 | End to end on 8100 with the backend's routes: real-data screenshots, desktop and phone, light and dark | Not started | | |
+| 6 | End to end on 8100 with the backend's routes: real-data screenshots, desktop and phone, light and dark | In progress | | |
 
 ### Task 1: row helpers and row CSS
 
