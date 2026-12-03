@@ -30,7 +30,7 @@ day with one poller shared with the bet tracker, behind the switch or a setting.
 |---|---|---|---|---|
 | 1 | Prices from the odds archive: result, goals 2.5, BTTS, main corners line; middle, best, first; history | Done | 4118da2.. | 5 passed |
 | 2 | Live feed: `live_feed.db`, the shared poller, `fixtures-live` command, the tracker and the board reading it | Done | 552263f.. | 15 passed; 322 related pass |
-| 3 | Day route `GET /api/fixtures-tab/day/{date}` (and `?live=1`) | | | |
+| 3 | Day route `GET /api/fixtures-tab/day/{date}` (and `?live=1`) | In progress | | |
 | 4 | Match route `GET /api/fixtures-tab/match/{event_id}` | | | |
 
 ### 1. Prices (`Scripts/data_platform/services/fixture_prices.py`)
