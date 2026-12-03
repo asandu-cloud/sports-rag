@@ -190,6 +190,15 @@ try:
 except Exception as _telegram_exc:
     log.warning("Telegram link router not mounted: %s", _telegram_exc)
 
+# The Fixtures tab (D144) answers only while SPIX_FIXTURES_TAB is on. It reads the stored schedule inside read_gate(),
+# the odds archive read-only, and the live poller's own file.
+try:
+    from web_app.routers.fixtures_tab import router as fixtures_tab_router
+    app.include_router(fixtures_tab_router)
+    log.info("Fixtures tab router mounted at /api/fixtures-tab/*")
+except Exception as _fixtures_tab_exc:
+    log.warning("Fixtures tab router not mounted: %s", _fixtures_tab_exc)
+
 # The home page's wins reel (D99) reads only the file the daily refresh writes, never platform.db.
 try:
     from web_app.routers.home import router as home_router

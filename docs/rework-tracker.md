@@ -5176,3 +5176,15 @@ Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
   `fixtures-live` replaces `bet-tracker` (not both). Requests a match day, simulated on the stored schedule (line-ups
   30 min before kickoff, full time 115 min after): Wed 2 Dec 10 matches 273; Sat 5 Dec 45 matches 725; Sun 6 Dec 29
   matches 726 (spread over the day). The tracker adds nearly nothing, since its matches are the poller's. 15 tests.
+- *Task 3, the day route.* `GET /api/fixtures-tab/day/{date}` (public; 404 while the switch is off; 7 days back to 7
+  ahead, plus the adjoining UTC day): every public-league match of the UTC day as `fixtures-tab.v1`, with the frontend's
+  field names (status, elapsed, extra, goals, red cards, line-ups named, read out/waiting/none with when it opens, the
+  result prices before kickoff, and Most likely's tally once graded as the reel grades it). A stored final row wins;
+  until then the live poller's answer gives the live fields. `?live=1` gives the live fields alone (7 KB for Saturday
+  5 Dec). The stored part is read inside `read_gate()` and kept a minute (ten for days further than one away); while
+  the refresh writes, the last one is served with `stale: true`, else 503. The tab needs only which reads are shown,
+  so the board's release check moved into `match_reads._current_reads`, which `_effective_cards` now uses (no change
+  to the board). Real data: 2 Dec 10 matches, all priced, 22 of 30 picks won; Sat 5 Dec 45 matches, all with a read
+  and prices; a cold read of a busy day takes 2–3 s, then the cache answers. 12 tests (6 rows, 6 route).
+  `test_phase4_baseline_freeze.py` fails in the backend worktree only (its replay guard resolves the linked `Index`
+  outside the worktree); the rest of the suite passes (3,462).

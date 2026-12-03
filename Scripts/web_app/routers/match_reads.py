@@ -277,9 +277,23 @@ def _effective_cards(
     stale.  This repeats the release-time check at read time so a page left
     open across kickoff cannot turn an archival card into a live suggestion.
     """
+    cards: List[Dict[str, Any]] = []
+    for fixture_id, effective in _current_reads(reads, now=now or _utc_now()):
+        try:
+            cards.append(_card_from_read(effective))
+        except ValueError as exc:
+            # A corrupt archival row should not hide the rest of a matchday
+            # board.  It remains visible to operations through the log.
+            logger.warning("Skipping unreadable Match Read fixture %s: %s", fixture_id, exc)
+
+    return _by_kickoff(cards)
+
+
+def _current_reads(reads: Sequence[Mapping[str, Any]], *, now: datetime) -> List[tuple]:
+    """``(fixture id, effective read)`` for each fixture whose effective read passes the release check now: the reads
+    the board shows (the Fixtures tab, D144, asks only which these are)."""
     from data_platform.services.match_read_release import assess_match_read_release
 
-    reference_now = now or _utc_now()
     by_fixture: Dict[str, List[Mapping[str, Any]]] = {}
     for read in reads:
         fixture = read.get("fixture") if isinstance(read.get("fixture"), Mapping) else {}
@@ -290,7 +304,7 @@ def _effective_cards(
         by_fixture.setdefault(fixture_id, []).append(read)
 
     observed_at_by_match_read_id = _latest_successful_observations(reads)
-    cards: List[Dict[str, Any]] = []
+    current = []
     for fixture_id, fixture_reads in by_fixture.items():
         effective = select_effective_match_read(fixture_reads)
         if effective is None:
@@ -298,7 +312,7 @@ def _effective_cards(
             continue
         assessment = assess_match_read_release(
             effective,
-            now=reference_now,
+            now=now,
             observed_at=_observed_at_for_read(effective, observed_at_by_match_read_id),
         )
         if not assessment.eligible:
@@ -308,14 +322,8 @@ def _effective_cards(
                 assessment.reason,
             )
             continue
-        try:
-            cards.append(_card_from_read(effective))
-        except ValueError as exc:
-            # A corrupt archival row should not hide the rest of a matchday
-            # board.  It remains visible to operations through the log.
-            logger.warning("Skipping unreadable Match Read fixture %s: %s", fixture_id, exc)
-
-    return _by_kickoff(cards)
+        current.append((fixture_id, effective))
+    return current
 
 
 def _before_kickoff(reads: Sequence[Mapping[str, Any]], *, now: datetime) -> List[Dict[str, Any]]:
