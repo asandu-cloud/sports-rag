@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import sqlite3
+import threading
 import time as _time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -86,13 +87,14 @@ class Feed:
         self.conn = sqlite3.connect(str(self.path), timeout=10, isolation_level=None, check_same_thread=False)
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
+        self._lock = threading.Lock()  # the website's threads share one connection
 
     def close(self) -> None:
         self.conn.close()
 
     def save(self, rows: Iterable[Mapping[str, Any]], now: datetime) -> None:
         stamp = now.astimezone(timezone.utc).isoformat()
-        with self.conn:
+        with self._lock, self.conn:
             for row in rows:
                 event_id = str(((row or {}).get("fixture") or {}).get("id") or "")
                 if event_id:
@@ -105,9 +107,11 @@ class Feed:
         found: Dict[str, Dict[str, Any]] = {}
         for start in range(0, len(ids), 500):
             chunk = ids[start:start + 500]
-            for event_id, polled_at, row_json in self.conn.execute(
+            with self._lock:
+                rows = self.conn.execute(
                     f"SELECT event_id, polled_at, row_json FROM answers WHERE event_id IN ({','.join('?' * len(chunk))})",
-                    chunk):
+                    chunk).fetchall()
+            for event_id, polled_at, row_json in rows:
                 found[event_id] = {"polled_at": polled_at, "row": json.loads(row_json)}
         return found
 
