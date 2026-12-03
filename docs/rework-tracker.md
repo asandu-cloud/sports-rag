@@ -5131,3 +5131,8 @@ their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
 1. Read this file, then `git log --oneline` since the last commit listed above.
 2. Check the open-items table before starting any step it names.
 3. When a finding changes the plan: add a D-entry, move items in the tables, commit with the work.
+
+**Top bar: "Fixtures" renamed "Matchday" (3 Dec; frontend, owner).** Only the label changes: the desktop tab and the
+phone menu entry read "Matchday" (the menu line under it now reads "Every match on the board, with its Match Read").
+The view's id, `#fixtures` and the routing stay as they were, so old links still open the board. `index.html` only, so
+no cache tag moves. JS tests pass. No published pick changes.
