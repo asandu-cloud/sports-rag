@@ -57,8 +57,10 @@ def fetch_statuses(ids: List[str]) -> List[Dict[str, Any]]:
 
 class LiveStatuses:
     def __init__(self, fetch: Callable[[List[str]], Iterable[Mapping[str, Any]]] = fetch_statuses, *,
-                 refresh: timedelta = REFRESH, daily_cap: int = DAILY_CAP, batch: int = BATCH) -> None:
+                 refresh: timedelta = REFRESH, daily_cap: int = DAILY_CAP, batch: int = BATCH,
+                 feed: Optional[Callable[[List[str], datetime], Mapping[str, Mapping[str, Any]]]] = None) -> None:
         self._fetch, self._refresh, self._cap, self._batch = fetch, refresh, daily_cap, batch
+        self._feed = feed  # the Fixtures tab's poller (D144): its fresh answers, so the board asks only for the rest
         self._lock = threading.Lock()
         self._known: Dict[str, Dict[str, Any]] = {}
         self._asked: Dict[str, datetime] = {}
@@ -73,10 +75,32 @@ class LiveStatuses:
                 started.append(event_id)
         if self._lock.acquire(blocking=False):
             try:
+                self._take_from_feed(started, now)
                 self._ask(started, now)
             finally:
                 self._lock.release()
         return {event_id: self._public(event_id) for event_id in started}
+
+    def _take_from_feed(self, started: List[str], now: datetime) -> None:
+        if self._feed is None or not started:
+            return
+        try:
+            rows = self._feed(started, now)
+        except Exception as exc:
+            logger.warning("Live status: the shared feed is unavailable (%s)", type(exc).__name__)
+            return
+        for event_id, row in rows.items():
+            self._remember(row)
+            self._asked[event_id] = now
+
+    def _remember(self, item: Mapping[str, Any]) -> None:
+        fixture = item.get("fixture") if isinstance(item, Mapping) else None
+        status = (fixture or {}).get("status") if isinstance(fixture, Mapping) else None
+        short = str((status or {}).get("short") or "").strip().upper() if isinstance(status, Mapping) else ""
+        if short:
+            elapsed = status.get("elapsed")
+            self._known[str(fixture["id"])] = {
+                "short": short, "elapsed": elapsed if isinstance(elapsed, int) and not isinstance(elapsed, bool) else None}
 
     def _public(self, event_id: str) -> Optional[Dict[str, Any]]:
         known = self._known.get(event_id)
@@ -105,9 +129,5 @@ class LiveStatuses:
                 continue
             for item in rows:
                 fixture = item.get("fixture") if isinstance(item, Mapping) else None
-                status = (fixture or {}).get("status") if isinstance(fixture, Mapping) else None
-                short = str((status or {}).get("short") or "").strip().upper() if isinstance(status, Mapping) else ""
-                if short and str(fixture.get("id")) in ids:
-                    elapsed = status.get("elapsed")
-                    self._known[str(fixture["id"])] = {
-                        "short": short, "elapsed": elapsed if isinstance(elapsed, int) and not isinstance(elapsed, bool) else None}
+                if isinstance(fixture, Mapping) and str(fixture.get("id")) in ids:
+                    self._remember(item)

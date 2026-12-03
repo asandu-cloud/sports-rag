@@ -25,10 +25,12 @@ for _name in ("REFRESH_ALERT_TELEGRAM_TOKEN", "REFRESH_ALERT_TELEGRAM_CHAT_ID", 
 # API-Football. A test that needs one sets it.
 for _name in ("SPIX_RECOMMENDATIONS", "SPIX_BEFORE_KICKOFF", "SPIX_LIVE_STATUS", "SPIX_PICK_NOTES",
               "SPIX_PICK_EVIDENCE", "SPIX_STATS_QUESTIONS", "SPIX_STATS_STORE", "SPIX_BET_TRACKER",
-              "SPIX_TELEGRAM_BOT", "SPIX_TELEGRAM_BOT_TOKEN"):
+              "SPIX_TELEGRAM_BOT", "SPIX_TELEGRAM_BOT_TOKEN", "SPIX_FIXTURES_TAB", "SPIX_FIXTURES_LIVE_DAILY_CAP"):
     os.environ[_name] = ""
 # The bet tracker (D143) never writes Index/bet_tracker.db from a test.
 os.environ["SPIX_BET_TRACKER_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-bet-tracker-"), "bet_tracker.db")
+# The Fixtures tab's live feed (D144) never writes Index/live_feed.db from a test.
+os.environ["SPIX_LIVE_FEED_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-live-feed-"), "live_feed.db")
 # The SpixTracker bot (D143 phase 3) never writes Index/telegram_bot.db from a test, and never has a token.
 os.environ["SPIX_TELEGRAM_BOT_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-telegram-bot-"), "telegram_bot.db")
 os.environ["SPIX_OPS_ALERT_DIR"] = tempfile.mkdtemp(prefix="spix-ops-alerts-")

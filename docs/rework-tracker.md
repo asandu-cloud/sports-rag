@@ -5154,3 +5154,48 @@ their own go. No published pick changes. Hidden while `SPIX_BET_TRACKER` is off.
 phone menu entry read "Matchday" (the menu line under it now reads "Every match on the board, with its Match Read").
 The view's id, `#fixtures` and the routing stay as they were, so old links still open the board. `index.html` only, so
 no cache tag moves. JS tests pass. No published pick changes.
+
+**D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
+the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
+see everything; the live minute moves every minute; 7 days back, today and 7 days ahead; the live cap rises from 400
+to about 1,000 a day with one poller shared with the bet tracker. Plan: `docs/superpowers/plans/2026-12-03-fixtures-tab-backend.md`.
+Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
+- *Task 1, prices.* `services/fixture_prices.py` reads the odds archive read-only: a row's result prices are the middle
+  (median) and best across bookmakers at the last update before kickoff, `frozen` once the match has kicked off. The
+  panel adds goals 2.5, both teams to score and the main corners line (the line most bookmakers quote), each outcome's
+  first archived price, and up to 10 points of history. Chelsea v Palace (2 Dec): home 1.60 middle, 1.65 best, 9
+  bookmakers, as of 18:00:15, 90 minutes before kickoff. 5 tests.
+- *Task 2, one live poller.* `services/live_feed.py` and the `fixtures-live` command (behind `SPIX_FIXTURES_TAB`): the
+  public leagues' matches from kickoff −60 min every 5 minutes until both elevens are named, then every minute from
+  kickoff to a final status, never after 6 hours; 20 matches a request; cap `SPIX_FIXTURES_LIVE_DAILY_CAP` (default
+  1,000) with alerts at 80% and at the cap. Answers, trimmed of player ratings, go to their own file
+  `Index/live_feed.db` (kept 10 days), so a final score survives a website restart until the refresh stores it.
+  The same job runs the bet tracker after the poller; the tracker takes an answer under 55 s old from the feed and
+  counts a request only when it asks itself. The board's live status (D70) takes an answer under 5 minutes old from the
+  feed and asks only for the rest. With the switch off all three behave as before and no file is made. While it runs,
+  `fixtures-live` replaces `bet-tracker` (not both). Requests a match day, simulated on the stored schedule (line-ups
+  30 min before kickoff, full time 115 min after): Wed 2 Dec 10 matches 273; Sat 5 Dec 45 matches 725; Sun 6 Dec 29
+  matches 726 (spread over the day). The tracker adds nearly nothing, since its matches are the poller's. 15 tests.
+- *Task 3, the day route.* `GET /api/fixtures-tab/day/{date}` (public; 404 while the switch is off; 7 days back to 7
+  ahead, plus the adjoining UTC day): every public-league match of the UTC day as `fixtures-tab.v1`, with the frontend's
+  field names (status, elapsed, extra, goals, red cards, line-ups named, read out/waiting/none with when it opens, the
+  result prices before kickoff, and Most likely's tally once graded as the reel grades it). A stored final row wins;
+  until then the live poller's answer gives the live fields. `?live=1` gives the live fields alone (7 KB for Saturday
+  5 Dec). The stored part is read inside `read_gate()` and kept a minute (ten for days further than one away); while
+  the refresh writes, the last one is served with `stale: true`, else 503. The tab needs only which reads are shown,
+  so the board's release check moved into `match_reads._current_reads`, which `_effective_cards` now uses (no change
+  to the board). Real data: 2 Dec 10 matches, all priced, 22 of 30 picks won; Sat 5 Dec 45 matches, all with a read
+  and prices; a cold read of a busy day takes 2–3 s, then the cache answers. 12 tests (6 rows, 6 route).
+  `test_phase4_baseline_freeze.py` fails in the backend worktree only (its replay guard resolves the linked `Index`
+  outside the worktree); the rest of the suite passes (3,462).
+- *Task 4, the match route.* `GET /api/fixtures-tab/match/{event_id}`: the day entry plus `events` (goals, own goals,
+  penalties, missed penalties, yellow, red, second yellow; an own goal sits with the team it counts for, as
+  API-Football files it: 11 of 11 stored matches agree), `stats` per side (possession as a share, xG, shots, on target,
+  inside the box, corners, fouls, cards, offsides, saves; null before kickoff), `picks` (Most likely as the board showed
+  it at kickoff, or the current read's, with side, line, chance, the price shown, the evidence verdict and the reel's
+  grade once over), `read` (the research view's figures) and `prices` (four markets with first prices, and up to 10
+  points of history). Before the refresh stores the match, events and statistics come from the live poller. 404 for a
+  match Spix does not know or outside the tab's days; 503 while the refresh writes. Real data: Chelsea v Palace 2–1,
+  8 events, picks lost/won/won; Spurs v Fulham with its preliminary read and three ungraded picks. One known limit:
+  a finished match's verdicts are worked out again when the panel opens, so they can differ a little from the ones
+  shown at kickoff. 11 route tests and 9 row and panel tests; suite 3,470 passed.

@@ -110,17 +110,20 @@ class Tracker:
     def _ask(self, due: List[str], now: datetime) -> Dict[str, Mapping[str, Any]]:
         answers: Dict[str, Mapping[str, Any]] = {}
         day = now.date().isoformat()
+        if hasattr(self.fetch, "at"):
+            self.fetch.at(now)  # the Fixtures tab's shared feed (D144) answers fresh matches without a request
         for start in range(0, len(due), BATCH):
-            if self.store.requests_on(day) >= self.cap:
-                logger.warning("Bet tracker: the daily cap of %s requests is reached", self.cap)
-                break
             ids = due[start:start + BATCH]
-            used = self.store.add_request(day)
-            if used == int(self.cap * 0.8):
-                self.alert(f"Bet tracker: {used} of {self.cap} API-Football requests used today (80%).")
-            if used == self.cap:
-                self.alert(f"Bet tracker: the daily cap of {self.cap} API-Football requests is reached; "
-                           "live updates are paused until tomorrow (UTC).")
+            if getattr(self.fetch, "needs_request", lambda ids: True)(ids):
+                if self.store.requests_on(day) >= self.cap:
+                    logger.warning("Bet tracker: the daily cap of %s requests is reached", self.cap)
+                    break
+                used = self.store.add_request(day)
+                if used == int(self.cap * 0.8):
+                    self.alert(f"Bet tracker: {used} of {self.cap} API-Football requests used today (80%).")
+                if used == self.cap:
+                    self.alert(f"Bet tracker: the daily cap of {self.cap} API-Football requests is reached; "
+                               "live updates are paused until tomorrow (UTC).")
             try:
                 rows = list(self.fetch(ids))
             except Exception as exc:  # the type only: a transport message can carry the request
