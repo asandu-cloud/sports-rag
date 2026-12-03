@@ -3,6 +3,8 @@
 // search, empty day and the merge of a live poll. The matches are the real ones of 2 and 3 Dec from the approved
 // mockups; Rayo v Athletic (10 Oct) is the real interrupted match, the postponed one is a test value.
 const assert = require('node:assert/strict');
+// The tab shows the reader's own time; these tests read it as a reader in London would.
+process.env.TZ = 'Europe/London';
 const fs = require('node:fs');
 const path = require('node:path');
 const STATIC = path.join(__dirname, '../web_app/static');
@@ -79,7 +81,7 @@ assert.match(text(fx.fxRow(pst)), /Called off/);
 assert.equal(fx.fxPhase(E({ status: 'CANC' })), 'OFF');
 assert.equal(fx.fxPhase(E({ status: 'ABD' })), 'OFF');
 
-// Not started: the London time and a Read chip; line-ups named; a read not out yet says when it comes.
+// Not started: the local time and a Read chip; line-ups named; a read not out yet says when it comes.
 const spurs = E({ event_id: '1557496', kickoff: '2026-12-03T20:00:00+00:00', home: { name: 'Tottenham', team_id: 47, logo: null },
   away: { name: 'Fulham', team_id: 36, logo: null }, status: 'NS', elapsed: null, goals: { home: null, away: null },
   lineups_confirmed: false, prices: { result: price(1.75, 3.75, 4.75), frozen: false }, picks: { won: 0, half: 0, total: 0 } });

@@ -3,6 +3,8 @@
 // Spix's read before kickoff (chances, figures, the Most likely picks with their verdict and Add); the called-off and
 // moved notes. Chelsea 2–1 Crystal Palace (2 Dec) and Tottenham v Fulham (3 Dec) are real, from the approved mockup.
 const assert = require('node:assert/strict');
+// The tab shows the reader's own time; these tests read it as a reader in London would.
+process.env.TZ = 'Europe/London';
 const fs = require('node:fs');
 const path = require('node:path');
 const STATIC = path.join(__dirname, '../web_app/static');

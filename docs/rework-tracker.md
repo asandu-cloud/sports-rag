@@ -5193,6 +5193,10 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   Line-ups tab (the shared line-ups section of the match page and Team news, so most starts over the last 5 until the
   elevens are named), both from `/api/research/matches/{event_id}`, with a loading line and a plain line when it is
   missing. Dates use fixed month names ("1 Sep 24"). Cache tag `fixtab-20261203d`.
+- Task 6 fix (frontend): times follow the reader's own time zone, as Matchday and the match page show kickoffs (the
+  end-to-end check found Spurs v Fulham at 20:00 in the tab and 22:00 on the match page for a reader in Bucharest).
+  Days are still the backend's UTC days, so a kickoff after local midnight sits on the day before. Cache tag
+  `fixtab-20261203e`.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts

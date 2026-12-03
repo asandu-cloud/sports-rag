@@ -2,7 +2,8 @@
    Spix's layer on top (the read, picks won, the result prices). The rows come from /api/fixtures/day/{date} and
    the panel from /api/fixtures/match/{event_id} (backend, behind its own switch; the tab stays hidden while the day
    route answers 404). The helpers below are pure and tested in node (test_fixtures_tab_web.js). */
-const FX_TZ = 'Europe/London';
+// The reader's own time zone, as Matchday and the match page show kickoffs (undefined: the browser's zone).
+const FX_TZ = undefined;
 // The board's league order (app.js, appModule.LEAGUES), with each league's name and country for the group heads.
 // [key, name, country, API-Football league id for /static/league-logos/{id}.png]
 const FX_LEAGUES = [
@@ -32,8 +33,8 @@ function fxDate(iso) {
   return new Date(/T\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(s) ? `${s}Z` : s);
 }
 
-// "20:00" and "Thu" in London time.
-function fxLondon(iso, part) {
+// "20:00" and "Thu" in the reader's time.
+function fxLocal(iso, part) {
   const d = fxDate(iso);
   if (Number.isNaN(d.getTime())) return '';
   if (part === 'day') return new Intl.DateTimeFormat('en-GB', { timeZone: FX_TZ, weekday: 'short' }).format(d);
@@ -54,7 +55,7 @@ function fxPhase(entry) {
 // The time, the minute, or the state in words. A live match whose minute the feed has not sent yet reads "Live".
 function fxClock(entry) {
   const s = entry?.status, phase = fxPhase(entry);
-  if (phase === 'NS' || phase === 'LU') return fxLondon(entry.kickoff);
+  if (phase === 'NS' || phase === 'LU') return fxLocal(entry.kickoff);
   if (phase === 'HT') return 'HT';
   if (phase === 'STOP') return 'Stopped';
   if (phase === 'OFF') return 'Called off';
@@ -83,7 +84,7 @@ function fxRow(entry, { selected = false, flash = false } = {}) {
   else if (phase === 'HT') time = '<span class="fx-t"><span class="fx-min ht">HT</span></span>';
   else if (phase === 'LIVE') time = `<span class="fx-t"><span class="fx-min"><i></i>${clock}</span></span>`;
   else if (done) time = `<span class="fx-t done">${clock}</span>`;
-  else time = `<span class="fx-t done">${fxLondon(entry.kickoff)}</span>`;
+  else time = `<span class="fx-t done">${fxLocal(entry.kickoff)}</span>`;
 
   const team = (side, t) => `<span class="fx-tm${won === side ? ' w' : ''}">${fxCrest(t)}<span class="fx-n">${fxEsc(t?.name)}</span>${'<span class="fx-rc" title="Red card"></span>'.repeat(Math.max(0, Number(reds[side]) || 0))}</span>`;
   const score = played ? `<span class="fx-sc"><span>${g.home ?? ''}</span><span>${g.away ?? ''}</span></span>` : '<span class="fx-sc"></span>';
@@ -101,7 +102,7 @@ function fxRow(entry, { selected = false, flash = false } = {}) {
   else if (!done && phase !== 'LIVE' && phase !== 'HT') {
     if (entry.read?.status === 'out') tag = '<span class="fx-chip read">Read</span>';
     else if (entry.read?.status === 'waiting' && entry.read.opens_at) {
-      tag = `<span class="fx-chip later">Read ${fxLondon(entry.read.opens_at, 'day')} ${fxLondon(entry.read.opens_at)}</span>`;
+      tag = `<span class="fx-chip later">Read ${fxLocal(entry.read.opens_at, 'day')} ${fxLocal(entry.read.opens_at)}</span>`;
     }
   }
 
@@ -109,7 +110,7 @@ function fxRow(entry, { selected = false, flash = false } = {}) {
   return `<button type="button" class="${cls}" data-event="${fxEsc(entry.event_id)}">${time}<span class="fx-teams">${team('home', entry.home)}${team('away', entry.away)}</span>${score}${cell('home')}${cell('draw')}${cell('away')}<span class="fx-st">${tag}</span></button>`;
 }
 
-// The day strip: 7 days back, today, 7 ahead, as London calendar dates ("YYYY-MM-DD").
+// The day strip: 7 days back, today, 7 ahead, as the reader's calendar dates ("YYYY-MM-DD").
 function fxDays(todayISO) {
   const [y, m, d] = todayISO.split('-').map(Number);
   const days = [];
@@ -186,7 +187,7 @@ function fxPollDelay(matches, dateISO, todayISO, now = Date.now()) {
 }
 
 function fxUpdated(generatedAt) {
-  return generatedAt ? `Updated ${fxLondon(generatedAt)}` : '';
+  return generatedAt ? `Updated ${fxLocal(generatedAt)}` : '';
 }
 
 function fxLeagueLogo(key) {
@@ -224,11 +225,11 @@ function fxShort(name) {
 
 // "1 Sep" (and "1 Sep 24" with the year), with FX_MONTHS, since browsers differ ("Sept").
 function fxDayMonth(iso, year = false) {
-  const [y, m, d] = fxLondonDate(iso).split('-');
+  const [y, m, d] = fxLocalDate(iso).split('-');
   return y ? `${Number(d)} ${FX_MONTHS[Number(m) - 1]}${year ? ` ${y.slice(2)}` : ''}` : '';
 }
 
-function fxLondonDate(iso) {
+function fxLocalDate(iso) {
   const d = fxDate(iso);
   return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: FX_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
@@ -297,7 +298,7 @@ function fxFacts(research, phase) {
   // Line-ups only while they are news: named, or still to come before kickoff.
   if (lu && (lu.status === 'confirmed' || phase === 'NS' || phase === 'LU')) {
     const named = lu.status === 'confirmed';
-    cells.push(`<div><span>Line-ups</span><b>${named ? `Confirmed${lu.checked_at ? ` ${fxLondon(lu.checked_at)}` : ''}` : 'Not named yet'}</b><small>${named ? 'Named before kickoff' : 'Usually about an hour before kickoff'}</small></div>`);
+    cells.push(`<div><span>Line-ups</span><b>${named ? `Confirmed${lu.checked_at ? ` ${fxLocal(lu.checked_at)}` : ''}` : 'Not named yet'}</b><small>${named ? 'Named before kickoff' : 'Usually about an hour before kickoff'}</small></div>`);
   }
   return cells.length ? `<div class="fx-blk"><h5>Match facts</h5><div class="fx-facts">${cells.join('')}</div></div>` : '';
 }
@@ -321,7 +322,7 @@ function fxRead(detail, research, added, { follow = true } = {}) {
   const r = detail.read;
   if (!r?.result) return `<p class="fx-quiet">Spix's read for this match is not out yet.</p>${fxFacts(research, fxPhase(detail))}`;
   const home = fxShort(detail.home?.name), away = fxShort(detail.away?.name), rp = r.result;
-  const when = r.read_at ? `${r.status === 'preliminary' ? 'Preliminary read' : 'Read'}, ${fxLondon(r.read_at)}` : '';
+  const when = r.read_at ? `${r.status === 'preliminary' ? 'Preliminary read' : 'Read'}, ${fxLocal(r.read_at)}` : '';
   const facts = [];
   if (fxNum(r.goals?.total)) facts.push(['Goals expected', r.goals.total.toFixed(1), fxNum(r.goals.home) && fxNum(r.goals.away) ? `${fxEsc(home)} ${r.goals.home.toFixed(1)}, ${fxEsc(away)} ${r.goals.away.toFixed(1)}` : '']);
   if (fxNum(r.btts_yes)) facts.push(['Both teams score', fxPct(r.btts_yes), chanceWords(r.btts_yes)]);
@@ -368,7 +369,7 @@ function fxMove(first, now) {
   return d < 0 ? { cls: 'dn', text: `▼ ${Math.abs(d).toFixed(2)}` } : { cls: 'up', text: `▲ ${d.toFixed(2)}` };
 }
 
-const fxShortDay = iso => (fxDayMonth(iso) ? `${fxDayMonth(iso)} at ${fxLondon(iso)}` : '');
+const fxShortDay = iso => (fxDayMonth(iso) ? `${fxDayMonth(iso)} at ${fxLocal(iso)}` : '');
 
 // The result prices over time, one line per outcome, on a log scale so equal moves look equal.
 function fxSpark(history, home, away) {
@@ -386,7 +387,7 @@ function fxSpark(history, home, away) {
   return `<svg class="fx-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Result prices over time">
     ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="2" y="${(Y(v) + 3).toFixed(1)}">${v.toFixed(2)}</text>`).join('')}
     ${line('away', 'a')}${line('draw', 'd')}${line('home', 'h')}
-    <text x="${L}" y="${H - 3}">${day(pts[0].at)}</text><text x="${W - R}" y="${H - 3}" text-anchor="end">${day(last.at)} ${fxLondon(last.at)}</text></svg>
+    <text x="${L}" y="${H - 3}">${day(pts[0].at)}</text><text x="${W - R}" y="${H - 3}" text-anchor="end">${day(last.at)} ${fxLocal(last.at)}</text></svg>
     <div class="fx-legend"><span><i class="h"></i>${fxEsc(fxShort(home))}</span><span><i class="d"></i>Draw</span><span><i class="a"></i>${fxEsc(fxShort(away))}</span></div>`;
 }
 
@@ -434,9 +435,9 @@ function fxPrices(detail) {
 // ----- Form and Line-ups (task 5), from the Research Area's match route -----
 // Each team's matches before this one, newest first: the last 10's tally and the last 5 as rows.
 function fxForm(research, detail) {
-  const day = fxLondonDate(detail.kickoff);
+  const day = fxLocalDate(detail.kickoff);
   const team = (side, name) => {
-    const past = (research?.teams?.[side]?.last_matches || []).filter(x => !day || fxLondonDate(x.date) < day).slice(-10).reverse();
+    const past = (research?.teams?.[side]?.last_matches || []).filter(x => !day || fxLocalDate(x.date) < day).slice(-10).reverse();
     if (!past.length) return `<div class="fx-form"><h6>${fxEsc(name)}</h6><p class="fx-quiet">No matches stored yet.</p></div>`;
     const res = x => (x.goals_for > x.goals_against ? 'W' : x.goals_for < x.goals_against ? 'L' : 'D');
     const n = k => past.filter(x => res(x) === k).length;
@@ -481,11 +482,11 @@ const FX_TAB_BODIES = {
 // The whole panel: its head (league, day, score or kickoff), any note, the tab bar and the chosen tab.
 function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = true } = {}) {
   const phase = fxPhase(detail), league = FX_LEAGUES.find(l => l[0] === detail.league);
-  const date = fxLondonDate(detail.kickoff);
+  const date = fxLocalDate(detail.kickoff);
   const state = phase === 'FT' ? ' · Full time' : phase === 'HT' ? ' · Half time' : phase === 'LIVE' ? ` · Live ${fxClock(detail)}` : '';
   const g = detail.goals || {};
   const middle = ['FT', 'LIVE', 'HT'].includes(phase) || (phase === 'STOP' && g.home != null)
-    ? `<b class="fx-score">${g.home ?? ''} – ${g.away ?? ''}</b>` : `<b class="fx-ko">${fxLondon(detail.kickoff)}</b>`;
+    ? `<b class="fx-score">${g.home ?? ''} – ${g.away ?? ''}</b>` : `<b class="fx-ko">${fxLocal(detail.kickoff)}</b>`;
   const notes = [];
   if (phase === 'OFF') notes.push('Called off: most bookmakers void this bet.');
   if (phase === 'STOP') notes.push('Play stopped. Bets stand while it can resume.');
