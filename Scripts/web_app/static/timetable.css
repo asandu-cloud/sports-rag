@@ -1,0 +1,26 @@
+/* The timetable day strip (D145, owner 4 Dec; mockup "D4 + D5"): weeks side by side, each named above a row of days;
+   a day is its date large and condensed with the weekday under it; the chosen day turns cobalt with a bar under it.
+   Square, no boxes. The strip's container scrolls sideways on narrow screens. Colours are style.css tokens. */
+.tt-days { display: flex; gap: 18px; }
+.tt-week { display: grid; gap: 6px; align-content: start; flex: 0 0 auto; }
+.tt-wk { font-size: 11px; font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase; color: var(--text3); white-space: nowrap; }
+.tt-week.now .tt-wk { color: var(--text); }
+.tt-wdays { display: flex; border-bottom: 1px solid var(--border); }
+.tt-day { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 62px; min-height: 60px;
+  padding: 6px 10px 12px; border: 0; border-radius: 0; background: none; color: var(--text3); font: inherit; cursor: pointer; }
+.tt-day:hover { background: var(--hover-wash); }
+.tt-day:hover .tt-d { color: var(--text2); }
+.tt-d { font-size: 36px; line-height: 1; font-weight: 800; font-stretch: var(--display-stretch); font-variant-numeric: tabular-nums; color: var(--text3); }
+.tt-w { font-size: 10.5px; font-weight: var(--tt-weight); letter-spacing: .09em; text-transform: uppercase; color: var(--text3); white-space: nowrap; }
+.tt-day[aria-pressed="true"] .tt-d { color: var(--accent-l); }
+.tt-day[aria-pressed="true"] .tt-w { color: var(--text); }
+.tt-day[aria-pressed="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: var(--tt-bar); background: var(--accent); }
+.tt-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .tt-days { gap: 14px; }
+  .tt-day { min-width: 54px; padding-inline: 8px; }
+  .tt-d { font-size: 32px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tt-day, .tt-d, .tt-w { transition: color .15s var(--ease), background-color .15s var(--ease); }
+}

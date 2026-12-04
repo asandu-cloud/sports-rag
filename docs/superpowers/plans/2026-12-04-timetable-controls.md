@@ -49,7 +49,7 @@ control keeps its class and its JS and is restyled in its own stylesheet.
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1 Shared day strip | In progress | | |
+| 1 Shared day strip | Done | 1adb0e2, done | test_timetable_web.js ok; 27/27 JS files |
 | 2 Matchday and Best Bets | Not started | | |
 | 3 Fixtures | Not started | | |
 | 4 Research Area | Not started | | |

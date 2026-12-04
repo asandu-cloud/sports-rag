@@ -5230,6 +5230,17 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   turns cobalt with a 1px outline right on it, one 2px line. `test_fixture_search_web.js` checks both rules. Cache
   tags `search-20261204a` (style.css, fixtures-tab.css).
 
+**D145. Timetable controls: one square look for every row you choose from (4 Dec; frontend, owner).** The owner
+found the rounded boxes "give off a vibe of unprofessionalism" and chose, from three rounds of mockups, the timetable
+look on every page (https://claude.ai/artifact/BwtUWhN1mhS8QhtrsZTgx5, state "D4 + D5"): day strips become large date
+numbers with the weekday under them, grouped into Monday-to-Sunday weeks ("Last week", "This week", "Next week"); every
+tab, filter and toggle becomes small capitals with one cobalt bar under the chosen item; no rounded boxes. Display
+only. Plan: `docs/superpowers/plans/2026-12-04-timetable-controls.md` (5 tasks).
+- Task 1, 4 Dec: the shared pieces. Tokens `--tt-size`, `--tt-weight`, `--tt-track`, `--tt-bar` in `style.css` (they
+  inherit into the Research Area's shadow root); `timetable.js` (`ttWeekName`, `ttWeeks`, `ttDayCell`, `ttStrip`;
+  every day button gets a spoken label such as "Today, Fri 4 Dec") and `timetable.css`, prefix `tt-` (unused before).
+  `test_timetable_web.js`. Nothing draws them yet. Cache tags `tt-20261204a`.
+
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
 see everything; the live minute moves every minute; 7 days back, today and 7 days ahead; the live cap rises from 400

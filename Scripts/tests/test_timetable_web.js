@@ -1,0 +1,60 @@
+// The timetable day strip (D145, owner 4 Dec): large date numbers, the weekday under them, grouped into weeks that
+// start on Monday. Shared by Matchday, Best Bets and Fixtures. Dates are the real strip of Fri 4 Dec 2026.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const STATIC = path.join(__dirname, '../web_app/static');
+const source = fs.readFileSync(path.join(STATIC, 'timetable.js'), 'utf8');
+const css = fs.readFileSync(path.join(STATIC, 'timetable.css'), 'utf8');
+const style = fs.readFileSync(path.join(STATIC, 'style.css'), 'utf8');
+const html = fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8');
+const tt = Function(source + 'return { ttWeekName, ttWeeks, ttDayCell, ttStrip };')();
+const TODAY = '2026-12-04';
+const range = (from, days) => Array.from({length: days}, (_, i) => new Date(Date.parse(from + 'T00:00:00Z') + i * 864e5).toISOString().slice(0, 10));
+
+// Week names: Monday to Sunday around today; further weeks by their Monday.
+assert.equal(tt.ttWeekName('2026-12-04', TODAY), 'This week');
+assert.equal(tt.ttWeekName('2026-11-30', TODAY), 'This week');
+assert.equal(tt.ttWeekName('2026-12-06', TODAY), 'This week');
+assert.equal(tt.ttWeekName('2026-11-29', TODAY), 'Last week');
+assert.equal(tt.ttWeekName('2026-11-23', TODAY), 'Last week');
+assert.equal(tt.ttWeekName('2026-12-07', TODAY), 'Next week');
+assert.equal(tt.ttWeekName('2026-12-13', TODAY), 'Next week');
+assert.equal(tt.ttWeekName('2026-12-14', TODAY), 'Week of 14 Dec');
+assert.equal(tt.ttWeekName('2026-11-22', TODAY), 'Week of 16 Nov');
+// On a Sunday the week still ends today; on a Monday it starts today.
+assert.equal(tt.ttWeekName('2026-12-07', '2026-12-06'), 'Next week');
+assert.equal(tt.ttWeekName('2026-12-06', '2026-12-07'), 'Last week');
+
+// Fixtures: 7 days back, 7 ahead, across the month: 3 + 7 + 5 days.
+const fixtures = tt.ttWeeks(range('2026-11-27', 15), TODAY);
+assert.deepEqual(fixtures.map(w => [w.name, w.now, w.dates.length]), [['Last week', false, 3], ['This week', true, 7], ['Next week', false, 5]]);
+assert.deepEqual(fixtures[1].dates, range('2026-11-30', 7));
+// Matchday: from today, a week ahead; the first group holds only what is left of this week.
+const matchday = tt.ttWeeks(range(TODAY, 7), TODAY);
+assert.deepEqual(matchday.map(w => [w.name, w.dates[0], w.dates.length]), [['This week', '2026-12-04', 3], ['Next week', '2026-12-07', 4]]);
+
+// The cell: the date large, the weekday (or yesterday, today, tomorrow) under it, and a full spoken label.
+const cell = tt.ttDayCell(TODAY, TODAY);
+assert.equal(cell.html, '<span class="tt-d">4</span><span class="tt-w">Today</span>');
+assert.equal(cell.label, 'Today, Fri 4 Dec');
+assert.equal(tt.ttDayCell('2026-12-03', TODAY).label, 'Yesterday, Thu 3 Dec');
+assert.equal(tt.ttDayCell('2026-12-05', TODAY).html, '<span class="tt-d">5</span><span class="tt-w">Tomorrow</span>');
+assert.deepEqual(tt.ttDayCell('2026-11-30', TODAY), {html: '<span class="tt-d">30</span><span class="tt-w">Mon</span>', label: 'Mon 30 Nov'});
+
+// The strip: one block per week with its name, this week marked; the caller draws each button around the cell.
+const strip = tt.ttStrip(range('2026-11-27', 15), TODAY, (iso, c) => `<button data-day="${iso}" aria-label="${c.label}">${c.html}</button>`);
+assert.match(strip, /^<div class="tt-days">/);
+assert.equal((strip.match(/class="tt-week/g) || []).length, 3);
+assert.equal((strip.match(/<button /g) || []).length, 15);
+assert.match(strip, /<div class="tt-week now"><span class="tt-wk">This week<\/span><div class="tt-wdays"><button data-day="2026-11-30" aria-label="Mon 30 Nov">/);
+assert.match(strip, /<div class="tt-week"><span class="tt-wk">Last week<\/span>/);
+
+// The look: shared tokens in style.css, token colours only, the chosen day by aria-pressed, loaded before app.js.
+for (const token of ['--tt-size', '--tt-weight', '--tt-track', '--tt-bar']) assert.match(style, new RegExp(`${token}:`));
+for (const cls of ['.tt-days', '.tt-week', '.tt-wk', '.tt-wdays', '.tt-day', '.tt-d', '.tt-w']) assert.ok(css.includes(cls), cls);
+assert.match(css, /\.tt-day\[aria-pressed="true"\]/);
+assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgb\(/);
+assert.match(html, /timetable\.css\?v=tt-\d{8}[a-z]/);
+assert.ok(html.indexOf('/static/timetable.js?v=tt-') > 0 && html.indexOf('/static/timetable.js?v=tt-') < html.indexOf('/static/app.js?v='));
+console.log('timetable day strip: ok');
