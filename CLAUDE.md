@@ -257,8 +257,9 @@ on it. The Discord bot still runs the old engine until A7.
     likely the free plan lost the price history around 18 Nov.
   - The account looks healthy: free plan, active, 2 of 250 requests used in December, no restriction flagged
     (one free `/v4/account` call, owner's OK). `/v4/fixtures` kept working.
-  - The true close reads the same history, so Pinnacle's closing price has not been recorded since 22 Nov. That is a
-    gap in measurement, not in picks.
+  - The true close is not refused (D146, 4 Dec): it measures only published picks, from kickoff + 2 h, and the
+    free plan still serves finished matches. The last picks (20–22 Nov) all have their close; it resumes by itself
+    when Value picks return. Only history for matches not yet started is refused (orchestrator's test, 4 Dec).
   - Owner, 2 Dec: check the account first. The owner checks the OddsPapi dashboard and email and asks their support.
     If access comes back, Value returns as approved on 3 Nov with no code change.
   - Other options, still open: a paid OddsPapi plan, or checking prices against API-Football's own odds. The second
