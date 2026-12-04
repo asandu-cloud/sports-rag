@@ -5245,6 +5245,12 @@ only. Plan: `docs/superpowers/plans/2026-12-04-timetable-controls.md` (5 tasks).
   the page). The league filter is small capitals with square crests; the match page's market tabs (preview data) the
   same tab look; the search box and its results square. `.date-chip` keeps its class and JS hooks but has no box rule
   left. Cache tags `style.css` and `app.js` `tt-20261204b`.
+- Task 3, 4 Dec: Fixtures. The 15-day strip as timetable weeks (27 Nov-11 Dec: last week 27-29, this week 30-6,
+  next week 7-11), centred on the chosen day without moving the page; a week's name sticks to the strip's left edge
+  while its days are on screen (shared, so Matchday has it too). The league list is square rows on thin rules with a
+  cobalt edge on the chosen league; the match panel's tabs (Spix's read, Prices, Form, Line-ups) small capitals with
+  the bar; the search and league picker square. Cache tags `fixtures-tab.js`/`.css` `tt-20261204a`, `timetable.css`
+  `tt-20261204b`.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts

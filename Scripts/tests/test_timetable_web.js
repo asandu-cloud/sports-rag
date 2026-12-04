@@ -90,3 +90,19 @@ const tabLook = (text, selector) => {
   assert.match(rule(style, '.fx-search-box'), /border-radius:\s*2px/);
   console.log('timetable, Matchday: ok');
 }
+
+// Task 3: Fixtures' day strip, league list and the match panel's tabs.
+{
+  const js = fs.readFileSync(path.join(STATIC, 'fixtures-tab.js'), 'utf8');
+  const fxCss = fs.readFileSync(path.join(STATIC, 'fixtures-tab.css'), 'utf8');
+  const render = js.slice(js.indexOf('  render(centre = false) {'));
+  assert.match(render, /ttStrip\(strip\.map\(d => d\.date\), today,/);
+  assert.match(render, /class="fx-daybtn tt-day\$\{on \? ' on' : ''\}" data-fx-day="\$\{date\}" aria-pressed="\$\{on\}" aria-label="\$\{cell\.label\}"/);
+  assert.doesNotMatch(fxCss.replace(/\/\*[^]*?\*\//g, ''), /\.fx-daybtn[\s.{:]/);
+  tabLook(fxCss, '.fx-tabs button');
+  assert.match(rule(fxCss, '.fx-tabs button.on::after'), /height:\s*var\(--tt-bar\)/);
+  assert.match(rule(fxCss, '.fx-side-item'), /border-radius:\s*0/);
+  assert.match(rule(fxCss, '.fx-side-item.on'), /border-left-color:\s*var\(--accent\)/);
+  assert.match(rule(fxCss, '.fx-find'), /border-radius:\s*2px/);
+  console.log('timetable, Fixtures: ok');
+}

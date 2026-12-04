@@ -2,31 +2,26 @@
    Colours are style.css tokens only, so both themes follow. */
 html:not([data-fixtures="on"]) [data-view="scores"] { display: none !important; }
 
-/* The day strip: 7 days back, today, 7 ahead; it scrolls sideways on its own, never the page. */
+/* The day strip: 7 days back, today, 7 ahead, as timetable.css's weeks (D145); it scrolls sideways on its own, never
+   the page. */
 #viewScores { min-width: 0; }
-.fx-days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 12px; contain: inline-size; }
+.fx-days { display: flex; overflow-x: auto; scrollbar-width: none; padding: 2px 0 16px; contain: inline-size; }
 .fx-days::-webkit-scrollbar { display: none; }
-.fx-daybtn { flex: 0 0 auto; display: grid; gap: 1px; justify-items: center; min-width: 74px; padding: 7px 10px; border-radius: 10px;
-  text-transform: none; letter-spacing: normal;
-  border: 1px solid var(--border); background: var(--surface); color: var(--text2); font: inherit; cursor: pointer; }
-.fx-daybtn span { font-size: 13.5px; font-weight: 700; color: var(--text); }
-.fx-daybtn small { font-size: 11.5px; color: var(--text3); }
-.fx-daybtn:hover { background: var(--surface-hover); }
-.fx-daybtn.on { background: var(--accent); border-color: var(--accent); }
-.fx-daybtn.on span, .fx-daybtn.on small { color: var(--on-accent); }
-.fx-daybtn:focus-visible, .fx-side-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fx-days .tt-days { flex: 0 0 auto; }
+.fx-side-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .fx-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; align-items: start; }
-.fx-side { display: grid; gap: 2px; position: sticky; top: calc(var(--topbar-h, 64px) + 12px); }
-.fx-side-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 7px 10px;
-  border: 0; border-radius: 8px; background: none; color: var(--text2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
-  text-transform: none; letter-spacing: normal; }
+/* The league list (D145): square rows on thin rules; the chosen one gets a cobalt edge. */
+.fx-side { display: grid; position: sticky; top: calc(var(--topbar-h, 64px) + 12px); border-top: 1px solid var(--border); }
+.fx-side-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 9px;
+  border: 0; border-left: 3px solid transparent; border-bottom: 1px solid var(--border-soft); border-radius: 0; background: none;
+  color: var(--text2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; text-transform: none; letter-spacing: normal; }
 .fx-side-item:first-child { grid-template-columns: minmax(0, 1fr) auto; font-weight: 650; }
-.fx-side-item img { width: 18px; height: 18px; object-fit: contain; background: var(--crest-bg); border-radius: 4px; padding: 1px; }
+.fx-side-item img { width: 18px; height: 18px; object-fit: contain; background: var(--crest-bg); border-radius: 0; padding: 1px; }
 .fx-side-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-side-item b { font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; font-weight: 600; }
-.fx-side-item:hover { background: var(--surface-hover); }
-.fx-side-item.on { background: var(--accent-dim); color: var(--text); font-weight: 700; }
+.fx-side-item:hover { background: var(--hover-wash); color: var(--text); }
+.fx-side-item.on { border-left-color: var(--accent); background: var(--surface); color: var(--text); font-weight: 700; }
 .fx-side-live { font-style: normal; font-size: 11px; font-weight: 750; background: var(--marker); color: var(--on-marker); border-radius: 999px; padding: 0 6px; }
 
 .fx-listcol { min-width: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
@@ -34,9 +29,9 @@ html:not([data-fixtures="on"]) [data-view="scores"] { display: none !important; 
 .fx-dayname { font-weight: 750; }
 .fx-note, .fx-updated { font-size: 12.5px; color: var(--text3); }
 .fx-live { font-size: 12.5px; font-weight: 700; background: var(--marker); color: var(--on-marker); border-radius: 999px; padding: 2px 10px; }
-.fx-find { margin-left: auto; width: 200px; max-width: 100%; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border2);
+.fx-find { margin-left: auto; width: 200px; max-width: 100%; padding: 6px 10px; border-radius: 2px; border: 1px solid var(--border2);
   background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; }
-.fx-league { display: none; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border2); background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; }
+.fx-league { display: none; padding: 6px 8px; border-radius: 2px; border: 1px solid var(--border2); background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; }
 .fx-league:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fx-find:focus-visible { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
 .fx-nomatch { margin: 0; padding: 28px 16px; color: var(--text2); text-align: center; }
@@ -136,11 +131,13 @@ html:not([data-fixtures="on"]) [data-view="scores"] { display: none !important; 
 .fx-score { font-size: 34px; font-stretch: 80%; font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fx-ko { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .fx-pnote { margin: 0; font-size: 13px; color: var(--text); background: var(--amber-dim); border-radius: 8px; padding: 8px 10px; text-align: left; }
-.fx-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border-soft); overflow-x: auto; scrollbar-width: none; position: sticky; top: 0;
+.fx-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; position: sticky; top: 0;
   background: var(--surface); z-index: 2; padding: 0 12px; }
-.fx-tabs button { flex: 0 0 auto; border: 0; background: none; padding: 11px 10px 10px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text3);
-  cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; text-transform: none; letter-spacing: normal; }
-.fx-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.fx-tabs button { flex: 0 0 auto; position: relative; border: 0; border-radius: 0; background: none; min-height: 44px; padding: 0 12px; font: inherit;
+  font-size: var(--tt-size); font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase; color: var(--text3); cursor: pointer; white-space: nowrap; }
+.fx-tabs button:hover { color: var(--text); }
+.fx-tabs button.on { color: var(--text); }
+.fx-tabs button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: var(--tt-bar); background: var(--accent); }
 .fx-tabbody { padding: 16px 18px 20px; display: grid; gap: 20px; }
 .fx-blk h5 { margin: 0 0 9px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); }
 .fx-blk h5 small { text-transform: none; letter-spacing: 0; font-weight: 500; }

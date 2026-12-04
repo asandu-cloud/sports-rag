@@ -3,7 +3,8 @@
    Square, no boxes. The strip's container scrolls sideways on narrow screens. Colours are style.css tokens. */
 .tt-days { display: flex; gap: 18px; }
 .tt-week { display: grid; gap: 6px; align-content: start; flex: 0 0 auto; }
-.tt-wk { font-size: 11px; font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase; color: var(--text3); white-space: nowrap; }
+/* A week's name stays at the strip's left edge while its days are on screen, so a scrolled strip still says which week. */
+.tt-wk { position: sticky; left: 0; justify-self: start; padding-right: 8px; background: var(--bg); font-size: 11px; font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase; color: var(--text3); white-space: nowrap; }
 .tt-week.now .tt-wk { color: var(--text); }
 .tt-wdays { display: flex; border-bottom: 1px solid var(--border); }
 .tt-day { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 62px; min-height: 60px;
