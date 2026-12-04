@@ -124,3 +124,9 @@ const tabLook = (text, selector) => {
   assert.match(html, /research\/research\.js\?v=research-20261204a/);
   console.log('timetable, Research Area: ok');
 }
+
+// Task 5: the Tracked page's Open and Settled tabs.
+tabLook(style, '.tk-tabs button');
+assert.doesNotMatch(rule(style, '.tk-tabs'), /background/);
+assert.match(rule(style, '.tk-tabs button[aria-selected="true"]::after'), /height: var\(--tt-bar\)/);
+console.log('timetable, Tracked: ok');

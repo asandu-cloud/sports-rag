@@ -5257,6 +5257,10 @@ only. Plan: `docs/superpowers/plans/2026-12-04-timetable-controls.md` (5 tasks).
   condensed numbers; the played report's ten-match strip square cells on one rule; "Try" names plain underlined links;
   the search square. Checked on Sassuolo's page, Venezia v Sassuolo (7 Dec) and Sassuolo 3-2 Juventus. Research cache
   tag `research-20261204a` on all its files.
+- Task 5, 4 Dec: the Tracked page's Live and Finished tabs in the tab look (no tray). The page itself stays hidden while
+  `/api/bets` answers 404. `style.css` `tt-20261204c`. D145 done: no rounded tab, filter or toggle is left on Matchday,
+  Best Bets, Fixtures, the Research Area or Tracked. Still rounded on purpose: odds tiles, the Read button, badges and
+  cards.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
