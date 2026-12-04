@@ -491,7 +491,7 @@ html[data-logo="old"] .logo-word { display: none; }
   border: 1px solid var(--border2); border-radius: 8px; background: var(--surface);
   color: var(--text3); cursor: text;
 }
-.fx-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+.fx-search-box:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
 .fx-search-box svg { flex: none; }
 .fx-search-box input {
   flex: 1; min-width: 0; border: 0; background: none; outline: none;
