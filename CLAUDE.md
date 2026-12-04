@@ -58,8 +58,8 @@ on it. The Discord bot still runs the old engine until A7.
 - **Cobalt palette live 9 Nov (D80).** Cobalt `#0246A4` replaced the turf green, lime cream `#D5F097` the
   highlighter, and mint cream `#F2FFFA` is the light ground; the dark theme uses a light cobalt `#88B4F2`. Since
   9 Nov evening the dark theme is "cobalt night" (D85): near-black greys with a faint cobalt tint (`--bg #111316`)
-  and mint cream text. Cache tags are `fixtab-20261203a` (app.js; D144), `search-20261204a` (style.css and fixtures-tab.css; D144), `fixtab-20261203g` (fixtures-tab.js; D144), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
-  `research-20261125a` (the research files; D107, D111, D112, D114, D116–D118, D121, D133, D134), `loaders-20261124a` (loaders.js/.css; D112, D113, D132) and `night-20261109a` (theme.js). Open for the owner: the steel blue of the Away segment and the "preliminary" label now sits close to
+  and mint cream text. Cache tags are `tt-20261204c` (style.css; D145), `tt-20261204b` (app.js, timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.js/.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
+  `research-20261204a` (the research files; D145, D107, D111, D112, D114, D116–D118, D121, D133, D134), `loaders-20261124a` (loaders.js/.css; D112, D113, D132) and `night-20261109a` (theme.js). Open for the owner: the steel blue of the Away segment and the "preliminary" label now sits close to
   the cobalt.
 - **Home page opening live 11 Nov (D98, owner).** "Every match, read for you", with three tilted packs from the
   real read of Brighton v Brentford (8 Nov, labelled Example). It replaced D87's Arsenal v Chelsea animation
@@ -296,6 +296,9 @@ on it. The Discord bot still runs the old engine until A7.
   launchd file. Frontend merged 3 Dec (e603b58): the "Fixtures" tab after Matchday (`/app#fixtures`) with a day strip
   and a match panel, hidden while the day route answers 404. Live 3 Dec evening (owner; website restarted, pid 16502).
   Without `fixtures-live` running, live minutes keep the stored values until the morning refresh.
+- **Timetable style live 4 Dec (D145, owner).** Tabs, filters and toggles across Matchday, Best Bets, Fixtures, the
+  Research Area and Tracked are square, in small capitals, with a cobalt bar; date strips are big date numbers grouped
+  by week (`timetable.css/.js`). Odds tiles, the Read button, badges and cards stay rounded. Display only.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
