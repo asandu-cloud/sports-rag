@@ -749,12 +749,16 @@ const fixturesTab = {
     const today = this.todayISO(), strip = fxDays(today), day = this.days[this.date] || {};
     const matches = day.matches;
     const dayEl = document.getElementById('fxDays');
-    dayEl.innerHTML = strip.map(d => {
-      const on = d.date === this.date;
-      return `<button type="button" class="fx-daybtn${on ? ' on' : ''}" data-fx-day="${d.date}" aria-pressed="${on}"><span>${d.label}</span><small>${fxDayName(d.date).split(' ').slice(1).join(' ')}</small></button>`;
-    }).join('');
+    // Timetable weeks (D145): large dates under "Last week", "This week" and "Next week".
+    dayEl.innerHTML = ttStrip(strip.map(d => d.date), today, (date, cell) => {
+      const on = date === this.date;
+      return `<button type="button" class="fx-daybtn tt-day${on ? ' on' : ''}" data-fx-day="${date}" aria-pressed="${on}" aria-label="${cell.label}">${cell.html}</button>`;
+    });
     const on = dayEl.querySelector('.fx-daybtn.on');
-    if (centre && on) dayEl.scrollLeft = on.offsetLeft - (dayEl.clientWidth - on.offsetWidth) / 2; // the strip only, never the page
+    if (centre && on) { // the strip only, never the page
+      const left = on.getBoundingClientRect().left - dayEl.getBoundingClientRect().left + dayEl.scrollLeft;
+      dayEl.scrollLeft = left - (dayEl.clientWidth - on.offsetWidth) / 2;
+    }
 
     const counts = fxLeagueCounts(matches || []);
     if (this.league !== 'all' && !counts.some(c => c.league === this.league)) this.league = 'all';

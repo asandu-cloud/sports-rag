@@ -90,6 +90,11 @@
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: var(--sans); /* legacy alias: numbers use tabular figures, not a code face */
   --display-stretch: 74%;
+  /* The timetable look (D145): every tab, filter and toggle in small capitals with one cobalt bar for the chosen one. */
+  --tt-size: 12px;
+  --tt-weight: 650;
+  --tt-track: .08em;
+  --tt-bar: 3px;
   --label-stretch: 87%;
 
   --topbar-h: 60px;
@@ -488,7 +493,7 @@ html[data-logo="old"] .logo-word { display: none; }
 .fx-search-box {
   display: flex; align-items: center; gap: 10px;
   min-height: 48px; padding: 0 14px;
-  border: 1px solid var(--border2); border-radius: 8px; background: var(--surface);
+  border: 1px solid var(--border2); border-radius: 2px; background: var(--surface);
   color: var(--text3); cursor: text;
 }
 .fx-search-box:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
@@ -501,7 +506,7 @@ html[data-logo="old"] .logo-word { display: none; }
 .fx-results {
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
   max-height: min(440px, 60vh); overflow: auto; overscroll-behavior: contain;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 2px; box-shadow: var(--shadow-lg);
 }
 .fx-day {
   padding: 12px 16px 6px;
@@ -532,9 +537,10 @@ html[data-logo="old"] .logo-word { display: none; }
 @media (max-width: 640px) { .fx-search { max-width: none; } }
 
 /* -- Date strip -- */
+/* The date strip draws timetable.css's weeks (D145): large dates under week names, no boxes. */
 .date-strip {
-  display: flex; gap: 6px;
-  margin-bottom: 12px;
+  display: flex;
+  margin-bottom: 20px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -542,22 +548,7 @@ html[data-logo="old"] .logo-word { display: none; }
   padding-bottom: 2px;
 }
 .date-strip::-webkit-scrollbar { display: none; }
-.date-chip {
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 14px; font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  transition: color .15s var(--ease), border-color .15s var(--ease), background-color .15s var(--ease);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.date-chip:hover { color: var(--text); border-color: var(--border2); }
-.date-chip.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
-.date-chip:focus-visible,
+.date-strip .tt-days { flex: 0 0 auto; }
 .league-chip:focus-visible { outline-offset: -3px; }
 
 /* -- League navigation -- */
@@ -576,14 +567,14 @@ html[data-logo="old"] .logo-word { display: none; }
   position: relative;
   min-height: 52px; height: 52px;
   padding: 8px 4px;
-  font-size: 14px; font-weight: 600;
-  color: var(--text2);
+  font-size: var(--tt-size); font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase;
+  color: var(--text3);
   white-space: nowrap;
   flex-shrink: 0;
   transition: color .16s var(--ease);
 }
 .league-chip:hover { color: var(--text); }
-.league-chip.active { color: var(--accent-l); }
+.league-chip.active { color: var(--text); }
 .league-all { min-width: 44px; margin-right: 8px; }
 .league-all::before {
   content: ''; position: absolute; right: -10px; top: 15px; bottom: 15px;
@@ -591,7 +582,7 @@ html[data-logo="old"] .logo-word { display: none; }
 }
 .league-all::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
-  height: 3px; background: var(--accent); opacity: 0;
+  height: var(--tt-bar); background: var(--accent); opacity: 0;
   transition: opacity .16s var(--ease);
 }
 .league-all.active::after { opacity: 1; }
@@ -605,7 +596,7 @@ html[data-logo="old"] .logo-word { display: none; }
 }
 .league-live::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
-  height: 3px; background: var(--accent); opacity: 0;
+  height: var(--tt-bar); background: var(--accent); opacity: 0;
   transition: opacity .16s var(--ease);
 }
 .league-live.active::after { opacity: 1; }
@@ -633,13 +624,13 @@ html[data-logo="old"] .logo-word { display: none; }
 .league-logo,
 .league-crest {
   display: grid; place-items: center; width: 24px; height: 24px; flex: 0 0 24px;
-  padding: 2px; border-radius: 4px; background: var(--crest-bg);
+  padding: 2px; border-radius: 0; background: var(--crest-bg);
   box-shadow: inset 0 0 0 1px var(--border-soft);
 }
 .league-logo img,
 .league-crest img { width: 20px; height: 20px; object-fit: contain; }
 .league-selected-line {
-  position: absolute; bottom: -1px; left: 0; width: 1px; height: 3px;
+  position: absolute; bottom: -1px; left: 0; width: 1px; height: var(--tt-bar);
   background: var(--accent); pointer-events: none; opacity: 0;
   transform-origin: left center;
   transition: transform .22s var(--ease), opacity .16s var(--ease);
@@ -647,7 +638,7 @@ html[data-logo="old"] .logo-word { display: none; }
 .league-scroll-controls { display: flex; align-items: center; }
 .league-scroll-button {
   display: grid; place-items: center; min-width: 44px; min-height: 52px;
-  color: var(--text2); border-radius: 6px;
+  color: var(--text2); border-radius: 0;
   transition: color .16s var(--ease), background-color .16s var(--ease);
 }
 .league-scroll-button:hover:not(:disabled) { color: var(--text); background: var(--hover-wash); }
@@ -1040,8 +1031,8 @@ button.fixture-teams:hover { color: var(--accent-l); }
 /* -- Market tabs and cards (preview data) -- */
 .market-tabs {
   display: flex;
-  gap: 6px;
   margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
@@ -1049,19 +1040,19 @@ button.fixture-teams:hover { color: var(--accent-l); }
 }
 .market-tabs::-webkit-scrollbar { display: none; }
 .market-tab {
+  position: relative;
   min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 14px; font-weight: 500;
-  color: var(--text2);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 0 14px;
+  border: 0; border-radius: 0; background: none;
+  font-size: var(--tt-size); font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase;
+  color: var(--text3);
   white-space: nowrap;
-  transition: color .15s var(--ease), border-color .15s var(--ease), background-color .15s var(--ease);
+  transition: color .15s var(--ease), background-color .15s var(--ease);
   flex-shrink: 0;
 }
-.market-tab:hover { color: var(--text); border-color: var(--border2); }
-.market-tab.active { color: var(--on-accent); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.market-tab:hover { color: var(--text); background: var(--hover-wash); }
+.market-tab.active { color: var(--text); }
+.market-tab.active::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: var(--tt-bar); background: var(--accent); }
 .market-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1894,9 +1885,15 @@ html:not([data-tracker="on"]) [data-view="tracked"] { display: none !important; 
 /* ---- Tracked (D143): the bets a member follows, leg by leg ---- */
 .tk-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--marker); color: var(--on-marker); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
 .tk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.tk-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface2); }
-.tk-tabs button { font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border: 0; border-radius: 8px; background: none; color: var(--text2); cursor: pointer; }
-.tk-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+/* Open and Settled in the timetable tab look (D145): small capitals, the chosen one with the cobalt bar. */
+.tk-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tk-tabs button { position: relative; min-height: 44px; padding: 0 14px; border: 0; border-radius: 0; background: none; font: inherit;
+  font-size: var(--tt-size); font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase; color: var(--text3); cursor: pointer; }
+.tk-tabs button:first-child { padding-left: 0; }
+.tk-tabs button:hover { color: var(--text); }
+.tk-tabs button[aria-selected="true"] { color: var(--text); }
+.tk-tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -1px; height: var(--tt-bar); background: var(--accent); }
+.tk-tabs button:first-child[aria-selected="true"]::after { left: 0; }
 .tk-page { margin-top: 20px; }
 .tk-split { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .tk-stack { display: none; }
@@ -1943,7 +1940,8 @@ html:not([data-tracker="on"]) [data-view="tracked"] { display: none !important; 
 .tk-actions span { margin-right: auto; font-weight: 600; }
 .tk-btn { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .tk-btn.quiet { border-color: var(--border2); background: var(--surface); color: var(--text); }
-.tk-btn:focus-visible, .tk-row:focus-visible, .tk-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tk-btn:focus-visible, .tk-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tk-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tk-rename { display: flex; gap: 8px; }
 .tk-rename input { font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--border2); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
 .tk-feed { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft); }

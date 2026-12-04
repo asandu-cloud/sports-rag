@@ -2292,24 +2292,25 @@ const appModule = {
     }
   },
 
+  // Today and the next 6 days in the reader's own calendar, as timetable weeks (D145): large dates under week names.
   _buildDateStrips() {
     const today = new Date();
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    });
     ['dateStrip','bestBetsDateStrip'].forEach(id => {
       const strip = document.getElementById(id);
       if (!strip) return;
-      strip.innerHTML = '';
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
-        const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-        const btn = document.createElement('button');
-        btn.className = 'date-chip' + (i === this.activeDate ? ' active' : '');
-        btn.textContent = label;
-        btn.dataset.dateOffset = String(i);
-        btn.setAttribute('aria-pressed', String(i === this.activeDate));
-        btn.onclick = () => this._setActiveDate(i);
-        strip.appendChild(btn);
-      }
+      strip.innerHTML = ttStrip(days, days[0], (day, cell) => {
+        const i = days.indexOf(day), on = i === this.activeDate;
+        return `<button type="button" class="date-chip tt-day${on ? ' active' : ''}" data-date-offset="${i}" aria-pressed="${on}" aria-label="${cell.label}">${cell.html}</button>`;
+      });
+      strip.onclick = event => {
+        const btn = event.target.closest('[data-date-offset]');
+        if (btn) this._setActiveDate(Number(btn.dataset.dateOffset));
+      };
     });
   },
 
@@ -2324,6 +2325,13 @@ const appModule = {
     document.querySelectorAll('.date-chip').forEach(btn => {
       btn.classList.toggle('active', Number(btn.dataset.dateOffset) === this.activeDate);
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.dateOffset) === this.activeDate));
+    });
+    // Keep the chosen day in view on a phone: the strip scrolls, never the page.
+    document.querySelectorAll('.date-strip').forEach(strip => {
+      const on = strip.querySelector('.date-chip.active');
+      if (!on || strip.scrollWidth <= strip.clientWidth) return;
+      const left = on.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+      strip.scrollLeft = left - (strip.clientWidth - on.offsetWidth) / 2;
     });
   },
 
