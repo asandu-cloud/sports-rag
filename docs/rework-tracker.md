@@ -5240,6 +5240,11 @@ only. Plan: `docs/superpowers/plans/2026-12-04-timetable-controls.md` (5 tasks).
   inherit into the Research Area's shadow root); `timetable.js` (`ttWeekName`, `ttWeeks`, `ttDayCell`, `ttStrip`;
   every day button gets a spoken label such as "Today, Fri 4 Dec") and `timetable.css`, prefix `tt-` (unused before).
   `test_timetable_web.js`. Nothing draws them yet. Cache tags `tt-20261204a`.
+- Task 2, 4 Dec: Matchday and Best Bets. Their shared date strip draws today and the next 6 days as timetable weeks
+  (Fri 4 Dec: "This week" 4-6, "Next week" 7-10) and keeps the chosen day in view on a phone (the strip scrolls, not
+  the page). The league filter is small capitals with square crests; the match page's market tabs (preview data) the
+  same tab look; the search box and its results square. `.date-chip` keeps its class and JS hooks but has no box rule
+  left. Cache tags `style.css` and `app.js` `tt-20261204b`.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts

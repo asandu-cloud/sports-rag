@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const STATIC = path.join(__dirname, '../web_app/static');
+// SPIX_STATIC points the checks at another copy of the files (used to prove they fail on the old look).
+const STATIC = process.env.SPIX_STATIC || path.join(__dirname, '../web_app/static');
 const source = fs.readFileSync(path.join(STATIC, 'timetable.js'), 'utf8');
 const css = fs.readFileSync(path.join(STATIC, 'timetable.css'), 'utf8');
 const style = fs.readFileSync(path.join(STATIC, 'style.css'), 'utf8');
@@ -58,3 +59,34 @@ assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, ''), /#[0-9a-fA-F]{3,8}\b|rgb\
 assert.match(html, /timetable\.css\?v=tt-\d{8}[a-z]/);
 assert.ok(html.indexOf('/static/timetable.js?v=tt-') > 0 && html.indexOf('/static/timetable.js?v=tt-') < html.indexOf('/static/app.js?v='));
 console.log('timetable day strip: ok');
+
+// The tab look: a rule's body, so checks can read one control at a time.
+const rule = (text, selector) => {
+  const flat = text.replace(/\/\*[^]*?\*\//g, '');
+  const at = flat.search(new RegExp(`(^|[}\\s])${selector.replace(/[.[\]()"=*]/g, m => '\\' + m)}\\s*\\{`));
+  assert.ok(at >= 0, `no rule for ${selector}`);
+  return flat.slice(flat.indexOf('{', at) + 1, flat.indexOf('}', at));
+};
+const tabLook = (text, selector) => {
+  const body = rule(text, selector);
+  assert.match(body, /text-transform:\s*uppercase/, `${selector} in small capitals`);
+  assert.match(body, /letter-spacing:\s*var\(--tt-track\)/, `${selector} tracking`);
+  assert.doesNotMatch(body, /border-radius:\s*(?!0[;\s])[1-9]/, `${selector} square`);
+};
+
+// Task 2: Matchday and Best Bets share the date strip; the league filter and the match page's market tabs.
+{
+  const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
+  const build = app.slice(app.indexOf('_buildDateStrips() {'), app.indexOf('_setActiveDate(offset) {'));
+  assert.match(build, /ttStrip\(days, days\[0\]/);
+  assert.match(build, /class="date-chip tt-day/);
+  assert.match(build, /aria-pressed="\$\{on\}"/);
+  assert.match(build, /aria-label="\$\{cell\.label\}"/);
+  assert.doesNotMatch(style.replace(/\/\*[^]*?\*\//g, ''), /\.date-chip\s*\{/);
+  tabLook(style, '.league-chip');
+  assert.match(rule(style, '.league-chip.active'), /color:\s*var\(--text\)/);
+  tabLook(style, '.market-tab');
+  assert.match(rule(style, '.market-tab.active::after'), /height:\s*var\(--tt-bar\)/);
+  assert.match(rule(style, '.fx-search-box'), /border-radius:\s*2px/);
+  console.log('timetable, Matchday: ok');
+}
