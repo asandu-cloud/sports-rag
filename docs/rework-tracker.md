@@ -5322,3 +5322,20 @@ to backfill the missed closing prices.
 - What is not measured: Most likely picks have never had a true close (the job and the owner dashboard read only
   published Value picks), and the selector's Value choices that failed the price check since 18 Nov were never stored
   as picks. Measuring either would be a new measurement, the owner's call; neither changes published picks.
+- *Costed (4 Dec, owner asked via the orchestrator; read-only, no OddsPapi request, nothing built):*
+  - **Pinnacle's close for Most likely picks.** The owner dashboard has logged them since 9 Oct: 2,721 picks on 907
+    matches in 13 leagues, about 100–170 matches (250–500 picks) a week. Every market (corners, goals, spreads, BTTS,
+    result) is one the true close already reads. Going forward: about 56 counted fixture lists a month (13 leagues a
+    week), inside the free plan's 250 less the reserve of 40; about 450–700 uncounted history calls a month, one per
+    match for Pinnacle alone, about 10–15 minutes a week at the 5 s cooldown. Going back to 9 Oct would cost about 100
+    more lists, if OddsPapi still holds October, so it would be spread over two months. Build: about 3 tasks (a
+    Pinnacle-only close for the dashboard's rows kept in `owner_dashboard.db`, the hourly job running it, and the
+    dashboard showing the price shown against Pinnacle's fair close, by pick and by week). Free plan: yes.
+  - **Pinnacle's close for the Value choices that failed the price check.** Recoverable from the stored reads: each
+    keeps the choice's line, side, bookmaker, price, chance and, for most, OddsPapi's own match id. Since 18 Nov: 485
+    choices on 209 matches; 351 on 145 matches have been played (kickoffs 20 Nov to 3 Dec), and 292 of those carry the
+    match id, so they need no counted request. The other 59 need about 15–25 fixture lists. About 145 history calls,
+    about 12 minutes. A one-off study (about 1–2 tasks, a Research report) answers "would they have beaten Pinnacle's
+    close?" the way the scorecard does, with the caveat that some would have failed the price check for other
+    reasons anyway (D99: 23 of 61 lost the 2% edge before kickoff). Free plan: yes, if OddsPapi still holds 20 Nov.
+  - Neither changes a published pick or writes `platform.db`.
