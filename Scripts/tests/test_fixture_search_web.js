@@ -153,3 +153,25 @@ assert.match(text(long), /Showing 20 of 25 matches\. Keep typing to narrow it\.$
   assert.doesNotMatch(boardLoad, /_fixtureSearchRows/);
   console.log('fixture search web tests passed');
 })().catch(error => { console.error(error); process.exit(1); });
+
+// One outline on a focused search box (owner, 4 Dec): the border turns cobalt and a 1px outline sits right on it, so
+// it reads as one 2px line. Matchday's box drew a pale 3px ring outside its cobalt border, and the Fixtures search an
+// outline 1px away from its border: both looked like two outlines.
+{
+  const STATIC = path.join(__dirname, '../web_app/static');
+  const css = name => fs.readFileSync(path.join(STATIC, name), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const rule = (text, selector) => {
+    const at = text.indexOf(selector + ' {') >= 0 ? text.indexOf(selector + ' {') : text.indexOf(selector + '{');
+    assert.ok(at >= 0, `no rule for ${selector}`);
+    return text.slice(text.indexOf('{', at) + 1, text.indexOf('}', at));
+  };
+  const matchday = rule(css('style.css'), '.fx-search-box:focus-within');
+  assert.doesNotMatch(matchday, /box-shadow/);
+  assert.match(matchday, /outline:\s*1px solid var\(--accent\)/);
+  assert.match(matchday, /outline-offset:\s*0/);
+  const fixtures = rule(css('fixtures-tab.css'), '.fx-find:focus-visible');
+  assert.match(fixtures, /border-color:\s*var\(--accent\)/);
+  assert.match(fixtures, /outline:\s*1px solid var\(--accent\)/);
+  assert.match(fixtures, /outline-offset:\s*0/);
+  console.log('search focus outline: ok');
+}

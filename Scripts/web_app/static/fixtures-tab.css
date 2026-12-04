@@ -37,7 +37,8 @@ html:not([data-fixtures="on"]) [data-view="scores"] { display: none !important; 
 .fx-find { margin-left: auto; width: 200px; max-width: 100%; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border2);
   background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; }
 .fx-league { display: none; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border2); background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; }
-.fx-find:focus-visible, .fx-league:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fx-league:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fx-find:focus-visible { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
 .fx-nomatch { margin: 0; padding: 28px 16px; color: var(--text2); text-align: center; }
 .fx-care { margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--text3); }
 .fx-care a { color: inherit; }

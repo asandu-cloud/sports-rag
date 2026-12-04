@@ -5224,6 +5224,11 @@ tab's key is `scores` at `/app#fixtures`, since `fixtures` is the Matchday board
   `fx-pmeta`, `fx-listcol`, `fx-nomatch`), and `test_fixtures_tab_web.js` fails if any fx- class the tab styles
   appears in another stylesheet or in app.js. Research Area's search sits in a shadow root and was never touched.
   Cache tag `fixtab-20261203g`.
+- Fix, 4 Dec (owner: "the search inside of Matchday still has a double outline"): the double outline was the focus
+  style, not the class clash. Matchday's search drew a pale 3px ring outside its cobalt border (since D126), and the
+  Fixtures search an outline 1px away from its border. Both now do what the Research Area's search does: the border
+  turns cobalt with a 1px outline right on it, one 2px line. `test_fixture_search_web.js` checks both rules. Cache
+  tags `search-20261204a` (style.css, fixtures-tab.css).
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts
