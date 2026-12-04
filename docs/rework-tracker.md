@@ -5306,3 +5306,19 @@ Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
   8 events, picks lost/won/won; Spurs v Fulham with its preliminary read and three ungraded picks. One known limit:
   a finished match's verdicts are worked out again when the panel opens, so they can differ a little from the ones
   shown at kickoff. 11 route tests and 9 row and panel tests; suite 3,470 passed.
+
+**D146 — The true close is not refused: it has had nothing to measure since 22 Nov (4 Dec; backend, owner's request
+via the orchestrator).** The owner asked to fix the true-close job, thought to be refused by OddsPapi since 22 Nov, and
+to backfill the missed closing prices.
+- The job (`Scripts/ops/true_close.py`, hourly at :30) measures only published picks in the measured cohort, and
+  asks OddsPapi from kickoff + 2 hours (`DUE_AFTER`), never before kickoff. Every run since 22 Nov logged
+  `"due": 0`, no errors, with 245 requests left. Its last captures were on 22 Nov at 17:46 UTC.
+- No published pick has a kickoff after 22 Nov, because no Value pick has been published since the 18 Nov release
+  (D142). The 20–22 Nov picks all have a `final` true close (7, 24 and 5). Nothing was missed, so there is nothing to
+  backfill and no code to change. No OddsPapi request was made.
+- The 403 `RESTRICTED_ACCESS` is the price check's (D142), which asks before kickoff. The orchestrator's test on
+  4 Dec agrees: history for a finished match is still served, so the true close will work again as soon as a Value
+  pick is published.
+- What is not measured: Most likely picks have never had a true close (the job and the owner dashboard read only
+  published Value picks), and the selector's Value choices that failed the price check since 18 Nov were never stored
+  as picks. Measuring either would be a new measurement, the owner's call; neither changes published picks.
