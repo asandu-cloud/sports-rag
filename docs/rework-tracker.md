@@ -5251,6 +5251,12 @@ only. Plan: `docs/superpowers/plans/2026-12-04-timetable-controls.md` (5 tasks).
   cobalt edge on the chosen league; the match panel's tabs (Spix's read, Prices, Form, Line-ups) small capitals with
   the bar; the search and league picker square. Cache tags `fixtures-tab.js`/`.css` `tt-20261204a`, `timetable.css`
   `tt-20261204b`.
+- Task 4, 4 Dec: the Research Area. Section tabs (Players, Teams, Referees), the competition filter, season-leader and
+  statistic tabs, "Last 10 at a glance", the match view's and the played report's market tabs and the period, venue
+  and count toggles are all small capitals with the 3px cobalt bar, no trays or boxes. The line (2.5, 3.5...) is large
+  condensed numbers; the played report's ten-match strip square cells on one rule; "Try" names plain underlined links;
+  the search square. Checked on Sassuolo's page, Venezia v Sassuolo (7 Dec) and Sassuolo 3-2 Juventus. Research cache
+  tag `research-20261204a` on all its files.
 
 **D144 — Fixtures tab: backend (3 Dec; owner approved option A, D-number from the orchestrator).** The data behind
 the frontend's Fixtures tab (mockup: https://claude.ai/artifact/CSKRp9BEwDtoP2QKGCkd4z). Owner's choices: free accounts

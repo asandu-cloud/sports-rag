@@ -65,7 +65,8 @@ const rule = (text, selector) => {
   const flat = text.replace(/\/\*[^]*?\*\//g, '');
   const at = flat.search(new RegExp(`(^|[}\\s])${selector.replace(/[.[\]()"=*]/g, m => '\\' + m)}\\s*\\{`));
   assert.ok(at >= 0, `no rule for ${selector}`);
-  return flat.slice(flat.indexOf('{', at) + 1, flat.indexOf('}', at));
+  const open = flat.indexOf('{', at);
+  return flat.slice(open + 1, flat.indexOf('}', open));
 };
 const tabLook = (text, selector) => {
   const body = rule(text, selector);
@@ -105,4 +106,21 @@ const tabLook = (text, selector) => {
   assert.match(rule(fxCss, '.fx-side-item.on'), /border-left-color:\s*var\(--accent\)/);
   assert.match(rule(fxCss, '.fx-find'), /border-radius:\s*2px/);
   console.log('timetable, Fixtures: ok');
+}
+
+// Task 4: the Research Area (its own minified stylesheet in a shadow root; the tokens inherit from style.css).
+{
+  const rs = fs.readFileSync(path.join(STATIC, 'research/research.css'), 'utf8');
+  for (const sel of ['.area-navigation a', '.stat-tabs button', '.research-home .tabs button', '.segmented button',
+    '.research-home .league-chips .chip', '.mchip', '.mkts button']) tabLook(rs, sel);
+  assert.match(rule(rs, '.segmented'), /border-bottom:1px solid var\(--border\)/);
+  assert.doesNotMatch(rule(rs, '.segmented'), /background/);
+  assert.match(rule(rs, '.lines .segmented button'), /font-size:26px.*font-stretch:var\(--display-stretch\)/);
+  assert.match(rule(rs, '.research-home .recent .chip'), /text-decoration:underline/);
+  for (const sel of ['.segmented button[aria-pressed=true]::after', '.mchip[aria-pressed="true"]::after',
+    '.mkts button[aria-current=true]::after', '.match .pr-pill[aria-current="true"]::after',
+    '.research-home .league-chips .chip[aria-pressed=true]::after']) assert.match(rule(rs, sel), /height:var\(--tt-bar\)/, sel);
+  assert.match(rule(rs, '.match .pr-pill'), /border-radius:0/);
+  assert.match(html, /research\/research\.js\?v=research-20261204a/);
+  console.log('timetable, Research Area: ok');
 }

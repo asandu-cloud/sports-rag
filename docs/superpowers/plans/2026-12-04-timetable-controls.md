@@ -52,5 +52,5 @@ control keeps its class and its JS and is restyled in its own stylesheet.
 | 1 Shared day strip | Done | 1adb0e2, done | test_timetable_web.js ok; 27/27 JS files |
 | 2 Matchday and Best Bets | Done | d1abbad, done | test_timetable_web.js Matchday block; 27/27 JS files |
 | 3 Fixtures | Done | 0bf7e9d, done | test_timetable_web.js Fixtures block; 27/27 JS files |
-| 4 Research Area | In progress | | |
+| 4 Research Area | Done | 5456d10, done | test_timetable_web.js Research Area block; 27/27 JS files |
 | 5 Tracked | Not started | | |
