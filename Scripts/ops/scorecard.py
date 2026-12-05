@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 import time
 
+from Scripts.data_platform.services import runner_guard
 from Scripts.ops.odds_archive import ROOT
 
 OUT_DIR = ROOT / "Research/scorecards"
@@ -61,6 +62,8 @@ def main(argv=None):
     parser.add_argument("--method", choices=sorted(METHOD_VERSIONS), default=MEASUREMENT_METHOD)
     parser.add_argument("--notify", action="store_true", help="send the headline to the owner's chat")
     args = parser.parse_args(argv)
+    if args.notify and runner_guard.stop("scorecard"):  # D115: the runner sends the weekly scorecard
+        return 0
     from Scripts.data_platform.scorecard import build, markdown
     rows, boundary = read_rows(wait=args.notify)
     card = build(rows, as_of=args.as_of, resamples=args.resamples, after_recommendation_id=boundary,

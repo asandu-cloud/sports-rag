@@ -17,8 +17,9 @@ backup API.
 Include how difficult moving will be, estimated cost per month for now (lets not use the best resources before we
 have real users, we can upgrade later)." Decision D115 in `docs/rework-tracker.md`.
 
-**Status:** The owner chose on 6 Dec (section 5): fast track, switch on Tue 8 Dec if Monday's checks on the server
-pass. Tasks 3, 1 and the switch runbook come first; tasks 2, 4 and 10 follow in the week after the switch.
+**Status:** The owner chose on 6 Dec (section 5): fast track. The switch comes when the server is ready and Monday's
+checks on it pass (corrected 6 Dec; first planned for Tue 8 Dec). Tasks 3 and 1 and the switch runbook are done
+(merged 6 Dec); tasks 2, 4 and 10 follow this week.
 
 ---
 
@@ -155,7 +156,7 @@ Still well under €50 a month.
 
 1. **Provider: OVHcloud VPS-3** (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, an EU location. Hetzner is not
    available. The owner is buying it.
-2. **The switch: Tue 8 Dec in the morning**, only if Monday's checks on the server pass (the full suite, the golden
+2. **The switch: when the server is ready and Monday's checks on it pass** (corrected 6 Dec; first Tue 8 Dec) (the full suite, the golden
    check unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest, so the switch
    shares no week with a stage.
 3. **phase6-shadow: stopped.** The orchestrator booted it out on the Mac on 6 Dec and moved its plist to
@@ -238,7 +239,7 @@ The questions as first asked (17 Nov) are kept below for the record.
 | Task | What | Status | Start | Done | Tests |
 |---|---|---|---|---|---|
 | 1 | No Mac home folder in the old scripts | Done | 7691448 | see git log | 2 new; suite 3,504 passed, golden unchanged |
-| 2 | One runner at a time | Not started | | | |
+| 2 | One runner at a time | Done | 46020e3 | see git log | 16 new; suite 3,520 passed, golden unchanged |
 | 3 | Server files: timers, install and deploy scripts | Done | 7b98d47 | see git log | 25 new; suite 3,502 passed, golden unchanged |
 | 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
 | 5 | Owner: the server, SSH key, Tailscale | Not started | | | |

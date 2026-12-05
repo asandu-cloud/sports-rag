@@ -10,8 +10,14 @@ behind it is `docs/superpowers/plans/2026-11-17-always-on-server.md`.
 - Read `platform.db` only inside `data_access()`, and never while the refresh runs. On the Mac, check with
   `ps aux | grep "[d]ata_platform refresh-season"`. On the server, check with
   `systemctl is-active spix-daily-data-refresh.service`.
-- **One runner.** The jobs run on the Mac or on the server, never on both at once. Until task 2's guard exists, that
-  rests on the boot-outs in step 5.
+- **One runner.** The jobs run on the Mac or on the server, never on both at once.
+  - `Index/runner-host` names the one machine that runs them (task 2). On any other machine, each scheduled job, the
+    poller and the bet tracker print "not the runner" and stop before any work.
+  - Each machine has its own marker. Every `rsync` below leaves it out.
+  - Check a machine with `PYTHONPATH=. .venv/bin/python -m Scripts.data_platform.services.runner_guard`. It prints
+    the machine's short name and whether it runs the jobs.
+  - The Telegram bot has no guard. Stop it by hand on the machine that hands over. Telegram also refuses a second
+    bot reading updates with the same token.
 
 **What is in this folder**
 
@@ -127,6 +133,7 @@ no staging folder, because a second copy would nearly fill the disk. The jobs ke
    rsync -a --partial --info=progress2 "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
+     --exclude runner-host \
      --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
      --exclude platform.pre_phase0_backup.db --exclude platform-seed.db \
      Index/ ubuntu@<server>:/srv/spix/Index/
@@ -157,20 +164,27 @@ no staging folder, because a second copy would nearly fill the disk. The jobs ke
      page, the Research Area, Best Bets and `/api/health/platform`. The data is the copy's.
    - Then `sudo systemctl stop spix-website`. Nothing on the server has called an API.
 
-## 4. The switch (Mon 7 Dec, mid-morning)
+## 4. The switch
 
-**When:** after the Mac's daily refresh and the 08:00 scorecard, with no covered match kicking off within 3 hours.
+**When:** once the server is ready and Monday's checks (section 3) pass. In the morning, after the Mac's daily refresh and the 08:00 scorecard, with no covered match kicking off within 3 hours.
 The site is down from step 1 to step 4, about 30–60 minutes.
 
 1. **Stop everything on the Mac.**
    - For each of the 10 plists (the website and 9 jobs):
      `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
-   - Move the plists to `Index/launchd-backup/2026-12-07/`, so they don't load again at login.
+   - Move the plists to `Index/launchd-backup/<date>/`, so they don't load again at login.
    - Stop the hand-run poller and bot.
    - Check that nothing is left:
      `ps aux | grep -E "[S]cripts\.(data_platform|ops|web_app)|[w]eb_app\.telegram_bot|[u]vicorn"`. Expected:
      nothing.
    - Check there is no hot journal: `ls ~/Desktop/Betting_RAG/Index/platform.db-journal` should find no file.
+   - **Mark the Mac.** Write the server's short name into the Mac's marker, so a job loaded by mistake does nothing:
+     ```
+     ssh ubuntu@<server> hostname -s          # the server's short name
+     echo <server-short-name> > ~/Desktop/Betting_RAG/Index/runner-host
+     cd ~/Desktop/Betting_RAG && PYTHONPATH=. .venv/bin/python -m Scripts.data_platform.services.runner_guard
+     ```
+     Expected: "<mac> does not run the scheduled jobs".
 2. **The final copy.** It sends only the changes. Chroma has not changed, so it is not sent again.
    ```
    cd ~/Desktop/Betting_RAG
@@ -179,6 +193,7 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    rsync -a --partial --info=progress2 "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
+     --exclude runner-host \
      --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
      --exclude platform.pre_phase0_backup.db \
      Index/ ubuntu@<server>:/srv/spix/Index/
@@ -189,8 +204,11 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    - The SQLite side files (`-wal`, `-shm`) travel with their databases. With every writer stopped, they are
      complete.
    - Leave the Mac's gate files behind (`platform.db.*`). The server makes its own.
-3. **Start the server.**
+3. **Start the server.** First mark it as the runner, then start everything:
    ```
+   sudo -u spix sh -c 'hostname -s > /srv/spix/Index/runner-host'
+   cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.data_platform.services.runner_guard
+   # expected: "<server> runs the scheduled jobs"
    sudo systemctl enable --now spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
    sudo systemctl enable --now spix-daily-data-refresh.timer spix-match-read-worker.timer \
      spix-prediction-measurement.timer spix-fixture-schedule.timer spix-odds-archive.timer \
@@ -213,24 +231,30 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    sudo systemctl disable --now 'spix-*.timer'
    sudo systemctl disable --now spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
    ```
-   Wait until `systemctl list-units 'spix-*' --state=active` lists nothing.
+   Wait until `systemctl list-units 'spix-*' --state=active` lists nothing. Then point the server's marker at the
+   Mac, so nothing there runs again by mistake:
+   `echo <mac-short-name> | sudo -u spix tee /srv/spix/Index/runner-host`. The Mac's short name is what `runner_guard`
+   printed on the Mac.
 2. **Bring the server's data back,** so nothing written there is lost: `platform.db`, `live_feed.db`,
    `bet_tracker.db`, `telegram_bot.db`, `owner_dashboard.db`, `home_wins.json`, `odds_archive/`, `oddspapi/`,
    `raw_archive/` and `ops-alerts/`. Run on the Mac, with the Mac's jobs still stopped:
    ```
    cd ~/Desktop/Betting_RAG
    rsync -a --partial --info=progress2 --rsync-path='sudo -u spix rsync' \
-     --exclude logs --exclude chroma --exclude 'platform.db.*' ubuntu@<server>:/srv/spix/Index/ Index/
+     --exclude logs --exclude chroma --exclude runner-host --exclude 'platform.db.*' \
+     ubuntu@<server>:/srv/spix/Index/ Index/
    sqlite3 -readonly Index/platform.db "PRAGMA quick_check"
    ```
    Expected: `ok`.
-3. **Put the Mac back.** Move the plists from `Index/launchd-backup/2026-12-07/` to `~/Library/LaunchAgents/`, then
-   load each with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`. Start the
-   poller and the bot by hand as before.
+3. **Put the Mac back.**
+   - Remove its marker: `rm ~/Desktop/Betting_RAG/Index/runner-host`. Then check that `runner_guard` says the Mac
+     runs the jobs.
+   - Move the plists from `Index/launchd-backup/<date>/` to `~/Library/LaunchAgents/`, then
+     load each with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
+   - Start the poller and the bot by hand as before.
 
 ## Later
 
-- **Task 2:** the one-runner guard (`Index/runner-host`).
 - **Task 4:** the nightly copy and the Mac's copy for development.
 - **Task 10:** push-to-deploy from the `production` branch. Until then, a release on the server is:
 

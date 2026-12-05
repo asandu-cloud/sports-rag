@@ -1087,10 +1087,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# The scheduled jobs and the live poller: on a machine Index/runner-host does not name, they stop before any work.
+SCHEDULED = frozenset({"refresh-season", "match-read-cycle", "measurement-cycle", "sync-schedule", "fixtures-live",
+                       "bet-tracker"})
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     _setup_logging(getattr(args, "verbose", False))
+    if args.command in SCHEDULED and not getattr(args, "dry_run", False):
+        from .services import runner_guard
+        if runner_guard.stop(args.command):  # D115: another machine runs the jobs
+            return 0
     # All supported ingestion entry points share a gate with the scheduled
     # Match Read worker. The full refresh retains it across child commands.
     writes = {"refresh-season", "refresh", "sync-schedule", "bootstrap", "build-features",

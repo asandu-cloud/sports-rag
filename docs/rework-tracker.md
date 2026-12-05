@@ -3690,7 +3690,8 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **phase6-shadow:** stopped. The orchestrator booted it out on the Mac and moved its plist to
   `Index/launchd-backup/2026-12-06/`. No server unit.
 - **Owner dashboard (8300):** a service on the server, reached through Tailscale only.
-- **The switch:** Tue 8 Dec in the morning, only if Monday's checks on the server pass (the suite, the golden check
+- **The switch:** when the server is ready and Monday's checks on it pass (corrected 6 Dec; first planned for Tue
+  8 Dec) (the suite, the golden check
   unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest.
 - **Push-to-deploy:** a GitHub Action on a new `production` branch, which moves only on the owner's OK (new task 10).
 - **Order:** tasks 3 and 1 and the switch runbook before the switch; tasks 2, 4 and 10 the week after.
@@ -3725,6 +3726,22 @@ the next stage, the phase6-shadow job, and where the owner tools run.
   (`DOCUMENT_STORE=chroma`): 18 to 43 `chroma_get` calls per read in the 5 Dec logs. D81 was right that nothing
   writes to it since 9 Nov, but not that nothing reads it. The plan kept Chroma (19 GB) on the Mac, so the server
   needs a copy. It is frozen, so one copy is enough.
+
+*Task 2 done (6 Dec; backend):*
+- **`Index/runner-host`** names the one machine that runs the jobs (`services/runner_guard.py`). On any other machine
+  these stop with one line, "not the runner: <host>", and exit 0 before any API call, write or alert:
+  - the 6 CLI jobs: `refresh-season`, `match-read-cycle`, `measurement-cycle`, `sync-schedule`, `fixtures-live` and
+    `bet-tracker`;
+  - `odds_archive --execute`, `true_close`, `bookmaker_coverage` and `scorecard --notify`.
+- **No marker** keeps today's behaviour. **An empty or unreadable marker** stops the jobs.
+- **Names.** A Mac goes by its LocalHostName (`sandus-macbook-pro-2`), because its network name is a DHCP address
+  ("192…"). The server goes by `hostname -s`. `python -m Scripts.data_platform.services.runner_guard` says whether
+  this machine runs the jobs.
+- **The runbook** writes the markers at the switch and on the way back, and every `rsync` leaves them out.
+- **Not guarded:** the Telegram bot (cyber's code). Telegram refuses a second reader on the same token, and the
+  runbook stops it by hand.
+- **Tests** never read the real marker (`SPIX_RUNNER_HOST_FILE` in conftest). 16 tests; suite 3,520 passed; golden
+  check unchanged.
 
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into

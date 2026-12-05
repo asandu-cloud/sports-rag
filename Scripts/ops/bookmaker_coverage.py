@@ -23,6 +23,7 @@ from pathlib import Path
 import sqlite3
 import statistics
 
+from Scripts.data_platform.services import runner_guard
 from Scripts.ops.odds_archive import ROOT, parse_time
 
 HORIZON = timedelta(hours=48)
@@ -144,6 +145,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--days", type=int, default=8, help="days of history to keep (the window needs 7)")
     args = parser.parse_args(argv)
+    if runner_guard.stop("bookmaker_coverage"):  # D115: another machine runs the jobs
+        return 0
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env")
     report = run(days_back=args.days)
