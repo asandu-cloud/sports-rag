@@ -1,0 +1,12 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# 04:30 Bucharest time, well before the daily refresh; a night missed while the server was off runs at boot.
+[Unit]
+Description=Spix timer: the nightly copy of platform.db
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Europe/Bucharest
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

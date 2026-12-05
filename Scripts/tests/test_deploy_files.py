@@ -12,8 +12,8 @@ DEPLOY = ROOT / "deploy"
 UNITS = DEPLOY / "systemd"
 PY = "/srv/spix/.venv/bin/python"
 
-# Today's launchd jobs (plan section 2, checked against ~/Library/LaunchAgents on 6 Dec): command after the
-# interpreter, and when it runs. phase6-shadow was stopped by the owner (6 Dec) and has no unit.
+# Today's launchd jobs (plan section 2, checked against ~/Library/LaunchAgents on 6 Dec), plus the server's nightly
+# copy: command after the interpreter, and when it runs. phase6-shadow was stopped by the owner (6 Dec) and has no unit.
 JOBS = {
     "daily-data-refresh": ("-m Scripts.data_platform refresh-season --include-europe --if-due", "*-*-* *:15:00"),
     "match-read-worker": ("-m Scripts.data_platform match-read-cycle --once --mode website", 600),
@@ -24,6 +24,7 @@ JOBS = {
     "true-close": ("-B -m Scripts.ops.true_close", "*-*-* *:30:00"),
     "bookmaker-coverage": ("-B -m Scripts.ops.bookmaker_coverage", "*-*-* 09,13,17,21:45:00"),
     "scorecard": ("-B -m Scripts.ops.scorecard --notify", "Mon *-*-* 08:00:00"),
+    "backup": ("-B -m Scripts.ops.platform_backup", "*-*-* 04:30:00"),  # new on the server (task 4)
 }
 SERVICES = {  # always running: restart policy and the command after the interpreter
     "website": ("always", "-B -m uvicorn Scripts.web_app.api:app --host 0.0.0.0 --port 8000"),
