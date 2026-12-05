@@ -236,7 +236,7 @@ The questions as first asked (17 Nov) are kept below for the record.
 
 | Task | What | Status | Start | Done | Tests |
 |---|---|---|---|---|---|
-| 1 | No Mac home folder in the old scripts | Not started | | | |
+| 1 | No Mac home folder in the old scripts | In progress | 6 Dec | | |
 | 2 | One runner at a time | Not started | | | |
 | 3 | Server files: timers, install and deploy scripts | Done | 7b98d47 | see git log | 25 new; suite 3,502 passed, golden unchanged |
 | 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
