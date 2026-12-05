@@ -3775,6 +3775,8 @@ the next stage, the phase6-shadow job, and where the owner tools run.
   Steps are in `deploy/README.md` section 7.
 - **Checks:** 9 new tests, 6 of them running `deploy.sh` on a scratch clone with stubbed `systemctl`, `sudo` and
   `uv`. Suite 3,537 passed; golden check unchanged.
+- **Pinned (6 Dec, orchestrator's suggestion):** the workflow uses `tailscale/github-action` at commit `6cae46e`
+  (v3.3.0, where the `v3` tag pointed that day). A moved tag can no longer change what runs with the deploy key.
 
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
