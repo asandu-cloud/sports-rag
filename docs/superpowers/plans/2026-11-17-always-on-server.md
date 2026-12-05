@@ -239,7 +239,7 @@ The questions as first asked (17 Nov) are kept below for the record.
 | Task | What | Status | Start | Done | Tests |
 |---|---|---|---|---|---|
 | 1 | No Mac home folder in the old scripts | Done | 7691448 | see git log | 2 new; suite 3,504 passed, golden unchanged |
-| 2 | One runner at a time | In progress | 6 Dec | | |
+| 2 | One runner at a time | Done | 46020e3 | see git log | 16 new; suite 3,520 passed, golden unchanged |
 | 3 | Server files: timers, install and deploy scripts | Done | 7b98d47 | see git log | 25 new; suite 3,502 passed, golden unchanged |
 | 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
 | 5 | Owner: the server, SSH key, Tailscale | Not started | | | |

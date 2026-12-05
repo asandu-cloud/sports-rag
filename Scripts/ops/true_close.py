@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 
+from Scripts.data_platform.services import runner_guard
 from Scripts.ops.odds_archive import ROOT
 
 
@@ -38,6 +39,8 @@ def main(argv=None):
     parser.add_argument("--reserve", type=int, default=40, help="billable requests left unused each month")
     parser.add_argument("--recapture", nargs="+", default=(), metavar="FIXTURE_ID", help="replace these fixtures' records")
     args = parser.parse_args(argv)
+    if runner_guard.stop("true_close"):  # D115: another machine runs the jobs
+        return 0
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env")
     key = os.environ.get("ODDSPAPI_API_KEY")

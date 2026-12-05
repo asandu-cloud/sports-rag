@@ -24,6 +24,7 @@ import uuid
 
 import requests
 
+from Scripts.data_platform.services import runner_guard
 from Scripts.rag_ingest.odds_provider import LEAGUE_TO_API_ID, api_football_season_for_date
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -484,6 +485,8 @@ def main(argv=None):
     parser.add_argument("--near-kickoff-hours", type=float,
                         help="Only capture league-dates with a fixture kicking off within this many hours")
     args = parser.parse_args(argv)
+    if args.execute and runner_guard.stop("odds_archive"):  # D115: another machine runs the jobs
+        return 0
     try:
         settings = config(args.leagues, args.days_ahead, args.max_requests, args.daily_budget, args.reserve, args.rpm,
                           args.near_kickoff_hours)
