@@ -1,0 +1,21 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# The SpixTracker Telegram bot (D143). The token comes from .env, which the app reads itself.
+# Its log lines pass through Scripts.ops.redacted_log, which takes out apiKey= values and bot tokens.
+[Unit]
+Description=Spix: the SpixTracker Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+Environment=PYTHONPATH=/srv/spix/Scripts
+ExecStart=/srv/spix/.venv/bin/python -m Scripts.ops.redacted_log telegram-bot -- /srv/spix/.venv/bin/python -m web_app.telegram_bot
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

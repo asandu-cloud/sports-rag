@@ -17,7 +17,8 @@ backup API.
 Include how difficult moving will be, estimated cost per month for now (lets not use the best resources before we
 have real users, we can upgrade later)." Decision D115 in `docs/rework-tracker.md`.
 
-**Status:** Waiting for the owner's choices (section 5). No code has changed.
+**Status:** The owner chose on 6 Dec (section 5): fast track, switch on Tue 8 Dec if Monday's checks on the server
+pass. Tasks 3, 1 and the switch runbook come first; tasks 2, 4 and 10 follow in the week after the switch.
 
 ---
 
@@ -82,7 +83,8 @@ have real users, we can upgrade later)." Decision D115 in `docs/rework-tracker.m
     `ops-alerts`, `bookmaker_coverage`, `golden`.
 
 **Data that stays on the Mac: about 37 GB**
-- `chroma` (19 GB): nothing running reads it (D81).
+- ~~`chroma` (19 GB): nothing running reads it (D81).~~ **Corrected 6 Dec:** the Match Reads worker reads it
+  (`DOCUMENT_STORE=chroma`), so it moves to the server once (`deploy/README.md`, section 2). Nothing writes to it.
 - Research data: `prediction_experiments` 15 GB, `history_staging` 2.1 GB, `research_environments`, the
   `game_read_*` files.
 - The two old copies of `platform.db`, and `Research/` (5.6 GB).
@@ -149,6 +151,29 @@ Still well under €50 a month.
 
 ## 5. Decisions for the owner
 
+**Decided by the owner on 6 Dec** (relayed by the orchestrator):
+
+1. **Provider: OVHcloud VPS-3** (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, an EU location. Hetzner is not
+   available. The owner is buying it.
+2. **The switch: Tue 8 Dec in the morning**, only if Monday's checks on the server pass (the full suite, the golden
+   check unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest, so the switch
+   shares no week with a stage.
+3. **phase6-shadow: stopped.** The orchestrator booted it out on the Mac on 6 Dec and moved its plist to
+   `Index/launchd-backup/2026-12-06/`. It gets no server unit, so 9 scheduled jobs and the website move.
+4. **The owner dashboard (8300) runs on the server** as a service, reached through Tailscale only. Stats questions
+   (8400) were not decided; it stays on the Mac for now.
+5. **Three more long-running services on the server**, each restarted on failure: `fixtures-live` (which also runs
+   the bet tracker, D144), the Telegram bot (D143) and the owner dashboard. Their switches and the bot token are
+   already set in `.env`, so the copied `.env` carries them; no unit sets a switch.
+6. **Push-to-deploy, as Render does** (new task 10): a GitHub Action deploys on a push to a new `production` branch,
+   which moves only on the owner's OK.
+
+**Order of work.** Before the switch (by Mon midday): task 3, task 1 and the switch runbook (`deploy/README.md`).
+After the switch, the same week: task 2 (until then the orchestrator boots out every Mac job by hand), task 4 and
+task 10.
+
+The questions as first asked (17 Nov) are kept below for the record.
+
 1. **Provider.** OVHcloud VPS-2 (recommended: cheapest, daily backup included, can be ordered now), Netcup VPS 1000
    (more disk, about €5 more a month), or Hetzner CX33 if its console offers it.
 2. **The switch date against the next engine stage.** The earliest next stage is Tue 24 Nov.
@@ -212,15 +237,16 @@ Still well under €50 a month.
 
 | Task | What | Status | Start | Done | Tests |
 |---|---|---|---|---|---|
-| 1 | No Mac home folder in the old scripts | Not started | | | |
+| 1 | No Mac home folder in the old scripts | Done | 7691448 | see git log | 2 new; suite 3,504 passed, golden unchanged |
 | 2 | One runner at a time | Not started | | | |
-| 3 | Server files: timers, install and deploy scripts | Not started | | | |
+| 3 | Server files: timers, install and deploy scripts | Done | 7b98d47 | see git log | 25 new; suite 3,502 passed, golden unchanged |
 | 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
 | 5 | Owner: the server, SSH key, Tailscale | Not started | | | |
 | 6 | Install on the server; tests and golden check there | Not started | | | |
 | 7 | Seed the data; the website on the server, no jobs | Not started | | | |
 | 8 | The switch | Not started | | | |
 | 9 | The first week, then the docs | Not started | | | |
+| 10 | Push-to-deploy from a `production` branch | Not started | | | |
 
 ---
 
@@ -322,6 +348,20 @@ Still well under €50 a month.
 - [ ] **Step 3: Write the files.**
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Commit.**
+
+**Done 6 Dec — what changed against the steps above:**
+- 13 units, not 11:
+  - phase6-shadow is gone;
+  - `fixtures-live`, the Telegram bot and the owner dashboard are long-running services with `Restart=on-failure`.
+- **The poller and the bot** write their logs through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values
+  and bot tokens.
+- **The owner dashboard** gained `--host`. Its unit passes `tailscale ip -4`. It answers only to that address, the
+  machine's name and its MagicDNS name, and ufw opens 8300 on `tailscale0` only.
+- **`requirements.txt` was missing 35 packages the Mac runs** (fastapi, starlette, stripe, lightgbm, pytest and
+  more). It now pins the Mac venv's exact set, and a test keeps it in step.
+- **`deploy.sh` moved to task 10** (push-to-deploy). `install.sh` closes public SSH only with `--close-public-ssh`,
+  once the operator is connected over Tailscale.
+- **The switch runbook** is `deploy/README.md`.
 
 ### Task 4: Nightly copy of `platform.db` and the Mac's copy
 

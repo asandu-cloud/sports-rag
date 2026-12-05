@@ -108,3 +108,23 @@ def test_the_server_binds_localhost_only_and_refuses_other_sites(conn):
     assert seen == {"page": 200, "rebinding": 403, "other site": 403, "updates before": [],
                     "update": (303, "/history?day=2026-11-03"), "off-site back": "/"}
     assert updates == [1, 1]
+
+
+def test_a_tailnet_bind_answers_only_to_this_machine_s_own_names():
+    here = lambda header: server.addressed_here(header, "100.101.102.103", 8300, machine="spix-1")  # noqa: E731
+    for name in ("100.101.102.103:8300", "spix-1:8300", "spix-1.tail1234.ts.net:8300", "127.0.0.1:8300",
+                 "localhost:8300"):
+        assert here(name), name
+    for name in (None, "", "evil.example:8300", "spix-1.evil.example:8300", "other.tail1234.ts.net:8300",
+                 "100.101.102.104:8300", "spix-1:8000", "100.101.102.103"):
+        assert not here(name), name
+    loopback = lambda header: server.addressed_here(header, "127.0.0.1", 8300, machine="spix-1")  # noqa: E731
+    assert loopback("127.0.0.1:8300") and not loopback("spix-1:8300")  # on the Mac, as before
+
+
+def test_an_empty_bind_address_is_refused_before_anything_starts(tmp_path, capsys):
+    # On the server the unit passes `tailscale ip -4`; empty while Tailscale is down, so the service fails and retries
+    with pytest.raises(SystemExit) as stop:
+        server.main(["--host", "", "--no-update", "--db", str(tmp_path / "d.db")])
+    assert stop.value.code == 2 and not (tmp_path / "d.db").exists()
+    assert "no address to listen on" in capsys.readouterr().err

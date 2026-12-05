@@ -7,13 +7,16 @@ import sys
 # Allow importing from the Premier_League directory
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "Premier_League"))
 from Prem_player_profile import load_player_fixtures, aggregate_player_profiles, write_outputs
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
 
 
 def parse_args():
     p = argparse.ArgumentParser(description="Aggregate LaLiga player profiles.")
     p.add_argument(
         "--input",
-        default="/Users/sanduandrei/Desktop/Betting_RAG/Output/LaLiga_feature_engineering/player_engineered_features_2025.json",
+        default=str(ROOT / "Output/LaLiga_feature_engineering/player_engineered_features_2025.json"),
         help="Path to player_engineered_features_YYYY.json",
     )
     p.add_argument("--outdir", default=None, help="Output directory (defaults to input file's directory).")

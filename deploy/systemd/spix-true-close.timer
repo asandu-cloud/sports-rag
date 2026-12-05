@@ -1,0 +1,12 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Today's launchd times, in Bucharest time; a run missed while the server was off runs at boot.
+[Unit]
+Description=Spix timer: the true close (OddsPapi, finished matches)
+
+[Timer]
+OnCalendar=*-*-* *:30:00 Europe/Bucharest
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

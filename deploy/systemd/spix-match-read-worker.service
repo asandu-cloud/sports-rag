@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.match-read-worker; started by spix-match-read-worker.timer.
+[Unit]
+Description=Spix: one Match Reads cycle for the website
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -m Scripts.data_platform match-read-cycle --once --mode website
+StandardOutput=append:/srv/spix/Index/logs/match-read-worker.stdout.log
+StandardError=append:/srv/spix/Index/logs/match-read-worker.stderr.log

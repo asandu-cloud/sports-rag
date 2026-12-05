@@ -3685,6 +3685,47 @@ resources until there are real users: `docs/superpowers/plans/2026-11-17-always-
 *Status:* not started; no code changed. Waiting for the owner's four choices: the provider, the switch week against
 the next stage, the phase6-shadow job, and where the owner tools run.
 
+*The owner's decisions (6 Dec, relayed by the orchestrator; plan section 5):*
+- **Provider:** OVHcloud VPS-3 (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, EU. Hetzner is not available.
+- **phase6-shadow:** stopped. The orchestrator booted it out on the Mac and moved its plist to
+  `Index/launchd-backup/2026-12-06/`. No server unit.
+- **Owner dashboard (8300):** a service on the server, reached through Tailscale only.
+- **The switch:** Tue 8 Dec in the morning, only if Monday's checks on the server pass (the suite, the golden check
+  unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest.
+- **Push-to-deploy:** a GitHub Action on a new `production` branch, which moves only on the owner's OK (new task 10).
+- **Order:** tasks 3 and 1 and the switch runbook before the switch; tasks 2, 4 and 10 the week after.
+
+*Task 3 done (6 Dec; backend):*
+- **`deploy/`:** systemd units for the website, the 9 jobs (timers at the Mac's Bucharest times, `Persistent=true` on
+  the calendar ones) and the 3 long-running services: `fixtures-live`, the Telegram bot and the owner dashboard.
+  Also `install.sh`, logrotate, and the switch runbook `deploy/README.md`.
+- **The poller's and the bot's logs** pass through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values
+  and bot tokens.
+- **The owner dashboard** gained `--host`. On the server it listens on the Tailscale address only.
+- **Found:** `requirements.txt` lacked 35 packages the Mac runs, among them fastapi, stripe and lightgbm. A server
+  built from it would not have started the website. It now pins the Mac venv's exact set, with a test.
+- **Checks:** 25 new tests; full suite 3,502 passed, 4 skipped; golden check "no changes across 54 fixtures".
+
+*Task 1 done (6 Dec; backend):*
+- **The fix.** The 36 old scripts build their paths from the repo root (`ROOT = Path(__file__).resolve().parents[N]`)
+  instead of `/Users/sanduandrei/Desktop/Betting_RAG`. Two tests check this. One reads the 54 old and new path
+  expressions with `ast`, never importing the scripts, and finds each points to the same place in the repo. Three
+  non-Python files still name the folder: two old `.txt` notes and the Mac-only `bet_tracker.plist.template`.
+- **The real check** is the next `legacy_model_refresh` on the Mac after the merge.
+- **What reads the legacy step's output, live:**
+  - **The referee profiles.** The step rebuilds `Index/referee_profiles.json` (`--build-referees`). The stats
+    model's referee modifier (`rag_cli_v2.get_referee_modifier`) reads it in every Match Read. Cards picks are priced
+    from Pinnacle (A5.4), so a stale file moves the stats model's cards figure, not a cards pick.
+  - **The Output files.** The step's features in `Output/` feed the `platform_feature_snapshots` stage in
+    `platform.db`.
+  - **Not live:** the document store the step loads (`Index/documents.sqlite3`), because `DOCUMENT_STORE=chroma`.
+
+  A failed legacy step no longer closes the board (D140), so it does not block the switch.
+- **Found: Chroma is read live.** The Match Reads worker reads team profiles from `Index/chroma`
+  (`DOCUMENT_STORE=chroma`): 18 to 43 `chroma_get` calls per read in the 5 Dec logs. D81 was right that nothing
+  writes to it since 9 Nov, but not that nothing reads it. The plan kept Chroma (19 GB) on the Mac, so the server
+  needs a copy. It is frozen, so one copy is enough.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`
@@ -5306,3 +5347,55 @@ Everything sits behind `SPIX_FIXTURES_TAB` (off). No published pick changes.
   8 events, picks lost/won/won; Spurs v Fulham with its preliminary read and three ungraded picks. One known limit:
   a finished match's verdicts are worked out again when the panel opens, so they can differ a little from the ones
   shown at kickoff. 11 route tests and 9 row and panel tests; suite 3,470 passed.
+
+**D146 — The true close is not refused: it has had nothing to measure since 22 Nov (4 Dec; backend, owner's request
+via the orchestrator).** The owner asked to fix the true-close job, thought to be refused by OddsPapi since 22 Nov, and
+to backfill the missed closing prices.
+- The job (`Scripts/ops/true_close.py`, hourly at :30) measures only published picks in the measured cohort, and
+  asks OddsPapi from kickoff + 2 hours (`DUE_AFTER`), never before kickoff. Every run since 22 Nov logged
+  `"due": 0`, no errors, with 245 requests left. Its last captures were on 22 Nov at 17:46 UTC.
+- No published pick has a kickoff after 22 Nov, because no Value pick has been published since the 18 Nov release
+  (D142). The 20–22 Nov picks all have a `final` true close (7, 24 and 5). Nothing was missed, so there is nothing to
+  backfill and no code to change. No OddsPapi request was made.
+- The 403 `RESTRICTED_ACCESS` is the price check's (D142), which asks before kickoff. The orchestrator's test on
+  4 Dec agrees: history for a finished match is still served, so the true close will work again as soon as a Value
+  pick is published.
+- What is not measured: Most likely picks have never had a true close (the job and the owner dashboard read only
+  published Value picks), and the selector's Value choices that failed the price check since 18 Nov were never stored
+  as picks. Measuring either would be a new measurement, the owner's call; neither changes published picks.
+- *Costed (4 Dec, owner asked via the orchestrator; read-only, no OddsPapi request, nothing built):*
+  - **Pinnacle's close for Most likely picks.** The owner dashboard has logged them since 9 Oct: 2,721 picks on 907
+    matches in 13 leagues, about 100–170 matches (250–500 picks) a week. Every market (corners, goals, spreads, BTTS,
+    result) is one the true close already reads. Going forward: about 56 counted fixture lists a month (13 leagues a
+    week), inside the free plan's 250 less the reserve of 40; about 450–700 uncounted history calls a month, one per
+    match for Pinnacle alone, about 10–15 minutes a week at the 5 s cooldown. Going back to 9 Oct would cost about 100
+    more lists, if OddsPapi still holds October, so it would be spread over two months. Build: about 3 tasks (a
+    Pinnacle-only close for the dashboard's rows kept in `owner_dashboard.db`, the hourly job running it, and the
+    dashboard showing the price shown against Pinnacle's fair close, by pick and by week). Free plan: yes.
+  - **Pinnacle's close for the Value choices that failed the price check.** Recoverable from the stored reads: each
+    keeps the choice's line, side, bookmaker, price, chance and, for most, OddsPapi's own match id. Since 18 Nov: 485
+    choices on 209 matches; 351 on 145 matches have been played (kickoffs 20 Nov to 3 Dec), and 292 of those carry the
+    match id, so they need no counted request. The other 59 need about 15–25 fixture lists. About 145 history calls,
+    about 12 minutes. A one-off study (about 1–2 tasks, a Research report) answers "would they have beaten Pinnacle's
+    close?" the way the scorecard does, with the caveat that some would have failed the price check for other
+    reasons anyway (D99: 23 of 61 lost the 2% edge before kickoff). Free plan: yes, if OddsPapi still holds 20 Nov.
+  - Neither changes a published pick or writes `platform.db`.
+- *Study run (5 Dec, owner's yes): the blocked Value choices against Pinnacle's close.* `Scripts/ops/blocked_value_study.py`
+  (7 tests), report in `Research/blocked-value-close-2026-12-05/`. 351 choices on 145 played matches (20 Nov–3 Dec),
+  each as the last blocked read before kickoff quoted it; 314 measured. 8 counted fixture lists (234 left this month)
+  and about 145 free history calls. OddsPapi still serves the history of finished matches back to 20 Nov.
+  - **Value at Pinnacle's close +2.7%** (range +1.8% to +3.6%, by match), 188 of 314 beating it; still chosen at the
+    last read +3.2% (178), dropped before kickoff +2.0% (136).
+  - **The market did not move toward them.** Against Pinnacle's real price at the moment of the read the same prices
+    were already +2.6%, and Pinnacle's chance moved −0.1 points by kickoff (−0.5 to +0.2; 100 toward, 89 away). So
+    the value is the soft bookmakers pricing above Pinnacle (Betano +7.1% at the read, Bet365 +5.1%, 1xBet +4.3%),
+    not Spix foreseeing a move. It is worth something only where that price was really on offer, which is what the
+    price check confirms; the study cannot (it needs the bookmakers' own pre-match histories).
+  - Where Spix quoted Pinnacle itself, the choices were −5.0% against Pinnacle's real price at the read: Spix's copy
+    of Pinnacle was out of date (A1.4), and the "value" was the stale copy.
+  - Won–lost on the full-time score (cards not graded): 109–148, 6 void, −17.7% at one unit a pick. Two weeks, so
+    noisy, but no sign of hidden profit.
+  - Reading for the paid-plan question: a paid plan would bring back the price check, and with it the choices whose
+    soft-bookmaker price was real. Whether enough were real is the open question; it could be answered by the
+    same study reading each choice's own bookmaker's history at the read (free history calls, about 25 minutes).
+    Nothing was published or changed; `platform.db` was only read.

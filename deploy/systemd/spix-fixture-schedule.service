@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.fixture-schedule; started by spix-fixture-schedule.timer.
+[Unit]
+Description=Spix: the fixture schedule sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -m Scripts.data_platform sync-schedule --days-ahead 35 --if-stale-hours 6
+StandardOutput=append:/srv/spix/Index/logs/fixture-schedule.stdout.log
+StandardError=append:/srv/spix/Index/logs/fixture-schedule.stderr.log

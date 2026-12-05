@@ -1,0 +1,244 @@
+# Spix on the server: the switch runbook (tracker D115)
+
+How to install the server, seed its data, switch production over from the Mac, and go back if needed. The plan
+behind it is `docs/superpowers/plans/2026-11-17-always-on-server.md`.
+
+**Rules that hold throughout**
+- Claude never reads `.env`. The owner copies it.
+- Never print keys or Telegram URLs. Pipe every log read through the redaction in the next line:
+  `sed -E 's/(apiKey=)[^&[:space:]]+/\1<redacted>/g; s/bot[0-9]+:[A-Za-z0-9_-]+/bot<token>/g'`.
+- Read `platform.db` only inside `data_access()`, and never while the refresh runs. On the Mac, check with
+  `ps aux | grep "[d]ata_platform refresh-season"`. On the server, check with
+  `systemctl is-active spix-daily-data-refresh.service`.
+- **One runner.** The jobs run on the Mac or on the server, never on both at once. Until task 2's guard exists, that
+  rests on the boot-outs in step 5.
+
+**What is in this folder**
+
+| File | What it is |
+|---|---|
+| `install.sh` | Sets up Ubuntu 24.04. Safe to run more than once, and never enables a unit. |
+| `systemd/spix-website.service` | The website on port 8000. Restarts always. |
+| `systemd/spix-<job>.service` and `.timer` | The 9 scheduled jobs, at the Mac's Bucharest times. |
+| `systemd/spix-fixtures-live.service` | The Fixtures tab's live poller. It also runs the bet tracker. Restarts on failure. |
+| `systemd/spix-telegram-bot.service` | The SpixTracker bot. Restarts on failure. |
+| `systemd/spix-owner-dashboard.service` | The owner dashboard on the server's Tailscale address, port 8300. Restarts on failure. |
+| `logrotate/spix` | Rotates `Index/logs/*.log` weekly and keeps 8 weeks. |
+
+- **Logs** go where launchd put them: `/srv/spix/Index/logs/<job>.stdout.log` and `.stderr.log`.
+  - The poller's and the bot's lines pass through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values and
+    bot tokens before writing.
+  - The systemd journal has the start and stop lines: `journalctl -u spix-<job>`.
+- **No unit sets a switch or an `EnvironmentFile`.** The app reads `.env` itself, as on the Mac.
+
+Below, `<server>` is the server's Tailscale name and `<ip>` its public address.
+
+## 1. Install (Sun 6 Dec evening)
+
+The owner has done task 5: the server is ordered, their SSH key is on it, and Tailscale is installed on the Mac.
+
+1. **Tailscale on the server** (the owner, because it needs their login). The `ubuntu` user also needs sudo without a
+   password, which is OVH's default; the copies below rely on it.
+   ```
+   ssh ubuntu@<ip>
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+   From here on, connect with `ssh ubuntu@<server>`.
+2. **First run of the install script.**
+   ```
+   scp deploy/install.sh ubuntu@<server>:
+   ssh ubuntu@<server> sudo bash install.sh
+   ```
+   It sets up the following:
+   - the packages and the `Europe/Bucharest` time zone;
+   - daily security upgrades;
+   - user `spix` and `/srv/spix`;
+   - uv and Python 3.13;
+   - the firewall: nothing comes in, except SSH, 8000 and 8300 on `tailscale0`. Public SSH stays open until step 4.
+
+   It ends by printing the `spix` user's public deploy key. The public half is not a secret.
+3. **The deploy key and the clone.**
+   - The owner adds the key on GitHub: `asandu-cloud/sports-rag` → Settings → Deploy keys, read only.
+   - Then clone and run the script again. The second run builds the venv from `requirements.txt` (exact versions
+     from the Mac), creates the log files, and installs logrotate and the units. It enables none of them.
+   ```
+   ssh ubuntu@<server> 'sudo -u spix git clone --branch main git@github.com:asandu-cloud/sports-rag.git /srv/spix'
+   ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh
+   ```
+4. **Close public SSH.** Connected over Tailscale, run:
+   ```
+   ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh --close-public-ssh
+   sudo ufw status verbose        # on the server: 22, 8000 and 8300 on tailscale0 only
+   ```
+5. **`.env` (the owner).** Claude does not read it.
+   ```
+   scp ~/Desktop/Betting_RAG/.env ubuntu@<server>:/tmp/spix.env
+   ssh ubuntu@<server> 'sudo install -o spix -g spix -m 600 /tmp/spix.env /srv/spix/.env && rm /tmp/spix.env'
+   ```
+6. **Check the switches match the Mac's.** Compare values only, never the file. Run on each machine and compare:
+   ```
+   cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -c \
+     "from Scripts.rag_ingest.core.engine_switches import snapshot; print(snapshot())"
+   ```
+
+## 2. Seed the data (after step 1, outside refresh hours)
+
+**What the server needs:** about 40 GB of the Mac's live data, which leaves room on the 100 GB disk:
+- `platform.db` (13 GB);
+- `Index/chroma` (19 GB). The Match Reads worker reads team profiles from it (`DOCUMENT_STORE=chroma`). Nothing has
+  written to it since 9 Nov (D81), so one copy is enough;
+- the rest of `Index/` without the research data (about 6 GB);
+- `Output/` (1 GB).
+
+**How it travels.** Every copy goes straight into `/srv/spix` as `spix` (`--rsync-path="sudo -u spix rsync"`). There is
+no staging folder, because a second copy would nearly fill the disk. The jobs keep running on the Mac meanwhile, so
+`platform.db` is copied in two steps:
+- **now:** a consistent copy, a few minutes old by the time it arrives, which is fine for the checks;
+- **at the switch:** a final `rsync` with every Mac job stopped, which sends only the changed blocks.
+
+1. **A consistent copy of `platform.db` on the Mac.**
+   - Check that no refresh runs (see the rules above).
+   - Pause the jobs that write: boot out `prediction-measurement`, `match-read-worker`, `odds-archive`,
+     `odds-archive-near-kickoff`, `fixture-schedule` and `true-close` with
+     `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`. The website only reads, so
+     it stays up.
+   - Copy, inside the gate (2–3 minutes for 13 GB; the Mac has about 27 GB free):
+     ```
+     cd ~/Desktop/Betting_RAG && PYTHONPATH=. .venv/bin/python - <<'EOF'
+     import sqlite3
+     from Scripts.data_platform.services.refresh_coordination import data_access
+     with data_access():
+         src = sqlite3.connect("file:Index/platform.db?mode=ro", uri=True)
+         dst = sqlite3.connect("Index/platform-seed.db")
+         src.backup(dst)
+         print(dst.execute("PRAGMA quick_check").fetchone()[0])
+         dst.close(); src.close()
+     EOF
+     ```
+     Expected: `ok`.
+   - Load the six jobs again: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
+2. **Send it, and the rest** (about 40 GB: roughly 2 hours at 50 Mbit/s upload; `--partial` lets a broken copy resume):
+   ```
+   cd ~/Desktop/Betting_RAG
+   R='--rsync-path=sudo -u spix rsync'
+   rsync -a --partial --info=progress2 "$R" Index/platform-seed.db ubuntu@<server>:/srv/spix/Index/platform.db
+   rsync -a --partial --info=progress2 "$R" Index/chroma/ ubuntu@<server>:/srv/spix/Index/chroma/
+   rsync -a --partial --info=progress2 "$R" \
+     --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
+     --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
+     --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
+     --exclude platform.pre_phase0_backup.db --exclude platform-seed.db \
+     Index/ ubuntu@<server>:/srv/spix/Index/
+   rsync -a --partial --info=progress2 "$R" Output/ ubuntu@<server>:/srv/spix/Output/
+   rm Index/platform-seed.db
+   ```
+3. **Check it on the server.**
+   - `sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"`. Expected: `ok`.
+   - `df -h /srv`. Expected: about 40 GB used.
+
+## 3. Monday's checks on the server (no jobs running there)
+
+1. **The full suite:**
+   `cd /srv/spix && sudo -u spix .venv/bin/python -m pytest Scripts/tests -q`. Expected: the Mac's passes, without the
+   worktree-only error.
+2. **The golden check**, with every switch written out on the line:
+   ```
+   cd /srv/spix && sudo -u spix env SPIX_CARDS_REFERENCE=off SPIX_COUNT_DISPERSION=floors \
+     SPIX_DEVIG_METHOD=proportional SPIX_MARKET_ANCHOR=off SPIX_SELECTION_POLICY=legacy SPIX_BOOKMAKER_SET=all \
+     SPIX_CONFIDENCE_LABELS=edge SPIX_BEST_BETS=likeliest PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. \
+     .venv/bin/python -m Scripts.ops.golden_snapshots check
+   ```
+   Expected: "no changes across 54 fixtures". **If anything changed, stop:** the Linux build gives other numbers
+   (review focus 3), and the switch waits.
+3. **The website on its own.**
+   - Start it with `sudo systemctl start spix-website`. Start only the website, no timers.
+   - Over Tailscale, open `http://<server>:8000/` beside the live site. Compare the home page, today's board, a match
+     page, the Research Area, Best Bets and `/api/health/platform`. The data is the copy's.
+   - Then `sudo systemctl stop spix-website`. Nothing on the server has called an API.
+
+## 4. The switch (Mon 7 Dec, mid-morning)
+
+**When:** after the Mac's daily refresh and the 08:00 scorecard, with no covered match kicking off within 3 hours.
+The site is down from step 1 to step 4, about 30–60 minutes.
+
+1. **Stop everything on the Mac.**
+   - For each of the 10 plists (the website and 9 jobs):
+     `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
+   - Move the plists to `Index/launchd-backup/2026-12-07/`, so they don't load again at login.
+   - Stop the hand-run poller and bot.
+   - Check that nothing is left:
+     `ps aux | grep -E "[S]cripts\.(data_platform|ops|web_app)|[w]eb_app\.telegram_bot|[u]vicorn"`. Expected:
+     nothing.
+   - Check there is no hot journal: `ls ~/Desktop/Betting_RAG/Index/platform.db-journal` should find no file.
+2. **The final copy.** It sends only the changes. Chroma has not changed, so it is not sent again.
+   ```
+   cd ~/Desktop/Betting_RAG
+   R='--rsync-path=sudo -u spix rsync'
+   rsync -a --partial --info=progress2 "$R" Index/platform.db ubuntu@<server>:/srv/spix/Index/platform.db
+   rsync -a --partial --info=progress2 "$R" \
+     --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
+     --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
+     --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
+     --exclude platform.pre_phase0_backup.db \
+     Index/ ubuntu@<server>:/srv/spix/Index/
+   rsync -a --partial --info=progress2 "$R" Output/ ubuntu@<server>:/srv/spix/Output/
+   ssh ubuntu@<server> 'sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"'
+   ```
+   - Expected: `ok`. If not, start nothing on the server and go back (section 5). The Mac still has the good copy.
+   - The SQLite side files (`-wal`, `-shm`) travel with their databases. With every writer stopped, they are
+     complete.
+   - Leave the Mac's gate files behind (`platform.db.*`). The server makes its own.
+3. **Start the server.**
+   ```
+   sudo systemctl enable --now spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
+   sudo systemctl enable --now spix-daily-data-refresh.timer spix-match-read-worker.timer \
+     spix-prediction-measurement.timer spix-fixture-schedule.timer spix-odds-archive.timer \
+     spix-odds-archive-near-kickoff.timer spix-true-close.timer spix-bookmaker-coverage.timer spix-scorecard.timer
+   systemctl list-timers 'spix-*'
+   ```
+   Expected: 9 timers, with their next runs at the Mac's times.
+4. **Watch the first hour.** Read the logs through the redaction.
+   - A measurement cycle every minute: `tail Index/logs/prediction-measurement.stdout.log`.
+   - A Match Reads cycle within 10 minutes, and an odds archive run.
+   - The poller's minutes on the Fixtures tab, and the bot answering `/start` with no error in its log.
+   - The website's pages over Tailscale, and `/api/health/platform`.
+   - `systemctl --failed` lists nothing.
+   - The owner dashboard at `http://<server>:8300/`.
+
+## 5. Going back (in the first days, if needed)
+
+1. **Stop the server:**
+   ```
+   sudo systemctl disable --now 'spix-*.timer'
+   sudo systemctl disable --now spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
+   ```
+   Wait until `systemctl list-units 'spix-*' --state=active` lists nothing.
+2. **Bring the server's data back,** so nothing written there is lost: `platform.db`, `live_feed.db`,
+   `bet_tracker.db`, `telegram_bot.db`, `owner_dashboard.db`, `home_wins.json`, `odds_archive/`, `oddspapi/`,
+   `raw_archive/` and `ops-alerts/`. Run on the Mac, with the Mac's jobs still stopped:
+   ```
+   cd ~/Desktop/Betting_RAG
+   rsync -a --partial --info=progress2 --rsync-path='sudo -u spix rsync' \
+     --exclude logs --exclude chroma --exclude 'platform.db.*' ubuntu@<server>:/srv/spix/Index/ Index/
+   sqlite3 -readonly Index/platform.db "PRAGMA quick_check"
+   ```
+   Expected: `ok`.
+3. **Put the Mac back.** Move the plists from `Index/launchd-backup/2026-12-07/` to `~/Library/LaunchAgents/`, then
+   load each with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`. Start the
+   poller and the bot by hand as before.
+
+## Later
+
+- **Task 2:** the one-runner guard (`Index/runner-host`).
+- **Task 4:** the nightly copy and the Mac's copy for development.
+- **Task 10:** push-to-deploy from the `production` branch. Until then, a release on the server is:
+
+  ```
+  sudo -u spix git -C /srv/spix pull --ff-only
+  sudo bash /srv/spix/deploy/install.sh
+  sudo systemctl restart spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
+  ```
+
+  The pull and restart run only while no refresh is running. `install.sh` reinstalls the units and rebuilds the venv
+  only when `requirements.txt` changed.

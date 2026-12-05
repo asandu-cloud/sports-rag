@@ -9,11 +9,13 @@ from dotenv import load_dotenv
 import os
 import time
 
+ROOT = Path(__file__).resolve().parents[1]  # the repo root
+
 # -- CONFIGURATION --
 
 load_dotenv()
 API_KEY = '63dbcf42afa65f2e2769daee817f6e48'
-OUTPUT_directory = Path('/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_output')
+OUTPUT_directory = ROOT / 'Output/Prem_output'
 SEASON = 2025
 min_minutes = 1
 
