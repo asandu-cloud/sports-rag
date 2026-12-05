@@ -238,7 +238,7 @@ The questions as first asked (17 Nov) are kept below for the record.
 |---|---|---|---|---|---|
 | 1 | No Mac home folder in the old scripts | Not started | | | |
 | 2 | One runner at a time | Not started | | | |
-| 3 | Server files: timers, install and deploy scripts | Not started | | | |
+| 3 | Server files: timers, install and deploy scripts | In progress | 6 Dec | | |
 | 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
 | 5 | Owner: the server, SSH key, Tailscale | Not started | | | |
 | 6 | Install on the server; tests and golden check there | Not started | | | |
