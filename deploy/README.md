@@ -37,7 +37,8 @@ Below, `<server>` is the server's Tailscale name and `<ip>` its public address.
 
 The owner has done task 5: the server is ordered, their SSH key is on it, and Tailscale is installed on the Mac.
 
-1. **Tailscale on the server** (the owner, because it needs their login):
+1. **Tailscale on the server** (the owner, because it needs their login). The `ubuntu` user also needs sudo without a
+   password, which is OVH's default; the copies below rely on it.
    ```
    ssh ubuntu@<ip>
    curl -fsSL https://tailscale.com/install.sh | sh
@@ -83,10 +84,18 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
 
 ## 2. Seed the data (after step 1, outside refresh hours)
 
-The server needs about 20 GB of the Mac's live data: `platform.db`, the rest of `Index/` without the research data,
-and `Output/`. The jobs keep running on the Mac meanwhile, so `platform.db` is copied in two steps.
-- **Now:** a consistent copy. It is a few minutes old by the time it arrives, which is fine for the checks.
-- **At the switch:** a final `rsync` with every Mac job stopped, which sends only the changed blocks.
+**What the server needs:** about 40 GB of the Mac's live data, which leaves room on the 100 GB disk:
+- `platform.db` (13 GB);
+- `Index/chroma` (19 GB). The Match Reads worker reads team profiles from it (`DOCUMENT_STORE=chroma`). Nothing has
+  written to it since 9 Nov (D81), so one copy is enough;
+- the rest of `Index/` without the research data (about 6 GB);
+- `Output/` (1 GB).
+
+**How it travels.** Every copy goes straight into `/srv/spix` as `spix` (`--rsync-path="sudo -u spix rsync"`). There is
+no staging folder, because a second copy would nearly fill the disk. The jobs keep running on the Mac meanwhile, so
+`platform.db` is copied in two steps:
+- **now:** a consistent copy, a few minutes old by the time it arrives, which is fine for the checks;
+- **at the switch:** a final `rsync` with every Mac job stopped, which sends only the changed blocks.
 
 1. **A consistent copy of `platform.db` on the Mac.**
    - Check that no refresh runs (see the rules above).
@@ -109,27 +118,24 @@ and `Output/`. The jobs keep running on the Mac meanwhile, so `platform.db` is c
      ```
      Expected: `ok`.
    - Load the six jobs again: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
-2. **Send it, and the rest** (about 45 minutes at 50 Mbit/s upload). Each command copies as the server's `ubuntu` user
-   into a staging folder, then hands the files to `spix`:
+2. **Send it, and the rest** (about 40 GB: roughly 2 hours at 50 Mbit/s upload; `--partial` lets a broken copy resume):
    ```
    cd ~/Desktop/Betting_RAG
-   ssh ubuntu@<server> 'sudo install -d -o ubuntu /srv/seed'
-   rsync -a --partial --info=progress2 Index/platform-seed.db ubuntu@<server>:/srv/seed/platform.db
-   rsync -a --partial --info=progress2 \
+   R='--rsync-path=sudo -u spix rsync'
+   rsync -a --partial --info=progress2 "$R" Index/platform-seed.db ubuntu@<server>:/srv/spix/Index/platform.db
+   rsync -a --partial --info=progress2 "$R" Index/chroma/ ubuntu@<server>:/srv/spix/Index/chroma/
+   rsync -a --partial --info=progress2 "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
      --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
      --exclude platform.pre_phase0_backup.db --exclude platform-seed.db \
-     Index/ ubuntu@<server>:/srv/seed/Index/
-   rsync -a --partial --info=progress2 Output/ ubuntu@<server>:/srv/seed/Output/
-   ssh ubuntu@<server> 'sudo rsync -a --chown=spix:spix /srv/seed/Index/ /srv/spix/Index/ \
-     && sudo rsync -a --chown=spix:spix /srv/seed/Output/ /srv/spix/Output/ \
-     && sudo install -o spix -g spix -m 644 /srv/seed/platform.db /srv/spix/Index/platform.db'
+     Index/ ubuntu@<server>:/srv/spix/Index/
+   rsync -a --partial --info=progress2 "$R" Output/ ubuntu@<server>:/srv/spix/Output/
    rm Index/platform-seed.db
    ```
-   Keep `/srv/seed` until the switch. The final `rsync` sends its changes to it.
 3. **Check it on the server.**
-   `sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"`. Expected: `ok`.
+   - `sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"`. Expected: `ok`.
+   - `df -h /srv`. Expected: about 40 GB used.
 
 ## 3. Monday's checks on the server (no jobs running there)
 
@@ -165,27 +171,21 @@ The site is down from step 1 to step 4, about 30–60 minutes.
      `ps aux | grep -E "[S]cripts\.(data_platform|ops|web_app)|[w]eb_app\.telegram_bot|[u]vicorn"`. Expected:
      nothing.
    - Check there is no hot journal: `ls ~/Desktop/Betting_RAG/Index/platform.db-journal` should find no file.
-2. **The final copy.** It sends only the changes:
-   - into `/srv/seed` first;
-   - checked with `quick_check`;
-   - then moved into place under `spix`.
-
+2. **The final copy.** It sends only the changes. Chroma has not changed, so it is not sent again.
    ```
    cd ~/Desktop/Betting_RAG
-   rsync -a --partial --info=progress2 Index/platform.db ubuntu@<server>:/srv/seed/platform.db
-   rsync -a --partial --info=progress2 \
+   R='--rsync-path=sudo -u spix rsync'
+   rsync -a --partial --info=progress2 "$R" Index/platform.db ubuntu@<server>:/srv/spix/Index/platform.db
+   rsync -a --partial --info=progress2 "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
      --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
      --exclude platform.pre_phase0_backup.db \
-     Index/ ubuntu@<server>:/srv/seed/Index/
-   rsync -a --partial --info=progress2 Output/ ubuntu@<server>:/srv/seed/Output/
-   ssh ubuntu@<server> 'sqlite3 -readonly /srv/seed/platform.db "PRAGMA quick_check" \
-     && sudo rsync -a --chown=spix:spix /srv/seed/Index/ /srv/spix/Index/ \
-     && sudo rsync -a --chown=spix:spix /srv/seed/Output/ /srv/spix/Output/ \
-     && sudo install -o spix -g spix -m 644 /srv/seed/platform.db /srv/spix/Index/platform.db'
+     Index/ ubuntu@<server>:/srv/spix/Index/
+   rsync -a --partial --info=progress2 "$R" Output/ ubuntu@<server>:/srv/spix/Output/
+   ssh ubuntu@<server> 'sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"'
    ```
-   - Expected: `ok` before the files move.
+   - Expected: `ok`. If not, start nothing on the server and go back (section 5). The Mac still has the good copy.
    - The SQLite side files (`-wal`, `-shm`) travel with their databases. With every writer stopped, they are
      complete.
    - Leave the Mac's gate files behind (`platform.db.*`). The server makes its own.
@@ -219,8 +219,8 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    `raw_archive/` and `ops-alerts/`. Run on the Mac, with the Mac's jobs still stopped:
    ```
    cd ~/Desktop/Betting_RAG
-   rsync -a --partial --info=progress2 \
-     --exclude logs --exclude 'platform.db.*' ubuntu@<server>:/srv/spix/Index/ Index/
+   rsync -a --partial --info=progress2 --rsync-path='sudo -u spix rsync' \
+     --exclude logs --exclude chroma --exclude 'platform.db.*' ubuntu@<server>:/srv/spix/Index/ Index/
    sqlite3 -readonly Index/platform.db "PRAGMA quick_check"
    ```
    Expected: `ok`.

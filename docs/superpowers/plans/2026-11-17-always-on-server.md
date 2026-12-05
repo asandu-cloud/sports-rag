@@ -83,7 +83,8 @@ pass. Tasks 3, 1 and the switch runbook come first; tasks 2, 4 and 10 follow in 
     `ops-alerts`, `bookmaker_coverage`, `golden`.
 
 **Data that stays on the Mac: about 37 GB**
-- `chroma` (19 GB): nothing running reads it (D81).
+- ~~`chroma` (19 GB): nothing running reads it (D81).~~ **Corrected 6 Dec:** the Match Reads worker reads it
+  (`DOCUMENT_STORE=chroma`), so it moves to the server once (`deploy/README.md`, section 2). Nothing writes to it.
 - Research data: `prediction_experiments` 15 GB, `history_staging` 2.1 GB, `research_environments`, the
   `game_read_*` files.
 - The two old copies of `platform.db`, and `Research/` (5.6 GB).
