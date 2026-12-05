@@ -3743,6 +3743,39 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **Tests** never read the real marker (`SPIX_RUNNER_HOST_FILE` in conftest). 16 tests; suite 3,520 passed; golden
   check unchanged.
 
+*Task 4 done (6 Dec; backend):*
+- **The nightly copy:** `Scripts/ops/platform_backup.py`, run by `spix-backup.timer` at 04:30 Bucharest time.
+  - It copies `platform.db` with SQLite's backup API inside the data gate. It takes a reader's gate, so the board
+    keeps working.
+  - The copy goes through a `.partial` name and must pass `quick_check`. The newest two are kept in `Index/backups/`.
+  - It stands down while the refresh holds the gate.
+  - It refuses, with an alert to the owner's chat, when the copy would leave under 15 GB free or fails its check.
+- **The Mac's copy:** `Scripts/ops/dev_copy.py --from ubuntu@<server>`.
+  - It clones the current file (APFS, no extra space) and lets rsync send only the changed blocks.
+  - It checks the copy, then renames it into place in one step inside the writer's gate. A reader with the old file
+    open keeps it, and a failed copy never replaces the good one.
+  - It refuses while a `platform.db-journal` sits beside the file.
+- **The runbook** gained section 6 and the tenth timer, and leaves `backups/` out of the copy back to the Mac.
+- **Checks:** 8 new tests; suite 3,528 passed; golden check unchanged.
+
+*Task 10 done (6 Dec; backend):*
+- **The Action.** A push to `production` runs `.github/workflows/deploy.yml`, which joins the tailnet with an
+  ephemeral `tag:ci` key and connects to the server as `spix`. The branch moves only on the owner's OK.
+- **The key.** In `authorized_keys` it can only run `deploy/deploy.sh` (`restrict,command=`; written by
+  `install.sh --deploy-key`).
+- **`deploy.sh`:**
+  - waits up to 90 minutes while the refresh runs or its gate marker is there;
+  - fast-forwards to `origin/production`, never merging or resetting;
+  - installs `requirements.txt` only when its hash changed;
+  - runs `systemctl try-restart` on the website, poller, bot and dashboard, so nothing starts before the switch;
+  - checks the website answers and prints the commit;
+  - warns when unit files changed.
+- **sudo:** `spix` may run only that one `try-restart` line (`/etc/sudoers.d/spix-deploy`, checked with `visudo`).
+- **Secrets for the owner to add:** `TAILSCALE_AUTHKEY`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_HOST`.
+  Steps are in `deploy/README.md` section 7.
+- **Checks:** 9 new tests, 6 of them running `deploy.sh` on a scratch clone with stubbed `systemctl`, `sudo` and
+  `uv`. Suite 3,537 passed; golden check unchanged.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`

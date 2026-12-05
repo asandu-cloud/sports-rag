@@ -26,6 +26,7 @@ behind it is `docs/superpowers/plans/2026-11-17-always-on-server.md`.
 | `install.sh` | Sets up Ubuntu 24.04. Safe to run more than once, and never enables a unit. |
 | `systemd/spix-website.service` | The website on port 8000. Restarts always. |
 | `systemd/spix-<job>.service` and `.timer` | The 9 scheduled jobs, at the Mac's Bucharest times. |
+| `systemd/spix-backup.service` and `.timer` | The nightly copy of `platform.db` at 04:30, into `Index/backups/`, the newest two kept. |
 | `systemd/spix-fixtures-live.service` | The Fixtures tab's live poller. It also runs the bet tracker. Restarts on failure. |
 | `systemd/spix-telegram-bot.service` | The SpixTracker bot. Restarts on failure. |
 | `systemd/spix-owner-dashboard.service` | The owner dashboard on the server's Tailscale address, port 8300. Restarts on failure. |
@@ -212,10 +213,11 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    sudo systemctl enable --now spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
    sudo systemctl enable --now spix-daily-data-refresh.timer spix-match-read-worker.timer \
      spix-prediction-measurement.timer spix-fixture-schedule.timer spix-odds-archive.timer \
-     spix-odds-archive-near-kickoff.timer spix-true-close.timer spix-bookmaker-coverage.timer spix-scorecard.timer
+     spix-odds-archive-near-kickoff.timer spix-true-close.timer spix-bookmaker-coverage.timer spix-scorecard.timer \
+     spix-backup.timer
    systemctl list-timers 'spix-*'
    ```
-   Expected: 9 timers, with their next runs at the Mac's times.
+   Expected: 10 timers. The 9 jobs run at the Mac's times, and the nightly copy at 04:30.
 4. **Watch the first hour.** Read the logs through the redaction.
    - A measurement cycle every minute: `tail Index/logs/prediction-measurement.stdout.log`.
    - A Match Reads cycle within 10 minutes, and an odds archive run.
@@ -241,7 +243,7 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    ```
    cd ~/Desktop/Betting_RAG
    rsync -a --partial --info=progress2 --rsync-path='sudo -u spix rsync' \
-     --exclude logs --exclude chroma --exclude runner-host --exclude 'platform.db.*' \
+     --exclude logs --exclude chroma --exclude runner-host --exclude backups --exclude 'platform.db.*' \
      ubuntu@<server>:/srv/spix/Index/ Index/
    sqlite3 -readonly Index/platform.db "PRAGMA quick_check"
    ```
@@ -253,16 +255,74 @@ The site is down from step 1 to step 4, about 30–60 minutes.
      load each with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
    - Start the poller and the bot by hand as before.
 
-## Later
+## 6. The Mac's copy for development (after the switch)
 
-- **Task 4:** the nightly copy and the Mac's copy for development.
-- **Task 10:** push-to-deploy from the `production` branch. Until then, a release on the server is:
+The Mac's `Index/platform.db` becomes a copy, at most a day old. The test sites on 8100 and 8200 read it. To refresh
+it from the server's newest nightly copy:
+```
+cd ~/Desktop/Betting_RAG && PYTHONPATH=. .venv/bin/python -m Scripts.ops.dev_copy --from ubuntu@<server>
+```
+- **How it works.** It clones the current file (APFS, no extra space), lets `rsync` send only the changed blocks,
+  checks the result with `quick_check`, and renames it into place in one step, inside the gate.
+- **What can go wrong.** A failed check, or a writer mid-transaction (`platform.db-journal`), leaves the old copy as
+  it was. Expected: `{"status": "ok", ...}`.
+- **On the server,** read the nightly copy's log at `Index/logs/backup.stdout.log`. If the disk would fall under
+  15 GB, or a copy fails its check, an alert goes to the owner's chat.
 
-  ```
-  sudo -u spix git -C /srv/spix pull --ff-only
-  sudo bash /srv/spix/deploy/install.sh
-  sudo systemctl restart spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
-  ```
+## 7. Push-to-deploy (task 10)
 
-  The pull and restart run only while no refresh is running. `install.sh` reinstalls the units and rebuilds the venv
-  only when `requirements.txt` changed.
+**How a release works.** A push to the `production` branch deploys that commit to the server, as Render does. The
+branch moves only on the owner's OK:
+```
+git push origin <checked commit on main>:production
+```
+- The GitHub Action (`.github/workflows/deploy.yml`) joins the tailnet with an ephemeral key, then connects to the
+  server as `spix`. On the server that key can only run `deploy/deploy.sh`.
+- `deploy.sh` does the rest, in order. If any step fails, it stops with nothing half done:
+  - waits while the daily refresh runs or its gate marker is there (up to 90 minutes);
+  - fast-forwards to `origin/production`;
+  - installs `requirements.txt` only when it changed;
+  - restarts the website, the poller, the bot and the dashboard (only those already running);
+  - checks the website answers and prints the commit now running.
+- The timer jobs take the new code at their next run.
+- When unit files change, the run ends with a warning to run `sudo bash /srv/spix/deploy/install.sh`.
+- By hand on the server, the same: `sudo -u spix bash /srv/spix/deploy/deploy.sh`.
+
+**One-time set-up.** The owner handles the secrets; Claude never sees them.
+1. **Tailscale.**
+   - In the admin console's access controls, add a `tag:ci` owned by you. Let it reach only the server's SSH port:
+     ```
+     "tagOwners": { "tag:ci": ["autogroup:admin"] },
+     "hosts":     { "spix-server": "<the server's 100.x address>" },
+     "acls": [
+       { "action": "accept", "src": ["autogroup:member"], "dst": ["*:*"] },
+       { "action": "accept", "src": ["tag:ci"], "dst": ["spix-server:22"] }
+     ]
+     ```
+     The first rule replaces the default "everything may reach everything", so `tag:ci` gets nothing more.
+   - Under Settings → Keys, make an auth key: reusable, ephemeral, pre-approved, tag `tag:ci`. It expires after at most
+     90 days, so renew it then.
+2. **The deploy key.** On the Mac:
+   ```
+   ssh-keygen -t ed25519 -N "" -C spix-github-deploy -f ~/.ssh/spix-github-deploy
+   scp ~/.ssh/spix-github-deploy.pub ubuntu@<server>:/tmp/
+   ssh ubuntu@<server> 'sudo bash /srv/spix/deploy/install.sh --deploy-key /tmp/spix-github-deploy.pub && rm /tmp/spix-github-deploy.pub'
+   ```
+   `spix`'s `authorized_keys` then holds one line starting `restrict,command="/usr/bin/bash /srv/spix/deploy/deploy.sh"`.
+   That key can run the deploy and nothing else.
+3. **The four secrets.** Run in the repo with GitHub's `gh`, or add them under Settings → Secrets and variables →
+   Actions:
+   ```
+   gh secret set TAILSCALE_AUTHKEY                       # paste the key from step 1
+   gh secret set DEPLOY_SSH_KEY < ~/.ssh/spix-github-deploy
+   gh secret set DEPLOY_KNOWN_HOSTS --body "$(ssh-keyscan -t ed25519 <server> 2>/dev/null)"
+   gh secret set DEPLOY_HOST --body <server>
+   rm ~/.ssh/spix-github-deploy                          # GitHub holds the only copy of the private half
+   ```
+4. **The branch.**
+   - First put the server on a local `production` branch at the commit it runs:
+     `sudo -u spix git -C /srv/spix checkout -b production`.
+   - Then, with the owner's OK, create it on GitHub from that same commit:
+     `git push origin <that commit>:production`.
+   - The first run should end with "Already running …".
+   - Optional: protect `production` on GitHub, so only the owner can push to it.

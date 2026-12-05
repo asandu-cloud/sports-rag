@@ -241,13 +241,13 @@ The questions as first asked (17 Nov) are kept below for the record.
 | 1 | No Mac home folder in the old scripts | Done | 7691448 | see git log | 2 new; suite 3,504 passed, golden unchanged |
 | 2 | One runner at a time | Done | 46020e3 | see git log | 16 new; suite 3,520 passed, golden unchanged |
 | 3 | Server files: timers, install and deploy scripts | Done | 7b98d47 | see git log | 25 new; suite 3,502 passed, golden unchanged |
-| 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
+| 4 | Nightly copy of `platform.db` and the Mac's copy | Done | 2b1356d | see git log | 8 new; suite 3,528 passed, golden unchanged |
 | 5 | Owner: the server, SSH key, Tailscale | Not started | | | |
 | 6 | Install on the server; tests and golden check there | Not started | | | |
 | 7 | Seed the data; the website on the server, no jobs | Not started | | | |
 | 8 | The switch | Not started | | | |
 | 9 | The first week, then the docs | Not started | | | |
-| 10 | Push-to-deploy from a `production` branch | Not started | | | |
+| 10 | Push-to-deploy from a `production` branch | Done | 465a16f | see git log | 9 new; suite 3,537 passed, golden unchanged |
 
 ---
 
