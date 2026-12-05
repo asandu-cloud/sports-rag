@@ -42,7 +42,7 @@ memory = {
 }
 
 # ---- CONFIG ----
-CHROMA_DIR = "/Users/sanduandrei/Desktop/Betting_RAG/Index/chroma"
+CHROMA_DIR = str(ROOT / "Index/chroma")
 COLLECTION = "football_top5"
 EMBED_MODEL = "text-embedding-3-large"
 CHAT_MODEL = "gpt-5.2"  # choose your chat model here

@@ -3706,6 +3706,26 @@ the next stage, the phase6-shadow job, and where the owner tools run.
   built from it would not have started the website. It now pins the Mac venv's exact set, with a test.
 - **Checks:** 25 new tests; full suite 3,502 passed, 4 skipped; golden check "no changes across 54 fixtures".
 
+*Task 1 done (6 Dec; backend):*
+- **The fix.** The 36 old scripts build their paths from the repo root (`ROOT = Path(__file__).resolve().parents[N]`)
+  instead of `/Users/sanduandrei/Desktop/Betting_RAG`. Two tests check this. One reads the 54 old and new path
+  expressions with `ast`, never importing the scripts, and finds each points to the same place in the repo. Three
+  non-Python files still name the folder: two old `.txt` notes and the Mac-only `bet_tracker.plist.template`.
+- **The real check** is the next `legacy_model_refresh` on the Mac after the merge.
+- **What reads the legacy step's output, live:**
+  - **The referee profiles.** The step rebuilds `Index/referee_profiles.json` (`--build-referees`). The stats
+    model's referee modifier (`rag_cli_v2.get_referee_modifier`) reads it in every Match Read. Cards picks are priced
+    from Pinnacle (A5.4), so a stale file moves the stats model's cards figure, not a cards pick.
+  - **The Output files.** The step's features in `Output/` feed the `platform_feature_snapshots` stage in
+    `platform.db`.
+  - **Not live:** the document store the step loads (`Index/documents.sqlite3`), because `DOCUMENT_STORE=chroma`.
+
+  A failed legacy step no longer closes the board (D140), so it does not block the switch.
+- **Found: Chroma is read live.** The Match Reads worker reads team profiles from `Index/chroma`
+  (`DOCUMENT_STORE=chroma`): 18 to 43 `chroma_get` calls per read in the 5 Dec logs. D81 was right that nothing
+  writes to it since 9 Nov, but not that nothing reads it. The plan kept Chroma (19 GB) on the Mac, so the server
+  needs a copy. It is frozen, so one copy is enough.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`

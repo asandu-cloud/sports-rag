@@ -8,6 +8,9 @@ from collections import Counter
 
 import numpy as np
 import pandas as pd
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
 
 LEAGUE = 'LaLiga'
 
@@ -15,7 +18,7 @@ def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument(
         "--input",
-        default="/Users/sanduandrei/Desktop/Betting_RAG/Output/LaLiga_feature_engineering/team_engineered_features_2025.json",
+        default=str(ROOT / "Output/LaLiga_feature_engineering/team_engineered_features_2025.json"),
         help="Path to team_engineered_features_YYYY.json",
     )
     p.add_argument(

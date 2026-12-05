@@ -4,15 +4,17 @@ import pandas as pd
 from pathlib import Path
 from datetime import datetime
 
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
+
 LEAGUE = "Premier League"
 SEASON = 2025
 
 # Input data
-PLAYER_PATH = Path("/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_output/player_fixture_stats_2025.json")
-FIXTURE_PATH = Path("/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_teams/team_fixture_stats_2025.json")
+PLAYER_PATH = ROOT / "Output/Prem_output/player_fixture_stats_2025.json"
+FIXTURE_PATH = ROOT / "Output/Prem_teams/team_fixture_stats_2025.json"
 
 # Output dir
-OUTPUT_PATH = Path("/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_feature_engineering")
+OUTPUT_PATH = ROOT / "Output/Prem_feature_engineering"
 OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
 

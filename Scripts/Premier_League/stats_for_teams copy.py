@@ -9,12 +9,14 @@ import time
 from dotenv import load_dotenv
 import os
 
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
+
 # --- CONFIGURATION ---
 load_dotenv()
 API_KEY = os.getenv('API-FOOTBALL-KEY')
 LEAGUE_ID = 39  # Premier League
 SEASON = 2025
-OUTPUT_DIR = Path('/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_teams')
+OUTPUT_DIR = ROOT / 'Output/Prem_teams'
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 

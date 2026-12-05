@@ -11,6 +11,8 @@ import pandas as pd
 
 from heuristics import top_markets
 
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
+
 
 def load_team_fixtures(path: str) -> pd.DataFrame:
     return pd.read_json(path)
@@ -92,7 +94,7 @@ def evaluate(path: str):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--path", default="/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_feature_engineering/team_engineered_features_2025.json",
+    ap.add_argument("--path", default=str(ROOT / "Output/Prem_feature_engineering/team_engineered_features_2025.json"),
                     help="Path to team_engineered_features_YYYY.json")
     args = ap.parse_args()
 

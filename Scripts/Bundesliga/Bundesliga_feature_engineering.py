@@ -12,6 +12,8 @@ except ModuleNotFoundError:  # Direct ``python Scripts/.../file.py`` execution.
     from feature_engineering_utils import defensive_position_flags
 import re
 
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
+
 LEAGUE = "Bundesliga"
 
 _parser = argparse.ArgumentParser()
@@ -20,11 +22,11 @@ _parser.add_argument("--season", type=int, default=2025,
 SEASON = _parser.parse_args().season
 
 # Input data
-PLAYER_PATH = Path(f"/Users/sanduandrei/Desktop/Betting_RAG/Output/Bundesliga_Output/Bundesliga_player_fixture_stats_{SEASON}.json")
-FIXTURE_PATH = Path(f"/Users/sanduandrei/Desktop/Betting_RAG/Output/Bundesliga_Output/Bundesliga_team_fixture_stats_{SEASON}.json")
+PLAYER_PATH = ROOT / f"Output/Bundesliga_Output/Bundesliga_player_fixture_stats_{SEASON}.json"
+FIXTURE_PATH = ROOT / f"Output/Bundesliga_Output/Bundesliga_team_fixture_stats_{SEASON}.json"
 
 # Output dir
-OUTPUT_PATH = Path("/Users/sanduandrei/Desktop/Betting_RAG/Output/Bundesliga_feature_engineering")
+OUTPUT_PATH = ROOT / "Output/Bundesliga_feature_engineering"
 OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
 # --- LOADING DATA ---

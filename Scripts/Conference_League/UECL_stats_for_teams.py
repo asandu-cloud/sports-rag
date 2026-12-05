@@ -15,6 +15,8 @@ from Scripts.football_http import legacy_json, preserve_fixture_coverage
 from Scripts.legacy_fixture_cache import collect_season
 from Scripts.team_stat_export import EVIDENCE_KEY, export_statistics
 
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
+
 # --- CONFIGURATION ---
 load_dotenv()
 API_KEY = os.getenv('API-FOOTBALL-KEY')
@@ -24,7 +26,7 @@ _parser = argparse.ArgumentParser()
 _parser.add_argument("--season", type=int, default=2025,
                      help="API-Football season year (e.g. 2025 for 2025/26)")
 SEASON = _parser.parse_args().season
-OUTPUT_DIR = Path('/Users/sanduandrei/Desktop/Betting_RAG/Output/UECL_teams')
+OUTPUT_DIR = ROOT / 'Output/UECL_teams'
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 

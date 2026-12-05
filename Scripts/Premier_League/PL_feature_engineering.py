@@ -4,6 +4,8 @@ import argparse
 import pandas as pd
 from pathlib import Path
 from datetime import datetime
+
+ROOT = Path(__file__).resolve().parents[2]  # the repo root
 try:
     from Scripts.feature_engineering_utils import defensive_position_flags
 except ModuleNotFoundError:  # Direct ``python Scripts/.../file.py`` execution.
@@ -18,10 +20,10 @@ _parser.add_argument("--season", type=int, default=2025,
                      help="API-Football season year (e.g. 2025 for 2025/26)")
 SEASON = _parser.parse_args().season
 
-PLAYER_PATH = Path(f"/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_output/player_fixture_stats_{SEASON}.json")
-FIXTURE_PATH = Path(f"/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_teams/team_fixture_stats_{SEASON}.json")
+PLAYER_PATH = ROOT / f"Output/Prem_output/player_fixture_stats_{SEASON}.json"
+FIXTURE_PATH = ROOT / f"Output/Prem_teams/team_fixture_stats_{SEASON}.json"
 
-OUTPUT_PATH = Path("/Users/sanduandrei/Desktop/Betting_RAG/Output/Prem_feature_engineering")
+OUTPUT_PATH = ROOT / "Output/Prem_feature_engineering"
 OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
 # LOADERS
