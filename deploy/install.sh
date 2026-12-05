@@ -4,6 +4,9 @@
 #   sudo bash install.sh                      first run: the system, the spix user and its GitHub deploy key
 #   sudo bash /srv/spix/deploy/install.sh     after the clone: the Python venv, the log files, logrotate, the units
 #   ... --close-public-ssh                    once you are connected over Tailscale: SSH on tailscale0 only
+#   ... --deploy-key FILE.pub                 the GitHub Action's public key, allowed to run deploy/deploy.sh only
+#
+# Releases after that come through deploy/deploy.sh (push-to-deploy from the production branch, deploy/README.md).
 #
 # It never enables or starts a unit, never reads .env, and never calls a Spix API. See deploy/README.md.
 set -euo pipefail
@@ -14,7 +17,15 @@ ZONE=Europe/Bucharest
 PYTHON_VERSION=3.13
 UV_VERSION=0.8.0
 CLOSE_PUBLIC_SSH=no
-[[ "${1:-}" == "--close-public-ssh" ]] && CLOSE_PUBLIC_SSH=yes
+DEPLOY_KEY=
+while (( $# )); do
+  case "$1" in
+    --close-public-ssh) CLOSE_PUBLIC_SSH=yes ;;
+    --deploy-key) DEPLOY_KEY=${2:?--deploy-key needs the public key file}; shift ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 
 say() { printf '\n== %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }
@@ -46,6 +57,21 @@ KNOWN="$HOME_DIR/.ssh/known_hosts"
 GITHUB_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || echo "$GITHUB_KEY" >> "$KNOWN"
 chown "$APP_USER:$APP_USER" "$KNOWN"
+if [[ -n $DEPLOY_KEY ]]; then
+  # The push-to-deploy key (task 10) may run deploy.sh and nothing else: no shell, no forwarding.
+  KEY_LINE="restrict,command=\"/usr/bin/bash $APP/deploy/deploy.sh\" $(head -n 1 "$DEPLOY_KEY")"
+  AUTH="$HOME_DIR/.ssh/authorized_keys"
+  grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"
+  chown "$APP_USER:$APP_USER" "$AUTH"
+  chmod 600 "$AUTH"
+fi
+
+say "sudo for the deploy (task 10): $APP_USER may restart the four long-running services, and nothing else"
+cat > /etc/sudoers.d/spix-deploy <<'CONF'
+spix ALL=(root) NOPASSWD: /usr/bin/systemctl try-restart spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
+CONF
+chmod 440 /etc/sudoers.d/spix-deploy
+visudo -cf /etc/sudoers.d/spix-deploy
 
 say "uv $UV_VERSION and Python $PYTHON_VERSION"
 if ! command -v uv >/dev/null || [[ "$(uv --version | cut -d' ' -f2)" != "$UV_VERSION" ]]; then

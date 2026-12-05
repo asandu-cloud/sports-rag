@@ -269,15 +269,60 @@ cd ~/Desktop/Betting_RAG && PYTHONPATH=. .venv/bin/python -m Scripts.ops.dev_cop
 - **On the server,** read the nightly copy's log at `Index/logs/backup.stdout.log`. If the disk would fall under
   15 GB, or a copy fails its check, an alert goes to the owner's chat.
 
-## Later
+## 7. Push-to-deploy (task 10)
 
-- **Task 10:** push-to-deploy from the `production` branch. Until then, a release on the server is:
+**How a release works.** A push to the `production` branch deploys that commit to the server, as Render does. The
+branch moves only on the owner's OK:
+```
+git push origin <checked commit on main>:production
+```
+- The GitHub Action (`.github/workflows/deploy.yml`) joins the tailnet with an ephemeral key, then connects to the
+  server as `spix`. On the server that key can only run `deploy/deploy.sh`.
+- `deploy.sh` does the rest, in order. If any step fails, it stops with nothing half done:
+  - waits while the daily refresh runs or its gate marker is there (up to 90 minutes);
+  - fast-forwards to `origin/production`;
+  - installs `requirements.txt` only when it changed;
+  - restarts the website, the poller, the bot and the dashboard (only those already running);
+  - checks the website answers and prints the commit now running.
+- The timer jobs take the new code at their next run.
+- When unit files change, the run ends with a warning to run `sudo bash /srv/spix/deploy/install.sh`.
+- By hand on the server, the same: `sudo -u spix bash /srv/spix/deploy/deploy.sh`.
 
-  ```
-  sudo -u spix git -C /srv/spix pull --ff-only
-  sudo bash /srv/spix/deploy/install.sh
-  sudo systemctl restart spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
-  ```
-
-  The pull and restart run only while no refresh is running. `install.sh` reinstalls the units and rebuilds the venv
-  only when `requirements.txt` changed.
+**One-time set-up.** The owner handles the secrets; Claude never sees them.
+1. **Tailscale.**
+   - In the admin console's access controls, add a `tag:ci` owned by you. Let it reach only the server's SSH port:
+     ```
+     "tagOwners": { "tag:ci": ["autogroup:admin"] },
+     "hosts":     { "spix-server": "<the server's 100.x address>" },
+     "acls": [
+       { "action": "accept", "src": ["autogroup:member"], "dst": ["*:*"] },
+       { "action": "accept", "src": ["tag:ci"], "dst": ["spix-server:22"] }
+     ]
+     ```
+     The first rule replaces the default "everything may reach everything", so `tag:ci` gets nothing more.
+   - Under Settings → Keys, make an auth key: reusable, ephemeral, pre-approved, tag `tag:ci`. It expires after at most
+     90 days, so renew it then.
+2. **The deploy key.** On the Mac:
+   ```
+   ssh-keygen -t ed25519 -N "" -C spix-github-deploy -f ~/.ssh/spix-github-deploy
+   scp ~/.ssh/spix-github-deploy.pub ubuntu@<server>:/tmp/
+   ssh ubuntu@<server> 'sudo bash /srv/spix/deploy/install.sh --deploy-key /tmp/spix-github-deploy.pub && rm /tmp/spix-github-deploy.pub'
+   ```
+   `spix`'s `authorized_keys` then holds one line starting `restrict,command="/usr/bin/bash /srv/spix/deploy/deploy.sh"`.
+   That key can run the deploy and nothing else.
+3. **The four secrets.** Run in the repo with GitHub's `gh`, or add them under Settings → Secrets and variables →
+   Actions:
+   ```
+   gh secret set TAILSCALE_AUTHKEY                       # paste the key from step 1
+   gh secret set DEPLOY_SSH_KEY < ~/.ssh/spix-github-deploy
+   gh secret set DEPLOY_KNOWN_HOSTS --body "$(ssh-keyscan -t ed25519 <server> 2>/dev/null)"
+   gh secret set DEPLOY_HOST --body <server>
+   rm ~/.ssh/spix-github-deploy                          # GitHub holds the only copy of the private half
+   ```
+4. **The branch.**
+   - First put the server on a local `production` branch at the commit it runs:
+     `sudo -u spix git -C /srv/spix checkout -b production`.
+   - Then, with the owner's OK, create it on GitHub from that same commit:
+     `git push origin <that commit>:production`.
+   - The first run should end with "Already running …".
+   - Optional: protect `production` on GitHub, so only the owner can push to it.

@@ -247,7 +247,7 @@ The questions as first asked (17 Nov) are kept below for the record.
 | 7 | Seed the data; the website on the server, no jobs | Not started | | | |
 | 8 | The switch | Not started | | | |
 | 9 | The first week, then the docs | Not started | | | |
-| 10 | Push-to-deploy from a `production` branch | In progress | 6 Dec | | |
+| 10 | Push-to-deploy from a `production` branch | Done | 465a16f | see git log | 9 new; suite 3,537 passed, golden unchanged |
 
 ---
 

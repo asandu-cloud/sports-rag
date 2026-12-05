@@ -189,3 +189,34 @@ def test_requirements_pin_every_package_the_venv_runs():
 def test_the_job_commands_parse_as_launchd_ran_them(name):
     command, _ = JOBS[name]
     assert shlex.split(one(unit(f"spix-{name}.service"), "Service", "ExecStart")) == [PY, *shlex.split(command)]
+
+
+def test_the_deploy_may_restart_the_four_services_and_nothing_else():
+    script = (DEPLOY / "install.sh").read_text()
+    rule = ("spix ALL=(root) NOPASSWD: /usr/bin/systemctl try-restart spix-website spix-fixtures-live "
+            "spix-telegram-bot spix-owner-dashboard")
+    assert rule in script.splitlines() and "visudo -cf /etc/sudoers.d/spix-deploy" in script
+    deploy = (DEPLOY / "deploy.sh").read_text()
+    assert ('services="spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard"' in deploy
+            and "sudo -n systemctl try-restart $services" in deploy)
+    assert set(SERVICES) == {"website", "fixtures-live", "telegram-bot", "owner-dashboard"}  # the same four units
+    assert subprocess.run(["bash", "-n", str(DEPLOY / "deploy.sh")]).returncode == 0
+    assert deploy.rstrip().endswith('main "$@"\nexit')  # read whole before it runs, so a pull can't change it midway
+
+
+def test_the_workflow_deploys_production_over_tailscale_with_a_checked_host_key():
+    text = (ROOT / ".github" / "workflows" / "deploy.yml").read_text()
+    assert "on:\n  push:\n    branches: [production]\n" in text
+    assert "uses: tailscale/github-action@v3" in text and "cancel-in-progress: false" in text
+    assert "StrictHostKeyChecking=yes" in text and '"spix@$HOST" "$GITHUB_SHA"' in text
+    assert set(re.findall(r"secrets\.(\w+)", text)) == {"TAILSCALE_AUTHKEY", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS",
+                                                        "DEPLOY_HOST"}
+    assert "permissions:\n  contents: read" in text
+    assert not re.search(r"echo .*\$(SSH_KEY|KNOWN_HOSTS)", text)  # secrets go to files, never to the log
+
+
+def test_the_github_key_may_only_run_the_deploy():
+    script = (DEPLOY / "install.sh").read_text()
+    assert 'KEY_LINE="restrict,command=\\"/usr/bin/bash $APP/deploy/deploy.sh\\" $(head -n 1 "$DEPLOY_KEY")"' in script
+    assert 'grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"' in script  # once, on reruns too
+    assert '--close-public-ssh) CLOSE_PUBLIC_SSH=yes ;;' in script and '*) echo "Unknown option: $1" >&2; exit 2 ;;' in script

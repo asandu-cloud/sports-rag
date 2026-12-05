@@ -1,0 +1,47 @@
+# Push-to-deploy (tracker D115, server-move task 10). A push to `production`, which moves only on the owner's OK,
+# brings the Spix server to that commit. The runner joins the tailnet with an ephemeral key, then SSHes to the server
+# as spix. On the server that key may only run deploy/deploy.sh (a forced command in authorized_keys), which waits
+# for the daily refresh, fast-forwards, installs changed requirements and restarts the running services.
+# Secrets (repository → Settings → Secrets and variables → Actions):
+#   TAILSCALE_AUTHKEY    ephemeral, reusable, pre-approved, tagged tag:ci
+#   DEPLOY_SSH_KEY       the private half of the deploy key; its public half sits in spix's authorized_keys
+#   DEPLOY_KNOWN_HOSTS   the server's SSH host key line (ssh-keyscan -t ed25519 <server>, over Tailscale)
+#   DEPLOY_HOST          the server's Tailscale name
+name: Deploy to the Spix server
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - name: Join the tailnet
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+      - name: Deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=60 \
+            "spix@$HOST" "$GITHUB_SHA"
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy
