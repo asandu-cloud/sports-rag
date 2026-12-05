@@ -5339,3 +5339,22 @@ to backfill the missed closing prices.
     close?" the way the scorecard does, with the caveat that some would have failed the price check for other
     reasons anyway (D99: 23 of 61 lost the 2% edge before kickoff). Free plan: yes, if OddsPapi still holds 20 Nov.
   - Neither changes a published pick or writes `platform.db`.
+- *Study run (5 Dec, owner's yes): the blocked Value choices against Pinnacle's close.* `Scripts/ops/blocked_value_study.py`
+  (7 tests), report in `Research/blocked-value-close-2026-12-05/`. 351 choices on 145 played matches (20 Nov–3 Dec),
+  each as the last blocked read before kickoff quoted it; 314 measured. 8 counted fixture lists (234 left this month)
+  and about 145 free history calls. OddsPapi still serves the history of finished matches back to 20 Nov.
+  - **Value at Pinnacle's close +2.7%** (range +1.8% to +3.6%, by match), 188 of 314 beating it; still chosen at the
+    last read +3.2% (178), dropped before kickoff +2.0% (136).
+  - **The market did not move toward them.** Against Pinnacle's real price at the moment of the read the same prices
+    were already +2.6%, and Pinnacle's chance moved −0.1 points by kickoff (−0.5 to +0.2; 100 toward, 89 away). So
+    the value is the soft bookmakers pricing above Pinnacle (Betano +7.1% at the read, Bet365 +5.1%, 1xBet +4.3%),
+    not Spix foreseeing a move. It is worth something only where that price was really on offer, which is what the
+    price check confirms; the study cannot (it needs the bookmakers' own pre-match histories).
+  - Where Spix quoted Pinnacle itself, the choices were −5.0% against Pinnacle's real price at the read: Spix's copy
+    of Pinnacle was out of date (A1.4), and the "value" was the stale copy.
+  - Won–lost on the full-time score (cards not graded): 109–148, 6 void, −17.7% at one unit a pick. Two weeks, so
+    noisy, but no sign of hidden profit.
+  - Reading for the paid-plan question: a paid plan would bring back the price check, and with it the choices whose
+    soft-bookmaker price was real. Whether enough were real is the open question; it could be answered by the
+    same study reading each choice's own bookmaker's history at the read (free history calls, about 25 minutes).
+    Nothing was published or changed; `platform.db` was only read.
