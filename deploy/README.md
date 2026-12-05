@@ -157,15 +157,15 @@ no staging folder, because a second copy would nearly fill the disk. The jobs ke
      page, the Research Area, Best Bets and `/api/health/platform`. The data is the copy's.
    - Then `sudo systemctl stop spix-website`. Nothing on the server has called an API.
 
-## 4. The switch (Mon 7 Dec, mid-morning)
+## 4. The switch
 
-**When:** after the Mac's daily refresh and the 08:00 scorecard, with no covered match kicking off within 3 hours.
+**When:** once the server is ready and Monday's checks (section 3) pass. In the morning, after the Mac's daily refresh and the 08:00 scorecard, with no covered match kicking off within 3 hours.
 The site is down from step 1 to step 4, about 30–60 minutes.
 
 1. **Stop everything on the Mac.**
    - For each of the 10 plists (the website and 9 jobs):
      `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
-   - Move the plists to `Index/launchd-backup/2026-12-07/`, so they don't load again at login.
+   - Move the plists to `Index/launchd-backup/<date>/`, so they don't load again at login.
    - Stop the hand-run poller and bot.
    - Check that nothing is left:
      `ps aux | grep -E "[S]cripts\.(data_platform|ops|web_app)|[w]eb_app\.telegram_bot|[u]vicorn"`. Expected:
@@ -224,7 +224,7 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    sqlite3 -readonly Index/platform.db "PRAGMA quick_check"
    ```
    Expected: `ok`.
-3. **Put the Mac back.** Move the plists from `Index/launchd-backup/2026-12-07/` to `~/Library/LaunchAgents/`, then
+3. **Put the Mac back.** Move the plists from `Index/launchd-backup/<date>/` to `~/Library/LaunchAgents/`, then
    load each with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`. Start the
    poller and the bot by hand as before.
 

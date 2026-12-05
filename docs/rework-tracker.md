@@ -3690,7 +3690,8 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **phase6-shadow:** stopped. The orchestrator booted it out on the Mac and moved its plist to
   `Index/launchd-backup/2026-12-06/`. No server unit.
 - **Owner dashboard (8300):** a service on the server, reached through Tailscale only.
-- **The switch:** Tue 8 Dec in the morning, only if Monday's checks on the server pass (the suite, the golden check
+- **The switch:** when the server is ready and Monday's checks on it pass (corrected 6 Dec; first planned for Tue
+  8 Dec) (the suite, the golden check
   unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest.
 - **Push-to-deploy:** a GitHub Action on a new `production` branch, which moves only on the owner's OK (new task 10).
 - **Order:** tasks 3 and 1 and the switch runbook before the switch; tasks 2, 4 and 10 the week after.

@@ -17,8 +17,9 @@ backup API.
 Include how difficult moving will be, estimated cost per month for now (lets not use the best resources before we
 have real users, we can upgrade later)." Decision D115 in `docs/rework-tracker.md`.
 
-**Status:** The owner chose on 6 Dec (section 5): fast track, switch on Tue 8 Dec if Monday's checks on the server
-pass. Tasks 3, 1 and the switch runbook come first; tasks 2, 4 and 10 follow in the week after the switch.
+**Status:** The owner chose on 6 Dec (section 5): fast track. The switch comes when the server is ready and Monday's
+checks on it pass (corrected 6 Dec; first planned for Tue 8 Dec). Tasks 3 and 1 and the switch runbook are done
+(merged 6 Dec); tasks 2, 4 and 10 follow this week.
 
 ---
 
@@ -155,7 +156,7 @@ Still well under €50 a month.
 
 1. **Provider: OVHcloud VPS-3** (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, an EU location. Hetzner is not
    available. The owner is buying it.
-2. **The switch: Tue 8 Dec in the morning**, only if Monday's checks on the server pass (the full suite, the golden
+2. **The switch: when the server is ready and Monday's checks on it pass** (corrected 6 Dec; first Tue 8 Dec) (the full suite, the golden
    check unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest, so the switch
    shares no week with a stage.
 3. **phase6-shadow: stopped.** The orchestrator booted it out on the Mac on 6 Dec and moved its plist to
