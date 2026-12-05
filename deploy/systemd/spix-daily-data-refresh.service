@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.daily-data-refresh; started by spix-daily-data-refresh.timer.
+[Unit]
+Description=Spix: the daily data refresh (runs when due, retried hourly)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -m Scripts.data_platform refresh-season --include-europe --if-due
+StandardOutput=append:/srv/spix/Index/logs/daily-data-refresh.stdout.log
+StandardError=append:/srv/spix/Index/logs/daily-data-refresh.stderr.log

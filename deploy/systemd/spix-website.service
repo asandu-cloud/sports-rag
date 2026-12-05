@@ -1,0 +1,23 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.website. Port 8000 is open on tailscale0 only (ufw, install.sh).
+[Unit]
+Description=Spix: the website (uvicorn, port 8000)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+Environment=PYTHONPATH=/srv/spix/Scripts
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/spix/.venv/bin/python -B -m uvicorn Scripts.web_app.api:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+StandardOutput=append:/srv/spix/Index/logs/website.stdout.log
+StandardError=append:/srv/spix/Index/logs/website.stderr.log
+
+[Install]
+WantedBy=multi-user.target

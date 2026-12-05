@@ -1,0 +1,20 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# The Fixtures tab's live poller, which also runs the bet tracker (D144). Never run bet-tracker beside it.
+# Its log lines pass through Scripts.ops.redacted_log, which takes out apiKey= values and bot tokens.
+[Unit]
+Description=Spix: the live poller for the Fixtures tab and the bet tracker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -m Scripts.ops.redacted_log fixtures-live -- /srv/spix/.venv/bin/python -m Scripts.data_platform fixtures-live
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

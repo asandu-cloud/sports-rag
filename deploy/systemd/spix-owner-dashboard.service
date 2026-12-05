@@ -1,0 +1,22 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# The owner dashboard (D67), listening on the server's own Tailscale address only, port 8300 (also open on
+# tailscale0 only in ufw). While Tailscale has no address the start fails and is retried every 30 s.
+[Unit]
+Description=Spix: the owner dashboard (port 8300, Tailscale only)
+After=network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/bin/sh -c 'exec /srv/spix/.venv/bin/python -m Scripts.ops.owner_dashboard --host "$$(tailscale ip -4 2>/dev/null | head -n 1)"'
+Restart=on-failure
+RestartSec=30
+StandardOutput=append:/srv/spix/Index/logs/owner-dashboard.stdout.log
+StandardError=append:/srv/spix/Index/logs/owner-dashboard.stderr.log
+
+[Install]
+WantedBy=multi-user.target

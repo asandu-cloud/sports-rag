@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.scorecard; started by spix-scorecard.timer.
+[Unit]
+Description=Spix: the weekly scorecard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -B -m Scripts.ops.scorecard --notify
+StandardOutput=append:/srv/spix/Index/logs/scorecard.stdout.log
+StandardError=append:/srv/spix/Index/logs/scorecard.stderr.log

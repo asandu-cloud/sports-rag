@@ -1,0 +1,190 @@
+"""The server's files (tracker D115, server-move task 3): systemd units, logrotate, install.sh and requirements."""
+import re
+import shlex
+import subprocess
+from importlib import metadata
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+DEPLOY = ROOT / "deploy"
+UNITS = DEPLOY / "systemd"
+PY = "/srv/spix/.venv/bin/python"
+
+# Today's launchd jobs (plan section 2, checked against ~/Library/LaunchAgents on 6 Dec): command after the
+# interpreter, and when it runs. phase6-shadow was stopped by the owner (6 Dec) and has no unit.
+JOBS = {
+    "daily-data-refresh": ("-m Scripts.data_platform refresh-season --include-europe --if-due", "*-*-* *:15:00"),
+    "match-read-worker": ("-m Scripts.data_platform match-read-cycle --once --mode website", 600),
+    "prediction-measurement": ("-m Scripts.data_platform measurement-cycle --once", 60),
+    "fixture-schedule": ("-m Scripts.data_platform sync-schedule --days-ahead 35 --if-stale-hours 6", 3600),
+    "odds-archive": ("-B -m Scripts.ops.odds_archive --execute", 10800),
+    "odds-archive-near-kickoff": ("-B -m Scripts.ops.odds_archive --execute --near-kickoff-hours 3", 600),
+    "true-close": ("-B -m Scripts.ops.true_close", "*-*-* *:30:00"),
+    "bookmaker-coverage": ("-B -m Scripts.ops.bookmaker_coverage", "*-*-* 09,13,17,21:45:00"),
+    "scorecard": ("-B -m Scripts.ops.scorecard --notify", "Mon *-*-* 08:00:00"),
+}
+SERVICES = {  # always running: restart policy and the command after the interpreter
+    "website": ("always", "-B -m uvicorn Scripts.web_app.api:app --host 0.0.0.0 --port 8000"),
+    "fixtures-live": ("on-failure", f"-m Scripts.ops.redacted_log fixtures-live -- {PY} -m Scripts.data_platform "
+                                    "fixtures-live"),
+    "telegram-bot": ("on-failure", f"-m Scripts.ops.redacted_log telegram-bot -- {PY} -m web_app.telegram_bot"),
+    "owner-dashboard": ("on-failure", None),
+}
+SECONDS = {"1min": 60, "10min": 600, "1h": 3600, "3h": 10800}
+
+
+def unit(name):
+    """{section: {key: [values]}}; systemd allows a key more than once."""
+    sections, current = {}, None
+    for line in (UNITS / name).read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("["):
+            current = sections.setdefault(line.strip("[]"), {})
+        else:
+            key, _, value = line.partition("=")
+            current.setdefault(key, []).append(value)
+    return sections
+
+
+def one(sections, section, key):
+    values = sections.get(section, {}).get(key, [])
+    assert len(values) == 1, (section, key, values)
+    return values[0]
+
+
+def test_every_launchd_job_has_a_systemd_twin():
+    expected = {f"spix-{job}.{kind}" for job in JOBS for kind in ("service", "timer")}
+    expected |= {f"spix-{name}.service" for name in SERVICES}
+    assert {path.name for path in UNITS.iterdir()} == expected
+    for job, (command, when) in JOBS.items():
+        service, timer = unit(f"spix-{job}.service"), unit(f"spix-{job}.timer")
+        assert one(service, "Service", "Type") == "oneshot"
+        assert one(service, "Service", "ExecStart") == f"{PY} {command}"  # caffeinate dropped, nothing else changed
+        assert "caffeinate" not in (UNITS / f"spix-{job}.service").read_text()
+        if isinstance(when, int):
+            assert SECONDS[one(timer, "Timer", "OnUnitActiveSec")] == when
+        else:
+            assert one(timer, "Timer", "OnCalendar") == f"{when} Europe/Bucharest"
+        assert one(timer, "Install", "WantedBy") == "timers.target"
+
+
+def test_calendar_timers_are_local_and_persistent():
+    for job, (_, when) in JOBS.items():
+        timer = unit(f"spix-{job}.timer")["Timer"]
+        assert timer["AccuracySec"] == ["1s"]  # systemd's default of a minute would blur the minute jobs
+        if isinstance(when, str):
+            assert timer["OnCalendar"][0].endswith(" Europe/Bucharest") and timer["Persistent"] == ["true"]
+        else:  # launchd's RunAtLoad: first run soon after start, then start to start
+            assert timer["OnActiveSec"] == ["1min"] and "OnCalendar" not in timer
+
+
+def test_every_unit_runs_as_spix_in_bucharest_time_and_logs_where_launchd_did():
+    for path in UNITS.glob("*.service"):
+        service = unit(path.name)["Service"]
+        name = path.stem.removeprefix("spix-")
+        assert service["User"] == ["spix"] and service["WorkingDirectory"] == ["/srv/spix"], name
+        assert "TZ=Europe/Bucharest" in service["Environment"], name
+        if name in ("fixtures-live", "telegram-bot"):  # the wrapper writes and redacts their files
+            assert "StandardOutput" not in service and f"redacted_log {name} --" in service["ExecStart"][0]
+        else:
+            assert service["StandardOutput"] == [f"append:/srv/spix/Index/logs/{name}.stdout.log"], name
+            assert service["StandardError"] == [f"append:/srv/spix/Index/logs/{name}.stderr.log"], name
+
+
+def test_long_running_services_restart_and_start_at_boot():
+    for name, (restart, command) in SERVICES.items():
+        sections = unit(f"spix-{name}.service")
+        assert one(sections, "Service", "Type") == "simple"
+        assert one(sections, "Service", "Restart") == restart
+        assert one(sections, "Install", "WantedBy") == "multi-user.target"
+        if command:
+            assert one(sections, "Service", "ExecStart") == f"{PY} {command}"
+    for job in JOBS:
+        assert "Restart" not in unit(f"spix-{job}.service")["Service"]
+
+
+def test_the_owner_dashboard_listens_on_the_tailscale_address_only():
+    sections = unit("spix-owner-dashboard.service")
+    start = one(sections, "Service", "ExecStart")
+    assert start == ("/bin/sh -c 'exec /srv/spix/.venv/bin/python -m Scripts.ops.owner_dashboard "
+                     "--host \"$$(tailscale ip -4 2>/dev/null | head -n 1)\"'")  # $$ is systemd's literal $
+    assert "tailscaled.service" in one(sections, "Unit", "After")
+    assert "0.0.0.0" not in start
+
+
+def test_every_command_names_a_module_in_the_repo():
+    for path in UNITS.glob("*.service"):
+        start = one(unit(path.name), "Service", "ExecStart")
+        for module in re.findall(r"-m ([\w.]+)", start):
+            if module == "uvicorn":
+                continue
+            base = ROOT / ("Scripts" if module.startswith("web_app") else "") / Path(*module.split("."))
+            assert base.with_suffix(".py").is_file() or (base / "__main__.py").is_file(), (path.name, module)
+
+
+def test_no_unit_reads_or_names_a_secret():
+    allowed = {"TZ", "PYTHONPATH", "PYTHONDONTWRITEBYTECODE"}
+    for path in list(UNITS.iterdir()) + [DEPLOY / "logrotate" / "spix"]:
+        text = "\n".join(line for line in path.read_text().splitlines() if not line.lstrip().startswith("#"))
+        assert "EnvironmentFile" not in text and ".env" not in text, path.name
+        assert not re.search(r"(?i)key|token|secret|password|SPIX_", text.replace("tailscale", "")), path.name
+        for value in unit(path.name).get("Service", {}).get("Environment", []) if path.parent == UNITS else []:
+            assert value.split("=")[0] in allowed, (path.name, value)
+
+
+def test_logrotate_keeps_eight_weeks_of_every_log_without_closing_the_files():
+    text = (DEPLOY / "logrotate" / "spix").read_text()
+    assert "/srv/spix/Index/logs/*.log {" in text
+    for line in ("weekly", "rotate 8", "copytruncate", "su spix spix", "missingok"):
+        assert re.search(rf"^\s+{line}$", text, re.M), line
+
+
+def install_lines():
+    return [line.strip() for line in (DEPLOY / "install.sh").read_text().splitlines()
+            if line.strip() and not line.strip().startswith("#")]
+
+
+def test_install_sets_the_bucharest_zone_and_closes_the_firewall():
+    script = (DEPLOY / "install.sh").read_text()
+    lines = install_lines()
+    assert subprocess.run(["bash", "-n", str(DEPLOY / "install.sh")]).returncode == 0
+    assert script.startswith("#!/usr/bin/env bash") and "set -euo pipefail" in lines
+    assert "ZONE=Europe/Bucharest" in lines and 'timedatectl set-timezone "$ZONE"' in lines
+    assert "ufw default deny incoming" in lines and "ufw --force enable" in lines
+    assert 'ufw allow in on tailscale0 to any port "$port" proto tcp' in lines and "for port in 22 8000 8300; do" in lines
+    for port in ("8000", "8300"):  # never opened to the whole internet
+        assert not any(re.search(rf"ufw allow (in )?(to any port )?{port}\b", line) for line in lines), port
+    assert lines.count("ufw allow 22/tcp") == 2  # public SSH kept until Tailscale is up and --close-public-ssh
+    assert 'APT::Periodic::Unattended-Upgrade "1";' in lines
+    assert "install -m 644 deploy/logrotate/spix /etc/logrotate.d/spix" in lines
+
+
+def test_install_never_enables_a_unit_or_reads_env():
+    script = (DEPLOY / "install.sh").read_text()
+    assert not re.search(r"systemctl (enable|start|restart)", script)
+    assert not re.search(r"(cat|source|\.|<)\s+\S*\.env\b", script)
+    assert "uv venv --python" in script and "-r requirements.txt" in script
+
+
+def test_requirements_pin_every_package_the_venv_runs():
+    pinned = {}
+    for line in (ROOT / "requirements.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, _, version = line.partition("==")
+            assert version, line  # exact pins only, so the server builds what the Mac runs
+            pinned[re.sub(r"[-_.]+", "-", name).lower()] = version
+    installed = {re.sub(r"[-_.]+", "-", dist.metadata["Name"]).lower(): dist.version
+                 for dist in metadata.distributions()}
+    missing = {name: version for name, version in installed.items()
+               if name not in ("pip", "setuptools", "wheel") and pinned.get(name) != version}
+    assert not missing, f"requirements.txt is missing or pins another version of: {missing}"
+
+
+@pytest.mark.parametrize("name", sorted(JOBS))
+def test_the_job_commands_parse_as_launchd_ran_them(name):
+    command, _ = JOBS[name]
+    assert shlex.split(one(unit(f"spix-{name}.service"), "Service", "ExecStart")) == [PY, *shlex.split(command)]

@@ -1,0 +1,12 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Every 10min from one start to the next, as launchd's StartInterval; first run a minute after start.
+[Unit]
+Description=Spix timer: the odds archive for matches near kickoff
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=10min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

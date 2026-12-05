@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Set up the Spix server (tracker D115): Ubuntu 24.04, run as root. Safe to run more than once.
+#
+#   sudo bash install.sh                      first run: the system, the spix user and its GitHub deploy key
+#   sudo bash /srv/spix/deploy/install.sh     after the clone: the Python venv, the log files, logrotate, the units
+#   ... --close-public-ssh                    once you are connected over Tailscale: SSH on tailscale0 only
+#
+# It never enables or starts a unit, never reads .env, and never calls a Spix API. See deploy/README.md.
+set -euo pipefail
+
+APP=/srv/spix
+APP_USER=spix
+ZONE=Europe/Bucharest
+PYTHON_VERSION=3.13
+UV_VERSION=0.8.0
+CLOSE_PUBLIC_SSH=no
+[[ "${1:-}" == "--close-public-ssh" ]] && CLOSE_PUBLIC_SSH=yes
+
+say() { printf '\n== %s\n' "$*"; }
+[[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }
+
+say "Packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+apt-get install -y -q git rsync sqlite3 ufw unattended-upgrades logrotate curl ca-certificates
+
+say "Time zone: $ZONE"
+timedatectl set-timezone "$ZONE"
+
+say "Security upgrades every day (unattended-upgrades, security only, no automatic reboot)"
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'CONF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+CONF
+
+say "User $APP_USER and $APP"
+id -u "$APP_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$APP_USER"
+install -d -o "$APP_USER" -g "$APP_USER" -m 755 "$APP"
+HOME_DIR=$(getent passwd "$APP_USER" | cut -d: -f6)
+install -d -o "$APP_USER" -g "$APP_USER" -m 700 "$HOME_DIR/.ssh"
+if [[ ! -f "$HOME_DIR/.ssh/id_ed25519" ]]; then
+  sudo -u "$APP_USER" ssh-keygen -q -t ed25519 -N "" -C "spix-server-deploy" -f "$HOME_DIR/.ssh/id_ed25519"
+fi
+# GitHub's published host key (docs.github.com, "GitHub's SSH key fingerprints"): no trust-on-first-use.
+KNOWN="$HOME_DIR/.ssh/known_hosts"
+GITHUB_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || echo "$GITHUB_KEY" >> "$KNOWN"
+chown "$APP_USER:$APP_USER" "$KNOWN"
+
+say "uv $UV_VERSION and Python $PYTHON_VERSION"
+if ! command -v uv >/dev/null || [[ "$(uv --version | cut -d' ' -f2)" != "$UV_VERSION" ]]; then
+  curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+fi
+sudo -u "$APP_USER" -H uv python install "$PYTHON_VERSION"
+
+say "Firewall: nothing in, except SSH, the website (8000) and the owner dashboard (8300) on Tailscale"
+ufw default deny incoming
+ufw default allow outgoing
+if ip link show tailscale0 >/dev/null 2>&1; then
+  for port in 22 8000 8300; do
+    ufw allow in on tailscale0 to any port "$port" proto tcp
+  done
+  if [[ $CLOSE_PUBLIC_SSH == yes ]]; then
+    ufw delete allow 22/tcp >/dev/null 2>&1 || true
+    PUBLIC_SSH="closed: SSH only over Tailscale"
+  else
+    ufw allow 22/tcp
+    PUBLIC_SSH="still open; run again with --close-public-ssh once you are connected over Tailscale"
+  fi
+else
+  ufw allow 22/tcp
+  PUBLIC_SSH="still open, because Tailscale is not up yet (no tailscale0); 8000 and 8300 stay closed"
+fi
+ufw --force enable
+
+if [[ -d "$APP/.git" ]]; then
+  cd "$APP"
+  say "Python venv from requirements.txt"
+  [[ -x .venv/bin/python ]] || sudo -u "$APP_USER" -H uv venv --python "$PYTHON_VERSION" .venv
+  WANT=$(sha256sum requirements.txt | cut -d' ' -f1)
+  if [[ "$(cat .venv/.requirements.sha256 2>/dev/null)" != "$WANT" ]]; then
+    sudo -u "$APP_USER" -H uv pip install --python .venv/bin/python -r requirements.txt
+    echo "$WANT" | sudo -u "$APP_USER" tee .venv/.requirements.sha256 >/dev/null
+  fi
+
+  say "Log files, owned by $APP_USER (systemd would create missing ones as root)"
+  install -d -o "$APP_USER" -g "$APP_USER" -m 755 Index Index/logs
+  for unit in deploy/systemd/spix-*.service; do
+    job=$(basename "$unit" .service); job=${job#spix-}
+    for stream in stdout stderr; do
+      log="Index/logs/$job.$stream.log"
+      [[ -e "$log" ]] || install -o "$APP_USER" -g "$APP_USER" -m 640 /dev/null "$log"
+    done
+  done
+
+  say "logrotate and the systemd units (installed, not enabled)"
+  install -m 644 deploy/logrotate/spix /etc/logrotate.d/spix
+  install -m 644 deploy/systemd/spix-*.service deploy/systemd/spix-*.timer /etc/systemd/system/
+  systemctl daemon-reload
+  STEP="Units installed. Nothing is enabled: see deploy/README.md for seeding and the switch."
+else
+  STEP="Next: add this deploy key on GitHub (read only), then clone into $APP and run this script again:
+$(cat "$HOME_DIR/.ssh/id_ed25519.pub")"
+fi
+
+say "Done"
+echo "Time zone: $(timedatectl show -p Timezone --value). Public SSH: $PUBLIC_SSH."
+echo "$STEP"

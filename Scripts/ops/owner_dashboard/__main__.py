@@ -1,6 +1,8 @@
 """Start the owner dashboard on http://127.0.0.1:8300/ (tracker D67). Stop it with Ctrl-C.
 
-    python -m Scripts.ops.owner_dashboard [--port 8300] [--db Index/owner_dashboard.db] [--no-update]
+    python -m Scripts.ops.owner_dashboard [--host 127.0.0.1] [--port 8300] [--db Index/owner_dashboard.db] [--no-update]
+
+On the server (D115) the unit passes the server's own Tailscale address as --host, so it is reached over Tailscale only.
 
 It updates its own file first (skipped while the daily refresh holds the data gate), then serves the Report and
 the History from that file. One thread: requests, and "Update now", run one at a time.
@@ -8,6 +10,7 @@ the History from that file. One thread: requests, and "Update now", run one at a
 from __future__ import annotations
 
 import argparse
+import socket
 import sys
 import threading
 from datetime import datetime, timezone
@@ -82,15 +85,32 @@ def route(conn, path: str, query: dict):
     return 200, "text/html; charset=utf-8", body.encode()
 
 
-def make_server(conn, port: int = PORT, *, run_update) -> HTTPServer:
-    """A one-thread server on 127.0.0.1 that answers only requests addressed to this machine."""
+def addressed_here(netloc, bind: str, port: int, *, machine: str) -> bool:
+    """Whether a Host header (or an Origin's netloc) names this machine on the dashboard's port. On a Tailscale
+    address it also answers to that address, the machine's name and its MagicDNS name (<machine>.<tailnet>.ts.net);
+    any other name is refused, which keeps out DNS rebinding."""
+    name, _, port_text = (netloc or "").rpartition(":")
+    if port_text != str(port):
+        return False
+    if name in ("127.0.0.1", "localhost"):
+        return True
+    if bind in ("127.0.0.1", "localhost"):
+        return False
+    labels = name.split(".")
+    return name in (bind, machine) or (len(labels) == 4 and labels[0] == machine and labels[2:] == ["ts", "net"])
+
+
+def make_server(conn, port: int = PORT, *, run_update, host: str = HOST) -> HTTPServer:
+    """A one-thread server on ``host`` that answers only requests addressed to this machine."""
+    machine = socket.gethostname().split(".")[0]
+
     class Handler(BaseHTTPRequestHandler):
         def _local(self):
             port_now = self.server.server_address[1]
-            allowed = {f"127.0.0.1:{port_now}", f"localhost:{port_now}"}
+            here = lambda netloc: addressed_here(netloc, host, port_now, machine=machine)  # noqa: E731
             origin = self.headers.get("Origin")
-            return self.headers.get("Host") in allowed and (origin is None or urlsplit(origin).netloc in allowed
-                                                            and urlsplit(origin).scheme == "http")
+            return here(self.headers.get("Host")) and (origin is None or here(urlsplit(origin).netloc)
+                                                       and urlsplit(origin).scheme == "http")
 
         def _send(self, status, kind, body, location=None):
             self.send_response(status)
@@ -122,7 +142,7 @@ def make_server(conn, port: int = PORT, *, run_update) -> HTTPServer:
         def log_message(self, format, *args):
             pass
 
-    return HTTPServer((HOST, port), Handler)
+    return HTTPServer((host, port), Handler)
 
 
 def _say(result) -> str:
@@ -134,10 +154,13 @@ def _say(result) -> str:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--host", default=HOST, help="the address to listen on (the server's Tailscale address)")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--db", type=Path, default=store.DEFAULT_PATH)
     parser.add_argument("--no-update", action="store_true", help="serve what is saved, without reading platform.db")
     args = parser.parse_args(argv)
+    if not args.host.strip():
+        parser.error("no address to listen on (is Tailscale up?)")
     conn = store.connect(args.db)
     platform = sync.platform_path()
 
@@ -147,8 +170,8 @@ def main(argv=None) -> int:
     if not args.no_update:
         print("Updating from platform.db (read only)…", flush=True)
         run_update()
-    httpd = make_server(conn, args.port, run_update=run_update)
-    print(f"Owner dashboard: http://{HOST}:{args.port}/  (Ctrl-C to stop)", flush=True)
+    httpd = make_server(conn, args.port, run_update=run_update, host=args.host)
+    print(f"Owner dashboard: http://{args.host}:{args.port}/  (Ctrl-C to stop)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

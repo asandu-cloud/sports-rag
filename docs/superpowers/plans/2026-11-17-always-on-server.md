@@ -238,7 +238,7 @@ The questions as first asked (17 Nov) are kept below for the record.
 |---|---|---|---|---|---|
 | 1 | No Mac home folder in the old scripts | Not started | | | |
 | 2 | One runner at a time | Not started | | | |
-| 3 | Server files: timers, install and deploy scripts | In progress | 6 Dec | | |
+| 3 | Server files: timers, install and deploy scripts | Done | 7b98d47 | see git log | 25 new; suite 3,502 passed, golden unchanged |
 | 4 | Nightly copy of `platform.db` and the Mac's copy | Not started | | | |
 | 5 | Owner: the server, SSH key, Tailscale | Not started | | | |
 | 6 | Install on the server; tests and golden check there | Not started | | | |
@@ -347,6 +347,20 @@ The questions as first asked (17 Nov) are kept below for the record.
 - [ ] **Step 3: Write the files.**
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Commit.**
+
+**Done 6 Dec — what changed against the steps above:**
+- 13 units, not 11:
+  - phase6-shadow is gone;
+  - `fixtures-live`, the Telegram bot and the owner dashboard are long-running services with `Restart=on-failure`.
+- **The poller and the bot** write their logs through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values
+  and bot tokens.
+- **The owner dashboard** gained `--host`. Its unit passes `tailscale ip -4`. It answers only to that address, the
+  machine's name and its MagicDNS name, and ufw opens 8300 on `tailscale0` only.
+- **`requirements.txt` was missing 35 packages the Mac runs** (fastapi, starlette, stripe, lightgbm, pytest and
+  more). It now pins the Mac venv's exact set, and a test keeps it in step.
+- **`deploy.sh` moved to task 10** (push-to-deploy). `install.sh` closes public SSH only with `--close-public-ssh`,
+  once the operator is connected over Tailscale.
+- **The switch runbook** is `deploy/README.md`.
 
 ### Task 4: Nightly copy of `platform.db` and the Mac's copy
 

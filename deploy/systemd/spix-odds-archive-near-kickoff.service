@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.odds-archive-near-kickoff; started by spix-odds-archive-near-kickoff.timer.
+[Unit]
+Description=Spix: the odds archive for matches near kickoff
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -B -m Scripts.ops.odds_archive --execute --near-kickoff-hours 3
+StandardOutput=append:/srv/spix/Index/logs/odds-archive-near-kickoff.stdout.log
+StandardError=append:/srv/spix/Index/logs/odds-archive-near-kickoff.stderr.log

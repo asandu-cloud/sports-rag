@@ -1,0 +1,12 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Every 1h from one start to the next, as launchd's StartInterval; first run a minute after start.
+[Unit]
+Description=Spix timer: the fixture schedule sync
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=1h
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

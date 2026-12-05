@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.bookmaker-coverage; started by spix-bookmaker-coverage.timer.
+[Unit]
+Description=Spix: the bookmaker coverage check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -B -m Scripts.ops.bookmaker_coverage
+StandardOutput=append:/srv/spix/Index/logs/bookmaker-coverage.stdout.log
+StandardError=append:/srv/spix/Index/logs/bookmaker-coverage.stderr.log

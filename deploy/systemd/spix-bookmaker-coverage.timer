@@ -1,0 +1,12 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Today's launchd times, in Bucharest time; a run missed while the server was off runs at boot.
+[Unit]
+Description=Spix timer: the bookmaker coverage check
+
+[Timer]
+OnCalendar=*-*-* 09,13,17,21:45:00 Europe/Bucharest
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

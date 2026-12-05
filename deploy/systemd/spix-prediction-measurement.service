@@ -1,0 +1,16 @@
+# Spix on the server (tracker D115). Installed by deploy/install.sh; never edited on the server.
+# Was launchd com.bettingrag.prediction-measurement; started by spix-prediction-measurement.timer.
+[Unit]
+Description=Spix: one prediction measurement cycle
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+ExecStart=/srv/spix/.venv/bin/python -m Scripts.data_platform measurement-cycle --once
+StandardOutput=append:/srv/spix/Index/logs/prediction-measurement.stdout.log
+StandardError=append:/srv/spix/Index/logs/prediction-measurement.stderr.log

@@ -1,0 +1,12 @@
+# Spix's log files on the server (tracker D115): weekly, 8 weeks kept. copytruncate, because the services keep
+# their files open.
+/srv/spix/Index/logs/*.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su spix spix
+}

@@ -3695,6 +3695,17 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **Push-to-deploy:** a GitHub Action on a new `production` branch, which moves only on the owner's OK (new task 10).
 - **Order:** tasks 3 and 1 and the switch runbook before the switch; tasks 2, 4 and 10 the week after.
 
+*Task 3 done (6 Dec; backend):*
+- **`deploy/`:** systemd units for the website, the 9 jobs (timers at the Mac's Bucharest times, `Persistent=true` on
+  the calendar ones) and the 3 long-running services: `fixtures-live`, the Telegram bot and the owner dashboard.
+  Also `install.sh`, logrotate, and the switch runbook `deploy/README.md`.
+- **The poller's and the bot's logs** pass through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values
+  and bot tokens.
+- **The owner dashboard** gained `--host`. On the server it listens on the Tailscale address only.
+- **Found:** `requirements.txt` lacked 35 packages the Mac runs, among them fastapi, stripe and lightgbm. A server
+  built from it would not have started the website. It now pins the Mac venv's exact set, with a test.
+- **Checks:** 25 new tests; full suite 3,502 passed, 4 skipped; golden check "no changes across 54 fixtures".
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`
