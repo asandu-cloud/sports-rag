@@ -3685,6 +3685,16 @@ resources until there are real users: `docs/superpowers/plans/2026-11-17-always-
 *Status:* not started; no code changed. Waiting for the owner's four choices: the provider, the switch week against
 the next stage, the phase6-shadow job, and where the owner tools run.
 
+*The owner's decisions (6 Dec, relayed by the orchestrator; plan section 5):*
+- **Provider:** OVHcloud VPS-3 (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, EU. Hetzner is not available.
+- **phase6-shadow:** stopped. The orchestrator booted it out on the Mac and moved its plist to
+  `Index/launchd-backup/2026-12-06/`. No server unit.
+- **Owner dashboard (8300):** a service on the server, reached through Tailscale only.
+- **The switch:** Tue 8 Dec in the morning, only if Monday's checks on the server pass (the suite, the golden check
+  unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest.
+- **Push-to-deploy:** a GitHub Action on a new `production` branch, which moves only on the owner's OK (new task 10).
+- **Order:** tasks 3 and 1 and the switch runbook before the switch; tasks 2, 4 and 10 the week after.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`
