@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 100
     steps:
       - name: Join the tailnet
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade  # v3.3.0
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
       - name: Deploy

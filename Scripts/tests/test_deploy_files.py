@@ -207,7 +207,8 @@ def test_the_deploy_may_restart_the_four_services_and_nothing_else():
 def test_the_workflow_deploys_production_over_tailscale_with_a_checked_host_key():
     text = (ROOT / ".github" / "workflows" / "deploy.yml").read_text()
     assert "on:\n  push:\n    branches: [production]\n" in text
-    assert "uses: tailscale/github-action@v3" in text and "cancel-in-progress: false" in text
+    assert re.search(r"uses: tailscale/github-action@[0-9a-f]{40}  # v3\.\d+\.\d+\n", text)  # pinned to a commit
+    assert "cancel-in-progress: false" in text
     assert "StrictHostKeyChecking=yes" in text and '"spix@$HOST" "$GITHUB_SHA"' in text
     assert set(re.findall(r"secrets\.(\w+)", text)) == {"TAILSCALE_AUTHKEY", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS",
                                                         "DEPLOY_HOST"}
