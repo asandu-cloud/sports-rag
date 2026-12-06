@@ -29,6 +29,8 @@ TARGET = ROOT / "Index" / "platform.db"
 REMOTE_FOLDER = "/srv/spix/Index/backups"
 NIGHTLY = re.compile(r"^platform-\d{4}-\d{2}-\d{2}\.db$")
 MARGIN = 5 * GB
+# Options macOS's own rsync 2.6.9 (protocol 29) understands: no --info. --no-whole-file keeps the delta transfer on.
+RSYNC_OPTIONS = ("-a", "--inplace", "--no-whole-file", "--progress")
 
 
 class NoCopy(RuntimeError):
@@ -78,8 +80,7 @@ def rsync_pull(host: str, folder: str, target: Path) -> Callable[[Path], None]:
         needed = (0 if incoming.exists() else target.stat().st_size if target.exists() else 0) + MARGIN
         if shutil.disk_usage(target.parent).free < needed:
             raise OSError("not enough free disk for the incoming copy")
-        subprocess.run(["rsync", "-a", "--inplace", "--no-whole-file", "--info=progress2",
-                        f"{host}:{folder}/{name}", str(incoming)], check=True)
+        subprocess.run(["rsync", *RSYNC_OPTIONS, f"{host}:{folder}/{name}", str(incoming)], check=True)
     return pull
 
 

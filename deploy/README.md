@@ -100,7 +100,8 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
   store the Match Reads read team profiles from (`DOCUMENT_STORE=sqlite`);
 - `Output/` (1 GB).
 
-**How it travels.** Every copy goes straight into `/srv/spix` as `spix` (`--rsync-path="sudo -u spix rsync"`). There is
+**How it travels.** Every copy goes straight into `/srv/spix` as `spix` (`--rsync-path="sudo -u spix rsync"`). The Mac's rsync is
+macOS's own 2.6.9, which has no `--info`: big single files show `--progress`, folders print `--stats` at the end. There is
 no staging folder, because a second copy would nearly fill the disk. Chroma (`Index/chroma`, 19 GB) stays on the Mac: with
 `DOCUMENT_STORE=sqlite` no job, service or the website opens it (D115, checked 6 Dec). The jobs keep running on the
 Mac meanwhile, so
@@ -133,15 +134,15 @@ Mac meanwhile, so
    ```
    cd ~/Desktop/Betting_RAG
    R='--rsync-path=sudo -u spix rsync'
-   rsync -a --partial --info=progress2 "$R" Index/platform-seed.db ubuntu@<server>:/srv/spix/Index/platform.db
-   rsync -a --partial --info=progress2 "$R" \
+   rsync -a --partial --progress "$R" Index/platform-seed.db ubuntu@<server>:/srv/spix/Index/platform.db
+   rsync -a --partial --stats "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
      --exclude runner-host \
      --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
      --exclude platform.pre_phase0_backup.db --exclude platform-seed.db \
      Index/ ubuntu@<server>:/srv/spix/Index/
-   rsync -a --partial --info=progress2 "$R" Output/ ubuntu@<server>:/srv/spix/Output/
+   rsync -a --partial --stats "$R" Output/ ubuntu@<server>:/srv/spix/Output/
    rm Index/platform-seed.db
    ```
 3. **Check it on the server.**
@@ -194,15 +195,15 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    ```
    cd ~/Desktop/Betting_RAG
    R='--rsync-path=sudo -u spix rsync'
-   rsync -a --partial --info=progress2 "$R" Index/platform.db ubuntu@<server>:/srv/spix/Index/platform.db
-   rsync -a --partial --info=progress2 "$R" \
+   rsync -a --partial --progress "$R" Index/platform.db ubuntu@<server>:/srv/spix/Index/platform.db
+   rsync -a --partial --stats "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
      --exclude runner-host \
      --exclude platform.db --exclude 'platform.db.*' --exclude platform.before-2026-27.db \
      --exclude platform.pre_phase0_backup.db \
      Index/ ubuntu@<server>:/srv/spix/Index/
-   rsync -a --partial --info=progress2 "$R" Output/ ubuntu@<server>:/srv/spix/Output/
+   rsync -a --partial --stats "$R" Output/ ubuntu@<server>:/srv/spix/Output/
    ssh ubuntu@<server> 'sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"'
    ```
    - Expected: `ok`. If not, start nothing on the server and go back (section 5). The Mac still has the good copy.
@@ -246,7 +247,7 @@ The site is down from step 1 to step 4, about 30–60 minutes.
    `raw_archive/` and `ops-alerts/`. Run on the Mac, with the Mac's jobs still stopped:
    ```
    cd ~/Desktop/Betting_RAG
-   rsync -a --partial --info=progress2 --rsync-path='sudo -u spix rsync' \
+   rsync -a --partial --stats --rsync-path='sudo -u spix rsync' \
      --exclude logs --exclude chroma --exclude runner-host --exclude backups --exclude 'platform.db.*' \
      ubuntu@<server>:/srv/spix/Index/ Index/
    sqlite3 -readonly Index/platform.db "PRAGMA quick_check"
