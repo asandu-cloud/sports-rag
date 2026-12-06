@@ -155,8 +155,9 @@ on it. The Discord bot still runs the old engine until A7.
   Since 24 Nov (D132, owner) the board's and Best Bets' content stays hidden through the first load until the
   cover fades or the load ends, so the empty board no longer flashes before the cover.
 - **No more Chroma updates (D81, owner, 9 Nov).** The daily refresh no longer embeds into Chroma, because nothing
-  was thought to read it; `refresh-season --embed` brings the step back. `Index/chroma` (19 GB) stays until A7: the
-  Match Reads worker still reads team profiles from it (D115, 6 Dec), frozen since 9 Nov.
+  was thought to read it; `refresh-season --embed` brings the step back. `Index/chroma` (19 GB) stays on the Mac until
+  A7. Nothing live reads it: with `DOCUMENT_STORE=sqlite`, Match Reads read `Index/documents.sqlite3`, which the
+  daily refresh's legacy step loads (D115, confirmed 6 Dec; the "chroma_get" timing label is only a name).
   Confirmed on the 10 Nov refresh.
 - **Refresh lock fix (D88, owner, 10 Nov).** The refresh failures of 27 Oct, 4 Nov and 10 Nov 13:15 were the
   measurement job's heartbeat write landing under the sync's fixture updates. The sync now ends a fixture's
@@ -301,14 +302,20 @@ on it. The Discord bot still runs the old engine until A7.
 - **Timetable style live 4 Dec (D145, owner).** Tabs, filters and toggles across Matchday, Best Bets, Fixtures, the
   Research Area and Tracked are square, in small capitals, with a cobalt bar; date strips are big date numbers grouped
   by week (`timetable.css/.js`). Odds tiles, the Read button, badges and cards stay rounded. Display only.
-- **Server move under way (D115, owner 5–6 Dec).** OVHcloud VPS-3 (6 vCore, 12 GB, 100 GB), Ubuntu 24.04, reached
-  through Tailscale only until the security review. Plan page: the "Spix Cloud Move" artifact. Merged 6 Dec
-  (3a702cd): the systemd units for the website, 9 jobs, fixtures-live, the Telegram bot and the owner dashboard (8300,
-  Tailscale only), `deploy/install.sh`, the switch runbook `deploy/README.md`, the full pinned `requirements.txt`, and
-  no Mac home folder in the 36 legacy scripts. phase6-shadow is stopped (plist in `Index/launchd-backup/2026-12-06/`).
-  Chroma is read live by the Match Reads worker (18–43 reads a card), so it is copied too: about 40 GB in all. Still
-  to come: the one-runner guard, the nightly copy and push-to-deploy on a `production` branch. The switch waits for
-  the server, the checks on it, and a week with no stage going live (D128 moves to 15 Dec at the earliest).
+- **Server move under way (D115, owner 5–6 Dec).** OVHcloud VPS-3 (6 vCore, 12 GB, 100 GB) in the United Kingdom
+  (no EU Linux stock on 6 Dec), Ubuntu 24.04, Tailscale name `spix-server` (`hostname -s` is `vps-f4ce9903`), reached
+  through Tailscale only until the security review. Plan page: the "Spix Cloud Move" artifact.
+  - Merged 6 Dec: the systemd units for the website, 9 jobs, fixtures-live, the Telegram bot and the owner dashboard
+    (8300, Tailscale only), `deploy/install.sh`, the switch runbook `deploy/README.md`, the full pinned
+    `requirements.txt`, no Mac home folder in the 36 legacy scripts (3a702cd); the one-runner guard (08c898b); the
+    nightly copy and the Mac's dev copy (0569b5c); push-to-deploy from a `production` branch (0569b5c, 8a5baa3);
+    install fixes found on the real server (096a661, c40e4e3, 42bf168). phase6-shadow is stopped (plist in
+    `Index/launchd-backup/2026-12-06/`).
+  - Server, 6 Dec: installed, code cloned, venv built, units installed and none enabled, public SSH closed, `.env`
+    copied by the owner, switches checked equal to the Mac's.
+  - Chroma is not read live (corrected 6 Dec), so it stays on the Mac and the seed is about 21 GB.
+  - The switch waits for the seed, the checks on the server, and a week with no stage going live (D128 moves to
+    15 Dec at the earliest).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
