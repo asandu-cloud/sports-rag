@@ -84,8 +84,9 @@ checks on it pass (corrected 6 Dec; first planned for Tue 8 Dec). Tasks 3 and 1 
     `ops-alerts`, `bookmaker_coverage`, `golden`.
 
 **Data that stays on the Mac: about 37 GB**
-- ~~`chroma` (19 GB): nothing running reads it (D81).~~ **Corrected 6 Dec:** the Match Reads worker reads it
-  (`DOCUMENT_STORE=chroma`), so it moves to the server once (`deploy/README.md`, section 2). Nothing writes to it.
+- `chroma` (19 GB): nothing running reads it. With `DOCUMENT_STORE=sqlite` the Match Reads read
+  `documents.sqlite3` instead (checked 6 Dec by building reads with Chroma blocked; an earlier "read live" note was
+  wrong, see D115).
 - Research data: `prediction_experiments` 15 GB, `history_staging` 2.1 GB, `research_environments`, the
   `game_read_*` files.
 - The two old copies of `platform.db`, and `Research/` (5.6 GB).
