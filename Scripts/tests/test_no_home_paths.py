@@ -18,8 +18,12 @@ def scripts():
     return [path for path in (ROOT / "Scripts").rglob("*.py") if "tests" not in path.relative_to(ROOT).parts]
 
 
+SEARCHES_FOR_IT = {"Scripts/ops/env_paths_check.py"}  # looks for "/Users/" in .env values; names no folder
+
+
 def test_no_script_names_the_mac_home_folder():
     named = sorted(str(path.relative_to(ROOT)) for path in scripts() if "/Users/" in path.read_text(errors="ignore"))
+    named = [name for name in named if name not in SEARCHES_FOR_IT]
     assert not named, f"{len(named)} scripts still name /Users/: {named}"
 
 
