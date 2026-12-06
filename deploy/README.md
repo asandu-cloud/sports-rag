@@ -94,15 +94,16 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
 
 ## 2. Seed the data (after step 1, outside refresh hours)
 
-**What the server needs:** about 40 GB of the Mac's live data, which leaves room on the 100 GB disk:
+**What the server needs:** about 21 GB of the Mac's live data, which leaves room on the 100 GB disk:
 - `platform.db` (13 GB);
-- `Index/chroma` (19 GB). The Match Reads worker reads team profiles from it (`DOCUMENT_STORE=chroma`). Nothing has
-  written to it since 9 Nov (D81), so one copy is enough;
-- the rest of `Index/` without the research data (about 6 GB);
+- the rest of `Index/` without the research data (about 6 GB). It includes `Index/documents.sqlite3`, the document
+  store the Match Reads read team profiles from (`DOCUMENT_STORE=sqlite`);
 - `Output/` (1 GB).
 
 **How it travels.** Every copy goes straight into `/srv/spix` as `spix` (`--rsync-path="sudo -u spix rsync"`). There is
-no staging folder, because a second copy would nearly fill the disk. The jobs keep running on the Mac meanwhile, so
+no staging folder, because a second copy would nearly fill the disk. Chroma (`Index/chroma`, 19 GB) stays on the Mac: with
+`DOCUMENT_STORE=sqlite` no job, service or the website opens it (D115, checked 6 Dec). The jobs keep running on the
+Mac meanwhile, so
 `platform.db` is copied in two steps:
 - **now:** a consistent copy, a few minutes old by the time it arrives, which is fine for the checks;
 - **at the switch:** a final `rsync` with every Mac job stopped, which sends only the changed blocks.
@@ -128,12 +129,11 @@ no staging folder, because a second copy would nearly fill the disk. The jobs ke
      ```
      Expected: `ok`.
    - Load the six jobs again: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.bettingrag.<job>.plist`.
-2. **Send it, and the rest** (about 40 GB: roughly 2 hours at 50 Mbit/s upload; `--partial` lets a broken copy resume):
+2. **Send it, and the rest** (about 21 GB: roughly 1 hour at 50 Mbit/s upload; `--partial` lets a broken copy resume):
    ```
    cd ~/Desktop/Betting_RAG
    R='--rsync-path=sudo -u spix rsync'
    rsync -a --partial --info=progress2 "$R" Index/platform-seed.db ubuntu@<server>:/srv/spix/Index/platform.db
-   rsync -a --partial --info=progress2 "$R" Index/chroma/ ubuntu@<server>:/srv/spix/Index/chroma/
    rsync -a --partial --info=progress2 "$R" \
      --exclude chroma --exclude prediction_experiments --exclude history_staging --exclude research_environments \
      --exclude 'phase6_shadow*' --exclude shadow_runs --exclude launchd-backup --exclude logs --exclude .DS_Store \
@@ -146,7 +146,8 @@ no staging folder, because a second copy would nearly fill the disk. The jobs ke
    ```
 3. **Check it on the server.**
    - `sudo -u spix sqlite3 -readonly /srv/spix/Index/platform.db "PRAGMA quick_check"`. Expected: `ok`.
-   - `df -h /srv`. Expected: about 40 GB used.
+   - `df -h /srv`. Expected: about 21 GB used.
+   - No `Index/chroma` on the server: nothing on it reads Chroma (checked 6 Dec).
 
 ## 3. Monday's checks on the server (no jobs running there)
 
@@ -189,7 +190,7 @@ The site is down from step 1 to step 4, about 30–60 minutes.
      cd ~/Desktop/Betting_RAG && PYTHONPATH=. .venv/bin/python -m Scripts.data_platform.services.runner_guard
      ```
      Expected: "<mac> does not run the scheduled jobs".
-2. **The final copy.** It sends only the changes. Chroma has not changed, so it is not sent again.
+2. **The final copy.** It sends only the changes.
    ```
    cd ~/Desktop/Betting_RAG
    R='--rsync-path=sudo -u spix rsync'

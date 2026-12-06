@@ -3719,13 +3719,13 @@ the next stage, the phase6-shadow job, and where the owner tools run.
     from Pinnacle (A5.4), so a stale file moves the stats model's cards figure, not a cards pick.
   - **The Output files.** The step's features in `Output/` feed the `platform_feature_snapshots` stage in
     `platform.db`.
-  - **Not live:** the document store the step loads (`Index/documents.sqlite3`), because `DOCUMENT_STORE=chroma`.
+  - ~~**Not live:** the document store the step loads (`Index/documents.sqlite3`), because `DOCUMENT_STORE=chroma`.~~
+    **Corrected 6 Dec (below):** it is live. The Match Reads read team profiles from it.
 
   A failed legacy step no longer closes the board (D140), so it does not block the switch.
-- **Found: Chroma is read live.** The Match Reads worker reads team profiles from `Index/chroma`
-  (`DOCUMENT_STORE=chroma`): 18 to 43 `chroma_get` calls per read in the 5 Dec logs. D81 was right that nothing
-  writes to it since 9 Nov, but not that nothing reads it. The plan kept Chroma (19 GB) on the Mac, so the server
-  needs a copy. It is frozen, so one copy is enough.
+- ~~**Found: Chroma is read live.** The Match Reads worker reads team profiles from `Index/chroma`
+  (`DOCUMENT_STORE=chroma`): 18 to 43 `chroma_get` calls per read in the 5 Dec logs.~~ **Wrong; corrected 6 Dec
+  (below).**
 
 *Task 2 done (6 Dec; backend):*
 - **`Index/runner-host`** names the one machine that runs the jobs (`services/runner_guard.py`). On any other machine
@@ -3792,6 +3792,27 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **Second gap found on the server (6 Dec, orchestrator).** Plain Ubuntu 24.04 has no `libgomp1`, so
   `import lightgbm` failed ("libgomp.so.1: cannot open shared object file"). The orchestrator installed it by hand;
   `install.sh` now installs it, and a test checks the package line.
+
+*Correction: Chroma is not read live (6 Dec; backend, on the orchestrator's evidence):*
+- **What was wrong.** The 6 Dec "Chroma is read live" finding read the log label `chroma_get` as Chroma.
+  `timed_call` keeps that label whatever the store. The live switch is `DOCUMENT_STORE=sqlite` (`snapshot()`, value
+  only), so `team_resolution.get_collection_handle()` returns the SQLite store, `Index/documents.sqlite3`.
+- **The check.** Review-only Match Reads (`persist=False`, briefing stubbed, inside `data_access()`) for the 3 Premier
+  League matches of 6 Dec, under the live switches:
+  - with `chromadb` blocked from importing: 3 reads, 48 document-store reads, `chromadb` never loaded;
+  - with Chroma allowed: the same 5 selections, the same 48 document-store reads, and no Chroma client or
+    collection call at all.
+- **Every server entry point** imports with Chroma blocked: the website, the data-platform CLI (all jobs), the
+  poller's match-read cycle, the scorecard, the true close, the odds archive, bookmaker coverage, the nightly copy,
+  the owner dashboard and the Telegram bot. No live code calls `rag_cli_v2`'s own Chroma readers. Those serve
+  the Discord bot, Streamlit and the old CLI, which do not move.
+- **Not evidence.** Chroma's unchanged access time (9 Nov) proves nothing on this Mac: a test file's access time did
+  not move on reads.
+- **What changes.**
+  - Chroma (19 GB) stays on the Mac, as the plan first said. The seed is about 21 GB, not 40 GB.
+  - `documents.sqlite3` is read live and travels with `Index/`.
+  - The legacy step's document-store load matters: a failed load leaves the Match Reads on yesterday's team profiles.
+  - The runbook (section 2) and the plan are corrected.
 
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
