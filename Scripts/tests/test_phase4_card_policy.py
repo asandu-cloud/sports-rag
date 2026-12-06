@@ -1,4 +1,8 @@
 """Two-minute candidate, retained production policy and phase-scoped evidence."""
+from Scripts.tests import research_archive
+
+research_archive.require("phase4-card-reconstruction-2026-09-30", "prior-transition-2026-09-28")  # the server has no Research/
+
 from copy import deepcopy
 import json
 from pathlib import Path

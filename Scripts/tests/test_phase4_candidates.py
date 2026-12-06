@@ -1,4 +1,8 @@
 """Candidate chronology, fitted strength recovery, evidence gates and frozen wiring."""
+from Scripts.tests import research_archive
+
+research_archive.require("phase4-baseline-2026-09-28")  # the server has no Research/
+
 from copy import deepcopy
 from datetime import timedelta
 import importlib.util

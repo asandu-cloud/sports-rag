@@ -1,4 +1,8 @@
 """Tests for chronological selection, exact scores and isolated fast execution."""
+from Scripts.tests import research_archive
+
+research_archive.require("phase4-baseline-2026-09-28")  # the server has no Research/
+
 import importlib.util
 from pathlib import Path
 from copy import deepcopy
