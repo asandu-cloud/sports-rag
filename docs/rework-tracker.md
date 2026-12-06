@@ -3778,6 +3778,15 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **Pinned (6 Dec, orchestrator's suggestion):** the workflow uses `tailscale/github-action` at commit `6cae46e`
   (v3.3.0, where the `v3` tag pointed that day). A moved tag can no longer change what runs with the deploy key.
 
+*Fix found on the real server (6 Dec, orchestrator; backend fix):*
+- **What happened.** The first run of `install.sh` stopped at the uv step with "failed to open file
+  /home/ubuntu/uv.toml: Permission denied".
+- **Why.** The commands run as `spix` kept the caller's folder (`/home/ubuntu`, closed to `spix`), and uv looks for
+  `uv.toml` there. Run from `/`, the same script passed.
+- **The fix.** `install.sh` now starts with `cd /`, and a test checks that it comes before the first uv call as `spix`.
+- **Also recorded.** The server is VPS-3 in the UK (OVH had no EU Linux stock), not the EU. Its short name for the
+  runner-host marker is `vps-f4ce9903`.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`

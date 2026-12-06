@@ -154,7 +154,7 @@ Still well under €50 a month.
 
 **Decided by the owner on 6 Dec** (relayed by the orchestrator):
 
-1. **Provider: OVHcloud VPS-3** (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, an EU location. Hetzner is not
+1. **Provider: OVHcloud VPS-3** (6 vCore, 12 GB, 100 GB NVMe), Ubuntu 24.04, ordered in the UK on 6 Dec (OVH had no EU Linux stock). Hetzner is not
    available. The owner is buying it.
 2. **The switch: when the server is ready and Monday's checks on it pass** (corrected 6 Dec; first Tue 8 Dec) (the full suite, the golden
    check unchanged, a website-only comparison). The D128 stage week moves to 15 Dec at the earliest, so the switch
