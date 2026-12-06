@@ -10,6 +10,8 @@
 #
 # It never enables or starts a unit, never reads .env, and never calls a Spix API. See deploy/README.md.
 set -euo pipefail
+# Commands run as spix inherit this folder; uv reads uv.toml from it, and the caller's home is closed to spix.
+cd /
 
 APP=/srv/spix
 APP_USER=spix

@@ -3,6 +3,9 @@
 How to install the server, seed its data, switch production over from the Mac, and go back if needed. The plan
 behind it is `docs/superpowers/plans/2026-11-17-always-on-server.md`.
 
+**The server (ordered 6 Dec):** OVHcloud VPS-3 in the UK (OVH had no EU Linux stock), Ubuntu 24.04. Its Tailscale
+name is `spix-server`, and its `hostname -s`, the value the runner-host marker takes at the switch, is `vps-f4ce9903`.
+
 **Rules that hold throughout**
 - Claude never reads `.env`. The owner copies it.
 - Never print keys or Telegram URLs. Pipe every log read through the redaction in the next line:

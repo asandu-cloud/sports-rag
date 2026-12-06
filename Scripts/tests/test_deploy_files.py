@@ -221,3 +221,10 @@ def test_the_github_key_may_only_run_the_deploy():
     assert 'KEY_LINE="restrict,command=\\"/usr/bin/bash $APP/deploy/deploy.sh\\" $(head -n 1 "$DEPLOY_KEY")"' in script
     assert 'grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"' in script  # once, on reruns too
     assert '--close-public-ssh) CLOSE_PUBLIC_SSH=yes ;;' in script and '*) echo "Unknown option: $1" >&2; exit 2 ;;' in script
+
+
+def test_install_leaves_the_callers_folder_before_uv_runs_as_spix():
+    # uv reads uv.toml from the current folder; run from /home/ubuntu (mode 750) it failed as spix (6 Dec, real server).
+    lines = (DEPLOY / "install.sh").read_text().splitlines()
+    first_uv = next(n for n, line in enumerate(lines) if re.search(r"sudo -u \"\$APP_USER\" -H uv ", line))
+    assert "cd /" in [line.strip() for line in lines[:first_uv]]
