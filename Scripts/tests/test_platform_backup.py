@@ -1,5 +1,7 @@
 """The nightly copy of platform.db on the server and the Mac's copy for development (tracker D115, server-move task 4)."""
+import os
 import sqlite3
+import subprocess
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -131,3 +133,22 @@ def test_dev_copy_picks_the_newest_nightly_copy():
     assert dev_copy.newest(names) == "platform-2026-12-07.db"
     with pytest.raises(dev_copy.NoCopy):
         dev_copy.newest(["platform-2026-12-07.db.partial"])
+
+
+@pytest.mark.skipif(not Path("/usr/bin/rsync").exists(), reason="no system rsync")
+def test_dev_copy_rsync_options_work_with_the_macs_old_rsync(tmp_path):
+    # macOS ships rsync 2.6.9 (protocol 29): no --info, so --info=progress2 failed the seed (6 Dec).
+    source = database(tmp_path / "source.db", rows=7)
+    target = database(tmp_path / "target.db", rows=2)
+    os.utime(source, (1_700_000_000, 1_700_000_000))  # rsync skips a file whose size and time match
+    result = subprocess.run(["/usr/bin/rsync", *dev_copy.RSYNC_OPTIONS, str(source), str(target)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert count(target) == 7
+
+
+def test_the_runbook_uses_no_rsync_option_the_macs_rsync_lacks():
+    lines = (Path(__file__).resolve().parents[2] / "deploy" / "README.md").read_text().splitlines()
+    commands = [line for line in lines if line.strip().startswith("rsync ")]
+    assert len(commands) >= 7
+    assert not [line for line in commands if "--info" in line or "--append-verify" in line]

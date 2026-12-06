@@ -3814,6 +3814,17 @@ the next stage, the phase6-shadow job, and where the owner tools run.
   - The legacy step's document-store load matters: a failed load leaves the Match Reads on yesterday's team profiles.
   - The runbook (section 2) and the plan are corrected.
 
+*Fix: the Mac's rsync (6 Dec; found by the orchestrator during the seed):*
+- **What happened.** macOS ships rsync 2.6.9 (protocol 29), which has no `--info`. The runbook's
+  `--info=progress2` and `dev_copy.py`'s copy both stopped with "unknown option". The orchestrator ran the seed
+  without it.
+- **The fix.**
+  - The runbook's single big files show `--progress`, and its folders print `--stats` at the end. Both exist in 2.6.9.
+  - `dev_copy.py` takes its options from `RSYNC_OPTIONS` (`-a --inplace --no-whole-file --progress`).
+- **Tests.**
+  - One runs the Mac's own `/usr/bin/rsync` with those options.
+  - One checks that no `rsync` line in the runbook uses `--info` or `--append-verify`.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`
