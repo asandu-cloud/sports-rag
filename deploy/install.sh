@@ -10,8 +10,6 @@
 #
 # It never enables or starts a unit, never reads .env, and never calls a Spix API. See deploy/README.md.
 set -euo pipefail
-# Commands run as spix inherit this folder; uv reads uv.toml from it, and the caller's home is closed to spix.
-cd /
 
 APP=/srv/spix
 APP_USER=spix
@@ -28,6 +26,12 @@ while (( $# )); do
   esac
   shift
 done
+if [[ -n $DEPLOY_KEY ]]; then
+  [[ -f $DEPLOY_KEY ]] || { echo "No such key file: $DEPLOY_KEY" >&2; exit 2; }
+  DEPLOY_KEY="$(cd "$(dirname "$DEPLOY_KEY")" && pwd)/$(basename "$DEPLOY_KEY")"
+fi
+# Commands run as spix inherit this folder; uv reads uv.toml from it, and the caller's home is closed to spix.
+cd /
 
 say() { printf '\n== %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }

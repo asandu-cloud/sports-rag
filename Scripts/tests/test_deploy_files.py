@@ -1,4 +1,5 @@
 """The server's files (tracker D115, server-move task 3): systemd units, logrotate, install.sh and requirements."""
+import os
 import re
 import shlex
 import subprocess
@@ -228,3 +229,17 @@ def test_install_leaves_the_callers_folder_before_uv_runs_as_spix():
     lines = (DEPLOY / "install.sh").read_text().splitlines()
     first_uv = next(n for n, line in enumerate(lines) if re.search(r"sudo -u \"\$APP_USER\" -H uv ", line))
     assert "cd /" in [line.strip() for line in lines[:first_uv]]
+
+
+def test_a_relative_deploy_key_is_resolved_before_install_leaves_the_folder(tmp_path):
+    script = (DEPLOY / "install.sh").read_text()
+    lines = [line.strip() for line in script.splitlines()]
+    assert lines.index("cd /") > lines.index("done")  # the options (and the key's path) are read first
+    assert 'DEPLOY_KEY="$(cd "$(dirname "$DEPLOY_KEY")" && pwd)/$(basename "$DEPLOY_KEY")"' in lines
+    run = lambda *args: subprocess.run(["bash", str(DEPLOY / "install.sh"), *args], cwd=tmp_path,  # noqa: E731
+                                       capture_output=True, text=True)
+    missing = run("--deploy-key", "nope.pub")
+    assert missing.returncode == 2 and "No such key file: nope.pub" in missing.stderr
+    if os.geteuid() != 0:
+        (tmp_path / "key.pub").write_text("ssh-ed25519 AAAA test\n")
+        assert "Run it with sudo." in run("--deploy-key", "key.pub").stderr  # found, then stops before any change
