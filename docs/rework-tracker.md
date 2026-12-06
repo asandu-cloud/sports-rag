@@ -3789,6 +3789,9 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **Follow-up (orchestrator's catch).** With `cd /` first, a relative `--deploy-key some.pub` would no longer be
   found. `install.sh` now reads its options first, refuses a missing key file, and turns the key's path into a full
   path before it moves to `/`.
+- **Second gap found on the server (6 Dec, orchestrator).** Plain Ubuntu 24.04 has no `libgomp1`, so
+  `import lightgbm` failed ("libgomp.so.1: cannot open shared object file"). The orchestrator installed it by hand;
+  `install.sh` now installs it, and a test checks the package line.
 
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into

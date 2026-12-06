@@ -39,7 +39,7 @@ say() { printf '\n== %s\n' "$*"; }
 say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q git rsync sqlite3 ufw unattended-upgrades logrotate curl ca-certificates
+apt-get install -y -q git rsync sqlite3 ufw unattended-upgrades logrotate curl ca-certificates libgomp1
 
 say "Time zone: $ZONE"
 timedatectl set-timezone "$ZONE"
