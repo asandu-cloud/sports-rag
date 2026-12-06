@@ -243,3 +243,9 @@ def test_a_relative_deploy_key_is_resolved_before_install_leaves_the_folder(tmp_
     if os.geteuid() != 0:
         (tmp_path / "key.pub").write_text("ssh-ed25519 AAAA test\n")
         assert "Run it with sudo." in run("--deploy-key", "key.pub").stderr  # found, then stops before any change
+
+
+def test_install_brings_the_system_libraries_the_venv_needs():
+    # lightgbm's wheel links libgomp, which plain Ubuntu 24.04 lacks (found on the real server, 6 Dec).
+    line = next(line for line in (DEPLOY / "install.sh").read_text().splitlines() if "apt-get install" in line)
+    assert {"git", "rsync", "sqlite3", "ufw", "libgomp1"} <= set(line.split())
