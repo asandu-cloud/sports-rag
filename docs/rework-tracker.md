@@ -3825,6 +3825,23 @@ the next stage, the phase6-shadow job, and where the owner tools run.
   - One runs the Mac's own `/usr/bin/rsync` with those options.
   - One checks that no `rsync` line in the runbook uses `--info` or `--append-verify`.
 
+*Fix: the server's test run (6 Dec; found by the orchestrator at 838da29):* the golden check was unchanged; the suite
+had 13 failures and 10 errors, from two causes.
+- **Linux-only packages.** uv resolved 132 packages on the server against the Mac's 130:
+  - `greenlet` comes with SQLAlchemy on x86_64 only;
+  - `watchdog` comes with streamlit on everything but macOS.
+
+  Both are now pinned in `requirements.txt` with their markers, at the server's versions (3.5.6 and 6.0.0).
+  - uv 0.8.0 resolving `requirements.txt` for x86_64 Linux and Python 3.13 gives exactly the 132 pins.
+  - The requirements test reads markers.
+  - A new test fails when a package needs a dependency on Linux that is not pinned.
+- **The research archive.** `Research/` never goes to the server, so 10 Phase 4 test modules failed there on missing
+  archive files. A shared helper (`Scripts/tests/research_archive.require`) now skips each module where its archive
+  folders are absent.
+  - On the Mac they run: 211 passed.
+  - With `Research/` hidden, all 10 skip with no errors.
+  - Runbook section 3.1 says so.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`

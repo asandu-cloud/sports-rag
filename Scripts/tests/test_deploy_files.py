@@ -172,18 +172,47 @@ def test_install_never_enables_a_unit_or_reads_env():
     assert "uv venv --python" in script and "-r requirements.txt" in script
 
 
-def test_requirements_pin_every_package_the_venv_runs():
-    pinned = {}
+def _pins():
+    """requirements.txt as {name: Requirement}: exact pins only, a marker where a package is platform-only."""
+    from packaging.requirements import Requirement
+    pins = {}
     for line in (ROOT / "requirements.txt").read_text().splitlines():
         if line.strip() and not line.startswith("#"):
-            name, _, version = line.partition("==")
-            assert version, line  # exact pins only, so the server builds what the Mac runs
-            pinned[re.sub(r"[-_.]+", "-", name).lower()] = version
+            requirement = Requirement(line)
+            assert len(requirement.specifier) == 1 and next(iter(requirement.specifier)).operator == "==", line
+            pins[re.sub(r"[-_.]+", "-", requirement.name).lower()] = requirement
+    return pins
+
+
+def test_requirements_pin_every_package_the_venv_runs():
+    pins = _pins()
     installed = {re.sub(r"[-_.]+", "-", dist.metadata["Name"]).lower(): dist.version
                  for dist in metadata.distributions()}
     missing = {name: version for name, version in installed.items()
-               if name not in ("pip", "setuptools", "wheel") and pinned.get(name) != version}
+               if name not in ("pip", "setuptools", "wheel")
+               and (name not in pins or next(iter(pins[name].specifier)).version != version)}
     assert not missing, f"requirements.txt is missing or pins another version of: {missing}"
+    skipped_here = {name for name, pin in pins.items() if pin.marker and not pin.marker.evaluate()}
+    assert not (skipped_here & installed.keys())  # a marker that is false here must really leave it out
+
+
+SERVER = {"sys_platform": "linux", "platform_system": "Linux", "platform_machine": "x86_64", "os_name": "posix"}
+
+
+def test_requirements_also_pin_what_only_the_linux_server_installs():
+    # greenlet (SQLAlchemy, x86_64 only) and watchdog (streamlit, not on macOS) were missing on the server (6 Dec).
+    from packaging.requirements import Requirement
+    pins = _pins()
+    for dist in metadata.distributions():
+        for line in dist.requires or []:
+            requirement = Requirement(line)
+            marker = requirement.marker
+            if marker is None or "extra" in str(marker):
+                continue
+            name = re.sub(r"[-_.]+", "-", requirement.name).lower()
+            if marker.evaluate(SERVER) and not marker.evaluate():
+                assert name in pins, f"{dist.metadata['Name']} needs {name} on the server; pin it with its marker"
+                assert pins[name].marker is not None and not pins[name].marker.evaluate()
 
 
 @pytest.mark.parametrize("name", sorted(JOBS))

@@ -1,4 +1,15 @@
 """Leakage, monotonicity, replay and coherent probability calibration tests."""
+from Scripts.tests import research_archive
+
+research_archive.require(
+    "phase4-baseline-2026-09-28",
+    "phase4-historical-control-2026-09-29",
+    "phase4-historical-control-fitting-2026-09-29",
+    "phase4-step2-backtest-2026-09-29",
+    "phase4-step2-candidates-2026-09-29",
+    "phase4-step3-calibration-2026-09-29",
+)  # the server has no Research/
+
 from copy import deepcopy
 from datetime import timedelta
 import importlib.util

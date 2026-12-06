@@ -153,8 +153,9 @@ Mac meanwhile, so
 ## 3. Monday's checks on the server (no jobs running there)
 
 1. **The full suite:**
-   `cd /srv/spix && sudo -u spix .venv/bin/python -m pytest Scripts/tests -q`. Expected: the Mac's passes, without the
-   worktree-only error.
+   `cd /srv/spix && sudo -u spix .venv/bin/python -m pytest Scripts/tests -q`. Expected: no failures and no errors.
+   The 10 Phase 4 research-archive modules (`test_phase4_*` that read `Research/`) skip, because `Research/` is never
+   copied to the server.
 2. **The golden check**, with every switch written out on the line:
    ```
    cd /srv/spix && sudo -u spix env SPIX_CARDS_REFERENCE=off SPIX_COUNT_DISPERSION=floors \

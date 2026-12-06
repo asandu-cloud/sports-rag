@@ -1,4 +1,13 @@
 """Complete setup comparisons preserve chronology and the actual frozen control."""
+from Scripts.tests import research_archive
+
+research_archive.require(
+    "phase4-baseline-2026-09-28",
+    "phase4-card-improvements-2026-10-02",
+    "phase4-retained-components-2026-10-02",
+    "phase4-step2-backtest-2026-09-29",
+)  # the server has no Research/
+
 from copy import deepcopy
 import importlib.util
 import json

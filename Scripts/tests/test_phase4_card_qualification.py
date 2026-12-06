@@ -1,4 +1,8 @@
 """Explicit reused-period access, original-guard preservation and frozen scoring."""
+from Scripts.tests import research_archive
+
+research_archive.require("phase4-card-fixed-backtest-2026-10-02", "phase4-card-reconstruction-2026-09-30")  # the server has no Research/
+
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path

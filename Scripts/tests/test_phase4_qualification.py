@@ -1,4 +1,13 @@
 """Qualification access, chronological state, fixed fitting and multiplicity."""
+from Scripts.tests import research_archive
+
+research_archive.require(
+    "phase4-baseline-2026-09-28",
+    "phase4-finalists-2026-09-29",
+    "phase4-step2-backtest-2026-09-29",
+    "phase4-step3-calibration-extended-2026-09-29",
+)  # the server has no Research/
+
 from copy import deepcopy
 from datetime import timedelta
 import json

@@ -1,4 +1,14 @@
 """Temporal and numerical contracts for the player research path."""
+from Scripts.tests import research_archive
+
+research_archive.require(
+    "phase4-baseline-2026-09-28",
+    "phase4-card-improvements-2026-10-02",
+    "phase4-retained-components-2026-10-02",
+    "phase4-step2-backtest-2026-09-29",
+    "phase4-weight-comparison-2026-10-02-v4",
+)  # the server has no Research/
+
 from copy import deepcopy
 from datetime import datetime,timedelta,timezone
 import math
