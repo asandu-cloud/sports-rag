@@ -3786,6 +3786,9 @@ the next stage, the phase6-shadow job, and where the owner tools run.
 - **The fix.** `install.sh` now starts with `cd /`, and a test checks that it comes before the first uv call as `spix`.
 - **Also recorded.** The server is VPS-3 in the UK (OVH had no EU Linux stock), not the EU. Its short name for the
   runner-host marker is `vps-f4ce9903`.
+- **Follow-up (orchestrator's catch).** With `cd /` first, a relative `--deploy-key some.pub` would no longer be
+  found. `install.sh` now reads its options first, refuses a missing key file, and turns the key's path into a full
+  path before it moves to `/`.
 
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
