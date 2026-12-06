@@ -3842,6 +3842,17 @@ had 13 failures and 10 errors, from two causes.
   - With `Research/` hidden, all 10 skip with no errors.
   - Runbook section 3.1 says so.
 
+*Fix: a Mac path in the server's `.env` (6 Dec; found by the orchestrator in the website check):*
+- **What happened.** `/api/health/platform` answered 500, "unable to open database file". The copied `.env`'s
+  `DATABASE_URL` holds the Mac's `/Users/` path. The owner points it at `sqlite:////srv/spix/Index/platform.db`.
+- **Runbook.**
+  - Step 1.5 adds the one-line `sed` after the copy.
+  - Step 1.6 runs `python -m Scripts.ops.env_paths_check`, which names any `.env` key whose value holds `/Users/`.
+    It prints the key and the kind of value (SQLite URL, URL or path), never the value. It has 3 tests, one of which
+    checks no value reaches the output.
+- **No Mac fallback in the code.** With `DATABASE_URL` unset, `data_platform/config.py` uses the repo's own
+  `Index/platform.db`. No other non-test code holds a `/Users/` path (task 1).
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`

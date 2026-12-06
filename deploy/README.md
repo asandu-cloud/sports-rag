@@ -86,11 +86,22 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
    scp ~/Desktop/Betting_RAG/.env ubuntu@<server>:/tmp/spix.env
    ssh ubuntu@<server> 'sudo install -o spix -g spix -m 600 /tmp/spix.env /srv/spix/.env && rm /tmp/spix.env'
    ```
+   Then point `DATABASE_URL` at the server's database. The Mac's line holds a `/Users/` path, which made the
+   website's health check fail with "unable to open database file" (6 Dec):
+   ```
+   ssh ubuntu@<server> "sudo -u spix sed -i 's|^DATABASE_URL=.*|DATABASE_URL=sqlite:////srv/spix/Index/platform.db|' /srv/spix/.env"
+   ```
+   Deleting the line works too: with no `DATABASE_URL` the code uses the repo's own `Index/platform.db`.
 6. **Check the switches match the Mac's.** Compare values only, never the file. Run on each machine and compare:
    ```
    cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -c \
      "from Scripts.rag_ingest.core.engine_switches import snapshot; print(snapshot())"
    ```
+   Then check that no `.env` value still points into a Mac home folder. It prints key names and kinds, never values:
+   ```
+   cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.ops.env_paths_check
+   ```
+   Expected: "No .env value points into a Mac home folder." Any key it names needs its server path, as above.
 
 ## 2. Seed the data (after step 1, outside refresh hours)
 
