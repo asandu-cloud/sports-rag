@@ -314,8 +314,12 @@ on it. The Discord bot still runs the old engine until A7.
   - Server, 6 Dec: installed, code cloned, venv built, units installed and none enabled, public SSH closed, `.env`
     copied by the owner, switches checked equal to the Mac's.
   - Chroma is not read live (corrected 6 Dec), so it stays on the Mac and the seed is about 21 GB.
-  - The switch waits for the seed, the checks on the server, and a week with no stage going live (D128 moves to
-    15 Dec at the earliest).
+  - Seeded and checked 6 Dec: platform.db copy (15:29, quick_check ok), Index and Output; on the server the suite
+    passes (3,339, the research-archive tests skip), golden "no changes across 54 fixtures", and the website alone
+    served the same pages as the Mac's apart from the copy's age. `.env`'s `DATABASE_URL` had a Mac path; the
+    owner fixed it on the server (`Scripts.ops.env_paths_check` now reports none).
+  - **The switch: Mon 7 Dec at 09:30 (owner).** First kickoff that day 19:00. After it the website is
+    `http://spix-server:8000/`, Tailscale only. Push-to-deploy secrets, the domain and public HTTPS come later.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
