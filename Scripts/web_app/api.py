@@ -97,6 +97,14 @@ app.add_middleware(
 # eighth of that. Under 1 KB is sent as it is, and the live event stream is never packed, so no event is held back.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
+# The preview password (D147) sits outside everything else, so nothing answers before it. Off unless
+# SPIX_PREVIEW_PASSWORD is set; it also adds the security headers to every answer.
+try:
+    from .preview_gate import PreviewGate
+except ImportError:
+    from preview_gate import PreviewGate
+app.add_middleware(PreviewGate)
+
 # ---------------------------------------------------------------------------
 # Mount auth, webhooks, and checkout routers
 # ---------------------------------------------------------------------------
