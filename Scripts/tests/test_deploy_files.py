@@ -278,3 +278,60 @@ def test_install_brings_the_system_libraries_the_venv_needs():
     # lightgbm's wheel links libgomp, which plain Ubuntu 24.04 lacks (found on the real server, 6 Dec).
     line = next(line for line in (DEPLOY / "install.sh").read_text().splitlines() if "apt-get install" in line)
     assert {"git", "rsync", "sqlite3", "ufw", "libgomp1"} <= set(line.split())
+
+
+def _ssh_step(tmp_path, *, sshd_t_ok=True, key=True, user="ubuntu"):
+    """Run install.sh's --ssh-keys-only block alone, with sshd, systemctl and getent stubbed and the drop-in in tmp."""
+    script = (DEPLOY / "install.sh").read_text()
+    start = script.index("if [[ $SSH_KEYS_ONLY == yes ]]; then")
+    block = script[start:script.index("\nfi\n", start) + 4]
+    dropin = tmp_path / "sshd_config.d" / "05-spix-keys-only.conf"
+    dropin.parent.mkdir()
+    block = block.replace("/etc/ssh/sshd_config.d/05-spix-keys-only.conf", str(dropin))
+    home, bin_dir, calls = tmp_path / "home", tmp_path / "bin", tmp_path / "calls"
+    (home / ".ssh").mkdir(parents=True)
+    bin_dir.mkdir()
+    if key:
+        (home / ".ssh" / "authorized_keys").write_text("ssh-ed25519 AAAA owner\n")
+    effective = "permitrootlogin no\npasswordauthentication no\nkbdinteractiveauthentication no\nport 22"
+    stubs = {
+        "getent": f'echo "{user}:x:1000:1000::{home}:/bin/bash"',
+        "sshd": (f'echo "sshd $*" >> {calls}; if [[ $1 == -t ]]; then exit {0 if sshd_t_ok else 1}; fi; '
+                 f'printf "{effective}\\n"'),
+        "systemctl": f'echo "systemctl $*" >> {calls}',
+    }
+    for name, body in stubs.items():
+        (bin_dir / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (bin_dir / name).chmod(0o755)
+    prelude = "set -euo pipefail\nsay() { printf '== %s\\n' \"$*\"; }\nSSH_KEYS_ONLY=yes\n"
+    run = subprocess.run(["bash", "-c", prelude + block], capture_output=True, text=True,
+                         env={"PATH": f"{bin_dir}:/usr/bin:/bin", "SUDO_USER": user})
+    return run, dropin, (calls.read_text() if calls.exists() else "")
+
+
+def test_ssh_keys_only_writes_the_drop_in_checks_it_then_reloads(tmp_path):
+    run, dropin, calls = _ssh_step(tmp_path)
+    assert run.returncode == 0, run.stderr
+    assert dropin.read_text().splitlines() == ["PasswordAuthentication no", "KbdInteractiveAuthentication no",
+                                               "PermitRootLogin no"]
+    assert calls.splitlines() == ["sshd -t", "systemctl try-reload-or-restart ssh", "sshd -T"]
+    assert "Warning" not in run.stderr
+
+
+def test_ssh_keys_only_removes_the_file_and_never_reloads_when_sshd_refuses_it(tmp_path):
+    run, dropin, calls = _ssh_step(tmp_path, sshd_t_ok=False)
+    assert run.returncode == 1 and "removed" in run.stderr
+    assert not dropin.exists() and "systemctl" not in calls
+
+
+@pytest.mark.parametrize("key, user", [(False, "ubuntu"), (True, "root"), (True, "")])
+def test_ssh_keys_only_stops_unless_the_caller_logs_in_by_key(tmp_path, key, user):
+    run, dropin, calls = _ssh_step(tmp_path, key=key, user=user)
+    assert run.returncode == 1 and "Stopped" in run.stderr and not dropin.exists() and calls == ""
+
+
+def test_ssh_keys_only_is_a_flag_and_sorts_before_cloud_init():
+    script = (DEPLOY / "install.sh").read_text()
+    assert "--ssh-keys-only) SSH_KEYS_ONLY=yes ;;" in script and "SSH_KEYS_ONLY=no" in install_lines()
+    assert "05-spix-keys-only.conf" < "50-cloud-init.conf"
+    assert script.index("sshd -t") < script.index("systemctl try-reload-or-restart ssh")

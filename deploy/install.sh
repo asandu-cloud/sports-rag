@@ -5,6 +5,7 @@
 #   sudo bash /srv/spix/deploy/install.sh     after the clone: the Python venv, the log files, logrotate, the units
 #   ... --close-public-ssh                    once you are connected over Tailscale: SSH on tailscale0 only
 #   ... --deploy-key FILE.pub                 the GitHub Action's public key, allowed to run deploy/deploy.sh only
+#   ... --ssh-keys-only                       SSH by key only, no passwords, no root login (keep a session open)
 #
 # Releases after that come through deploy/deploy.sh (push-to-deploy from the production branch, deploy/README.md).
 #
@@ -17,10 +18,12 @@ ZONE=Europe/Bucharest
 PYTHON_VERSION=3.13
 UV_VERSION=0.8.0
 CLOSE_PUBLIC_SSH=no
+SSH_KEYS_ONLY=no
 DEPLOY_KEY=
 while (( $# )); do
   case "$1" in
     --close-public-ssh) CLOSE_PUBLIC_SSH=yes ;;
+    --ssh-keys-only) SSH_KEYS_ONLY=yes ;;
     --deploy-key) DEPLOY_KEY=${2:?--deploy-key needs the public key file}; shift ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -104,6 +107,37 @@ else
   PUBLIC_SSH="still open, because Tailscale is not up yet (no tailscale0); 8000 and 8300 stay closed"
 fi
 ufw --force enable
+
+if [[ $SSH_KEYS_ONLY == yes ]]; then
+  # Security review (D115, cyber): 05- sorts before cloud-init's 50-cloud-init.conf, and sshd keeps the first value
+  # it reads, so this wins over its "PasswordAuthentication yes".
+  SSH_DROPIN=/etc/ssh/sshd_config.d/05-spix-keys-only.conf
+  say "SSH: keys only, no root login ($SSH_DROPIN)"
+  LOGIN_USER=${SUDO_USER:-}
+  LOGIN_HOME=$(getent passwd "$LOGIN_USER" | cut -d: -f6 || true)
+  if [[ -z $LOGIN_USER || $LOGIN_USER == root ]] \
+      || ! grep -qE '^(ssh-|ecdsa-|sk-)' "$LOGIN_HOME/.ssh/authorized_keys" 2>/dev/null; then
+    echo "Stopped: run it with sudo from the account you log in with by key (no key found for '${LOGIN_USER:-?}')." >&2
+    exit 1
+  fi
+  cat > "$SSH_DROPIN" <<'CONF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+CONF
+  chmod 644 "$SSH_DROPIN"
+  if ! sshd -t; then
+    rm -f "$SSH_DROPIN"
+    echo "sshd -t refused the new settings; they are removed and SSH was not reloaded." >&2
+    exit 1
+  fi
+  systemctl try-reload-or-restart ssh
+  EFFECTIVE=$(sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ' | sort)
+  if [[ $EFFECTIVE != $'kbdinteractiveauthentication no\npasswordauthentication no\npermitrootlogin no' ]]; then
+    echo "Warning: sshd still reports other values; another file in /etc/ssh/sshd_config.d may set them first:" >&2
+    echo "$EFFECTIVE" >&2
+  fi
+fi
 
 if [[ -d "$APP/.git" ]]; then
   cd "$APP"
