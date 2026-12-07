@@ -4,7 +4,10 @@
 #   sudo bash install.sh                      first run: the system, the spix user and its GitHub deploy key
 #   sudo bash /srv/spix/deploy/install.sh     after the clone: the Python venv, the log files, logrotate, the units
 #   ... --close-public-ssh                    once you are connected over Tailscale: SSH on tailscale0 only
-#   ... --deploy-key FILE.pub                 the GitHub Action's public key, allowed to run deploy/deploy.sh only
+#   ... --deploy-key FILE.pub                 the GitHub Action's public key, allowed to run deploy/deploy.sh only;
+#                                             given alone, it adds the key and the deploy's sudo rule and stops
+#
+# A rerun never reopens public SSH once --close-public-ssh has closed it.
 #
 # Releases after that come through deploy/deploy.sh (push-to-deploy from the production branch, deploy/README.md).
 #
@@ -30,11 +33,41 @@ if [[ -n $DEPLOY_KEY ]]; then
   [[ -f $DEPLOY_KEY ]] || { echo "No such key file: $DEPLOY_KEY" >&2; exit 2; }
   DEPLOY_KEY="$(cd "$(dirname "$DEPLOY_KEY")" && pwd)/$(basename "$DEPLOY_KEY")"
 fi
+KEY_ONLY=no
+if [[ -n $DEPLOY_KEY && $CLOSE_PUBLIC_SSH == no ]]; then KEY_ONLY=yes; fi
 # Commands run as spix inherit this folder; uv reads uv.toml from it, and the caller's home is closed to spix.
 cd /
 
 say() { printf '\n== %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }
+
+deploy_access() {
+  local home
+  home=$(getent passwd "$APP_USER" | cut -d: -f6) || true  # getent fails for a missing user; say so below
+  [[ -n $home ]] || { echo "No $APP_USER user yet: run install.sh without options first." >&2; exit 1; }
+  if [[ -n $DEPLOY_KEY ]]; then
+    # The push-to-deploy key (task 10) may run deploy.sh and nothing else: no shell, no forwarding.
+    KEY_LINE="restrict,command=\"/usr/bin/bash $APP/deploy/deploy.sh\" $(head -n 1 "$DEPLOY_KEY")"
+    AUTH="$home/.ssh/authorized_keys"
+    grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"
+    chown "$APP_USER:$APP_USER" "$AUTH"
+    chmod 600 "$AUTH"
+  fi
+
+  say "sudo for the deploy (task 10): $APP_USER may restart the four long-running services, and nothing else"
+  cat > /etc/sudoers.d/spix-deploy <<'CONF'
+spix ALL=(root) NOPASSWD: /usr/bin/systemctl try-restart spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
+CONF
+  chmod 440 /etc/sudoers.d/spix-deploy
+  visudo -cf /etc/sudoers.d/spix-deploy
+}
+
+# --deploy-key alone (push-to-deploy set-up): the key and its sudo rule only, no packages, firewall, venv or units.
+if [[ $KEY_ONLY == yes ]]; then
+  deploy_access
+  say "Done: the deploy key and its sudo rule, nothing else"
+  exit 0
+fi
 
 say "Packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -63,21 +96,7 @@ KNOWN="$HOME_DIR/.ssh/known_hosts"
 GITHUB_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || echo "$GITHUB_KEY" >> "$KNOWN"
 chown "$APP_USER:$APP_USER" "$KNOWN"
-if [[ -n $DEPLOY_KEY ]]; then
-  # The push-to-deploy key (task 10) may run deploy.sh and nothing else: no shell, no forwarding.
-  KEY_LINE="restrict,command=\"/usr/bin/bash $APP/deploy/deploy.sh\" $(head -n 1 "$DEPLOY_KEY")"
-  AUTH="$HOME_DIR/.ssh/authorized_keys"
-  grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"
-  chown "$APP_USER:$APP_USER" "$AUTH"
-  chmod 600 "$AUTH"
-fi
-
-say "sudo for the deploy (task 10): $APP_USER may restart the four long-running services, and nothing else"
-cat > /etc/sudoers.d/spix-deploy <<'CONF'
-spix ALL=(root) NOPASSWD: /usr/bin/systemctl try-restart spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
-CONF
-chmod 440 /etc/sudoers.d/spix-deploy
-visudo -cf /etc/sudoers.d/spix-deploy
+deploy_access
 
 say "uv $UV_VERSION and Python $PYTHON_VERSION"
 if ! command -v uv >/dev/null || [[ "$(uv --version | cut -d' ' -f2)" != "$UV_VERSION" ]]; then
@@ -85,24 +104,37 @@ if ! command -v uv >/dev/null || [[ "$(uv --version | cut -d' ' -f2)" != "$UV_VE
 fi
 sudo -u "$APP_USER" -H uv python install "$PYTHON_VERSION"
 
-say "Firewall: nothing in, except SSH, the website (8000) and the owner dashboard (8300) on Tailscale"
-ufw default deny incoming
-ufw default allow outgoing
-if ip link show tailscale0 >/dev/null 2>&1; then
-  for port in 22 8000 8300; do
-    ufw allow in on tailscale0 to any port "$port" proto tcp
-  done
-  if [[ $CLOSE_PUBLIC_SSH == yes ]]; then
-    ufw delete allow 22/tcp >/dev/null 2>&1 || true
-    PUBLIC_SSH="closed: SSH only over Tailscale"
-  else
+firewall() {
+  # Public SSH is opened only before Tailscale's SSH rule exists. After that a rerun never adds it back, so once
+  # --close-public-ssh has closed it, it stays closed (a rerun for --deploy-key reopened it on 7 Dec).
+  local added tailnet_ssh=no
+  added=$(ufw show added)  # read whole first: under pipefail, grep -q could stop ufw early and read as "no rule"
+  if grep -qxF "ufw allow in on tailscale0 to any port 22 proto tcp" <<<"$added"; then tailnet_ssh=yes; fi
+  ufw default deny incoming
+  ufw default allow outgoing
+  if ip link show tailscale0 >/dev/null 2>&1; then
+    for port in 22 8000 8300; do
+      ufw allow in on tailscale0 to any port "$port" proto tcp
+    done
+    if [[ $CLOSE_PUBLIC_SSH == yes ]]; then
+      ufw delete allow 22/tcp >/dev/null 2>&1 || true
+    elif [[ $tailnet_ssh == no ]]; then
+      ufw allow 22/tcp
+    fi
+  elif [[ $tailnet_ssh == no ]]; then
     ufw allow 22/tcp
-    PUBLIC_SSH="still open; run again with --close-public-ssh once you are connected over Tailscale"
   fi
-else
-  ufw allow 22/tcp
-  PUBLIC_SSH="still open, because Tailscale is not up yet (no tailscale0); 8000 and 8300 stay closed"
-fi
+  added=$(ufw show added)
+  if ! grep -qxF "ufw allow 22/tcp" <<<"$added"; then
+    PUBLIC_SSH="closed: SSH only over Tailscale"
+  elif ip link show tailscale0 >/dev/null 2>&1; then
+    PUBLIC_SSH="still open; run again with --close-public-ssh once you are connected over Tailscale"
+  else
+    PUBLIC_SSH="still open, because Tailscale is not up yet (no tailscale0); 8000 and 8300 stay closed"
+  fi
+}
+say "Firewall: nothing in, except SSH, the website (8000) and the owner dashboard (8300) on Tailscale"
+firewall
 ufw --force enable
 
 if [[ -d "$APP/.git" ]]; then

@@ -278,3 +278,69 @@ def test_install_brings_the_system_libraries_the_venv_needs():
     # lightgbm's wheel links libgomp, which plain Ubuntu 24.04 lacks (found on the real server, 6 Dec).
     line = next(line for line in (DEPLOY / "install.sh").read_text().splitlines() if "apt-get install" in line)
     assert {"git", "rsync", "sqlite3", "ufw", "libgomp1"} <= set(line.split())
+
+
+UFW_STUB = """#!/usr/bin/env bash
+# Keeps the added rules in $UFW_STATE, one per line, as `ufw show added` prints them.
+case "$1" in
+  show) echo "Added user rules (see 'ufw status' for running firewall):"; cat "$UFW_STATE" 2>/dev/null || true ;;
+  allow) grep -qxF "ufw $*" "$UFW_STATE" 2>/dev/null || echo "ufw $*" >> "$UFW_STATE" ;;
+  delete) shift; grep -vxF "ufw $*" "$UFW_STATE" > "$UFW_STATE.new" || true; mv "$UFW_STATE.new" "$UFW_STATE" ;;
+esac
+"""
+TAILNET = [f"ufw allow in on tailscale0 to any port {port} proto tcp" for port in (22, 8000, 8300)]
+
+
+@pytest.fixture
+def firewall(tmp_path):
+    """Runs install.sh's firewall step alone, with ufw and ip replaced by stubs; returns the rules and the summary."""
+    stubs, state = tmp_path / "stubs", tmp_path / "ufw.rules"
+    stubs.mkdir()
+    (stubs / "ufw").write_text(UFW_STUB)
+    (stubs / "ip").write_text('#!/usr/bin/env bash\n[[ "${TAILSCALE_UP:-}" == 1 ]]\n')
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    script = (DEPLOY / "install.sh").read_text()
+    step = re.search(r"^firewall\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+
+    def run(*, tailscale, close=False):
+        result = subprocess.run(
+            ["bash", "-c", f"set -euo pipefail\nCLOSE_PUBLIC_SSH={'yes' if close else 'no'}\n{step}\nfirewall\n"
+                           'echo "Public SSH: $PUBLIC_SSH"'],
+            capture_output=True, text=True, timeout=30,
+            env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "UFW_STATE": str(state),
+                 "TAILSCALE_UP": "1" if tailscale else "0"})
+        assert result.returncode == 0, result.stderr
+        return (state.read_text().splitlines() if state.exists() else []), result.stdout.splitlines()[-1]
+
+    return run
+
+
+def test_public_ssh_stays_open_until_tailscale_is_up_and_closed_on_request(firewall):
+    rules, said = firewall(tailscale=False)
+    assert rules == ["ufw allow 22/tcp"] and "Tailscale is not up yet" in said
+    rules, said = firewall(tailscale=True)
+    assert rules == ["ufw allow 22/tcp", *TAILNET] and "still open" in said
+    rules, said = firewall(tailscale=True, close=True)
+    assert rules == TAILNET and "closed" in said
+
+
+@pytest.mark.parametrize("tailscale", [True, False])
+def test_a_rerun_never_reopens_public_ssh_once_it_is_closed(firewall, tailscale):
+    # 7 Dec, the live server: a rerun for --deploy-key added `ufw allow 22/tcp` back after it was closed on 6 Dec
+    firewall(tailscale=True)
+    firewall(tailscale=True, close=True)
+    rules, said = firewall(tailscale=tailscale)
+    assert "ufw allow 22/tcp" not in rules and set(TAILNET) <= set(rules)
+    assert "closed" in said and "still open" not in said
+
+
+def test_a_deploy_key_alone_adds_the_key_and_the_sudo_rule_and_stops():
+    # So the push-to-deploy set-up touches no package, firewall, venv or unit
+    lines = install_lines()
+    stop = lines.index('if [[ $KEY_ONLY == yes ]]; then')
+    assert lines[stop + 1:stop + 4] == ["deploy_access", 'say "Done: the deploy key and its sudo rule, nothing else"',
+                                        "exit 0"]
+    assert stop < lines.index("apt-get update -q") and stop < lines.index("firewall")
+    assert 'KEY_ONLY=yes' in " ".join(lines[:stop])
+    assert lines.count("deploy_access") == 2  # alone, and in a full run

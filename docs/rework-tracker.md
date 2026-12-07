@@ -3865,6 +3865,20 @@ had 13 failures and 10 errors, from two causes.
   - On the Mac (loopback bind) it does not ask Tailscale at all.
   - 3 new tests (10 cases).
 
+*Fix: a rerun of `install.sh` reopened public SSH (7 Dec; found by the orchestrator on the live server):*
+- **What happened.** For push-to-deploy, the owner ran `install.sh --deploy-key …`. Its firewall step added
+  `ufw allow 22/tcp` back (IPv4 and IPv6, every interface), although public SSH had been closed on 6 Dec. The
+  orchestrator closed it again by hand (`ufw delete allow 22/tcp`). The deploy key itself was installed correctly.
+- **Fix in the firewall step (now `firewall()`).** Public SSH is opened only while Tailscale's SSH rule does not
+  exist yet: a first install, or the first run after Tailscale comes up. After that, a rerun never adds it back,
+  whether or not Tailscale is up at that moment. `--close-public-ssh` closes it as before. The summary line now reads
+  the actual rules, so it says "closed" when it is.
+- **`--deploy-key` alone** now adds the key line and the deploy's sudo rule, then stops. It installs no packages and
+  leaves the firewall, the venv and the units alone.
+- **Runbook.** Steps 1.4 and 7.2 say so, and 7.2 adds a `ufw status` check.
+- **Tests.** 3 new tests. They run the real firewall step against a stand-in `ufw`, and the rerun test failed on the
+  old step, as on the server.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`
