@@ -81,6 +81,8 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
    ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh --close-public-ssh
    sudo ufw status verbose        # on the server: 22, 8000 and 8300 on tailscale0 only
    ```
+   It stays closed: once Tailscale's SSH rule exists, a rerun of `install.sh` never adds public SSH back (7 Dec,
+   tracker D115).
 5. **`.env` (the owner).** Claude does not read it.
    ```
    scp ~/Desktop/Betting_RAG/.env ubuntu@<server>:/tmp/spix.env
@@ -327,6 +329,9 @@ git push origin <checked commit on main>:production
    ```
    `spix`'s `authorized_keys` then holds one line starting `restrict,command="/usr/bin/bash /srv/spix/deploy/deploy.sh"`.
    That key can run the deploy and nothing else.
+   - Given alone, `--deploy-key` adds that line and the deploy's sudo rule, then stops. It installs no packages and
+     leaves the firewall, the venv and the units alone.
+   - Check afterwards with `sudo ufw status verbose`: port 22 is still on `tailscale0` only.
 3. **The four secrets.** Run in the repo with GitHub's `gh`, or add them under Settings → Secrets and variables →
    Actions:
    ```
