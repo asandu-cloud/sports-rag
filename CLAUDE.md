@@ -332,9 +332,10 @@ on it. The Discord bot still runs the old engine until A7.
     checked main commit with the owner's OK: `git push origin <hash>:production` (or Actions → Run workflow). The
     first run, at 114aad3, ended green with nothing restarted. The Tailscale key (`tag:ci`, ephemeral) expires
     after 90 days: renew it by early March 2027. An install.sh rerun reopened public SSH twice on 7 Dec (closed both
-    times); 0ac8b6f fixes it once released.
-  - Still to do: the domain and public HTTPS after the security review; SSH password logins are still allowed
-    (Tailscale only).
+    times); fixed since the e84afc0 release (7 Dec 22:34), which also made a release behind the preview password
+    go green. SSH is key only since 7 Dec 23:30 (`install.sh --ssh-keys-only`, cyber): no passwords, no root login;
+    `sudo` still asks for the ubuntu password, and OVH's web console is the way in if the Mac's key is lost.
+  - Still to do: the domain and public HTTPS after the security review.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
