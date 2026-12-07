@@ -62,15 +62,20 @@ main() {
 
   # try-restart restarts only what runs, so before the switch nothing starts. The sudoers rule allows this one line.
   sudo -n systemctl try-restart $services
+  # Any answer below 500 means it is up: with the preview password on (D147) every page answers 401 (7 Dec).
   if systemctl is-active --quiet spix-website; then
-    local try
+    local try code
     for try in $(seq 1 30); do
-      curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8000/ && break
+      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8000/ || true)
+      if [[ $code =~ ^[1-4][0-9][0-9]$ ]]; then
+        echo "The website answers (HTTP $code)."
+        break
+      fi
       if (( try == 30 )); then
-        echo "The website did not answer after the restart." >&2
+        echo "The website did not answer after the restart (last HTTP ${code:-000})." >&2
         exit 1
       fi
-      sleep 2
+      sleep "${DEPLOY_ANSWER_POLL:-2}"
     done
   fi
   echo "Running $(git log -1 --format='%h %s')"

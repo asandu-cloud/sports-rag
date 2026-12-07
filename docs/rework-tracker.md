@@ -3879,6 +3879,20 @@ had 13 failures and 10 errors, from two causes.
 - **Tests.** 3 new tests. They run the real firewall step against a stand-in `ufw`, and the rerun test failed on the
   old step, as on the server.
 
+*Fix: a release went red on a healthy site behind the preview password (7 Dec; found by the orchestrator):*
+- **What happened.** The first real push-to-deploy release (11e0067, 21:57) updated the code and restarted the four
+  services correctly. Then `deploy.sh` checked the website with `curl -f`. With the preview password on (D147),
+  every page answers 401, and `curl -f` counts that as a failure. After 30 tries the run ended "The website did not
+  answer after the restart", and the Action went red. The site was healthy: no errors in its log.
+- **Fix.** The check now reads the status code and counts any answer from 100 to 499 as up. It prints, for example,
+  "The website answers (HTTP 401)." Still a failure:
+  - no answer at all;
+  - a server error (500 and up).
+
+  The failure message gives the last code. The gate stays as it is: no route is opened to get past it.
+- **Tests.** 6 new cases, run through `deploy.sh` with a stand-in curl that acts like `--fail`. 401 and 404 failed on
+  the old check, as on the server.
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`
