@@ -5538,3 +5538,33 @@ to backfill the missed closing prices.
     soft-bookmaker price was real. Whether enough were real is the open question; it could be answered by the
     same study reading each choice's own bookmaker's history at the read (free history calls, about 25 minutes).
     Nothing was published or changed; `platform.db` was only read.
+
+**D147 — A preview password in front of the whole website (7 Dec; cyber, owner's request through the orchestrator).**
+The site is public through Tailscale Funnel for friends, and ts.net names show up in public certificate logs, so bots
+will find it. `Scripts/web_app/preview_gate.py`, mounted in `api.py` outside every other middleware.
+- **Off unless `SPIX_PREVIEW_PASSWORD` is set** (the tests' default). On, every route answers with a small password
+  page (Spix colours, 18+ and GamCare, nothing else, `noindex`); `/api/`, `/auth/` and `/webhooks/` answer 401 JSON
+  `{"detail": "preview_password_required"}`. Static files, `/api/health/platform`, the Research Assistant and
+  line-ups are all behind it. `/robots.txt` answers "Disallow: /". Websockets are closed without the cookie.
+- **Let through:** only `POST /webhooks/stripe` (server to server, checks its own signature). The Telegram bot polls,
+  so it has no callback; Discord's sign-in callback comes through the visitor's own browser, which has the cookie.
+- **The cookie** `spix_preview`: an expiry and an HMAC of it under a key derived from `JWT_SECRET` and the password,
+  30 days, HttpOnly, SameSite=Lax, Path=/, Secure on https. Changing the password or `JWT_SECRET` signs everyone out.
+  Plain http on the tailnet (`http://spix-server:8000`) gets the cookie without Secure, since a browser drops a
+  Secure cookie there. Constant-time compares; the password and the cookie are never logged.
+- **Throttle:** 5 wrong passwords a minute per visitor and 30 across the site; then "Too many tries. Try again in a
+  minute." (429), even for the right password.
+- **The visitor's address behind Funnel:** tailscaled's proxy (`ipn/ipnlocal/serve.go`) replaces X-Forwarded-For with
+  the visitor's address (from the ingress's `Tailscale-Ingress-Src`), sets X-Forwarded-Proto to https on TLS, adds
+  `Tailscale-Funnel-Request: ?1` on Funnel and Tailscale-User-* on the tailnet, and strips visitors' copies of the
+  Tailscale-* headers. uvicorn 0.38 already trusts X-Forwarded-For and -Proto from 127.0.0.1 by default
+  (`proxy_headers=True`, `forwarded_allow_ips=127.0.0.1`), so `request.client` is already the real visitor; the gate
+  also reads the last X-Forwarded-For entry itself, only when the direct peer is loopback. No unit change is needed;
+  writing `--proxy-headers --forwarded-allow-ips=127.0.0.1` into `spix-website.service` would only make it explicit.
+- **Security headers on every answer, gate on or off:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Content-Security-Policy: frame-ancestors 'none'` (nothing else: the frontend's inline scripts rule out a fuller
+  CSP for now), `Referrer-Policy: strict-origin-when-cross-origin`, and HSTS (180 days, no subdomains) on https only.
+  Every static file's type was checked against nosniff.
+- Tests: `test_preview_gate.py` (22). Full suite 3,583 passed with the 3 known baseline-freeze errors; JS tests pass;
+  golden check unchanged across 54 fixtures. Needs `SPIX_PREVIEW_PASSWORD=<password>` in the server's `.env` and a
+  website restart. No migration. No published pick changes.
