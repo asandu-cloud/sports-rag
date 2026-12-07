@@ -45,6 +45,11 @@ if [[ "{name}" == systemctl && "$*" == "is-active --quiet spix-daily-data-refres
   [[ "${{STUB_REFRESH_ACTIVE:-}}" == 1 ]] && exit 0 || exit 3
 fi
 if [[ "{name}" == systemctl && "$*" == "is-active --quiet spix-website" ]]; then exit 0; fi
+if [[ "{name}" == curl ]]; then  # the status code curl prints for -w '%{{http_code}}'; 000 when nothing answers
+  printf '%s' "${{STUB_HTTP:-200}}"
+  [[ "${{STUB_HTTP:-200}}" != 000 ]] || exit 7
+  if [[ " $* " == *" -f"* && "${{STUB_HTTP:-200}}" -ge 400 ]]; then exit 22; fi  # as curl --fail does
+fi
 exit 0
 """)
         (stubs / name).chmod(0o755)
@@ -61,7 +66,7 @@ exit 0
     def deploy(*args, **env):
         result = subprocess.run(["bash", str(DEPLOY), *args], capture_output=True, text=True, timeout=60,
                                 env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "SPIX_APP": str(app),
-                                     "DEPLOY_POLL": "0", **env})
+                                     "DEPLOY_POLL": "0", "DEPLOY_ANSWER_POLL": "0", **env})
         calls = log.read_text().splitlines() if log.exists() else []
         log.unlink(missing_ok=True)
         return result, calls
@@ -127,3 +132,22 @@ def test_changed_unit_files_raise_a_warning_to_reinstall(server):
     result, _ = server.deploy(sha)
     assert result.returncode == 0
     assert "::warning::" in result.stdout and "sudo bash /srv/spix/deploy/install.sh" in result.stdout
+
+
+@pytest.mark.parametrize("code", ["200", "401", "404"])
+def test_any_answer_below_500_counts_as_the_website_being_up(server, code):
+    # 7 Dec, the first real release: with the preview password on (D147) the website answers 401, and curl -f called
+    # that a failure, so the Action went red on a healthy site
+    sha = server.push({"Scripts/x.py": "print(3)\n"}, "gate")
+    result, calls = server.deploy(sha, STUB_HTTP=code)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"Running {sha[:7]} gate" in result.stdout
+    assert sum(call.startswith("curl ") for call in calls) == 1
+
+
+@pytest.mark.parametrize("code", ["000", "500", "502"])
+def test_no_answer_or_a_server_error_fails_the_release(server, code):
+    sha = server.push({"Scripts/x.py": "print(4)\n"}, "down")
+    result, calls = server.deploy(sha, STUB_HTTP=code)
+    assert result.returncode == 1 and "The website did not answer after the restart" in result.stderr
+    assert sum(call.startswith("curl ") for call in calls) == 30
