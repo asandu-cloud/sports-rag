@@ -5582,3 +5582,20 @@ will find it. `Scripts/web_app/preview_gate.py`, mounted in `api.py` outside eve
 - Tests: `test_preview_gate.py` (22). Full suite 3,583 passed with the 3 known baseline-freeze errors; JS tests pass;
   golden check unchanged across 54 fixtures. Needs `SPIX_PREVIEW_PASSWORD=<password>` in the server's `.env` and a
   website restart. No migration. No published pick changes.
+
+**D115 follow-up — SSH by key only on the server (7 Dec; cyber, security review, through the orchestrator).** `sudo
+sshd -T` on spix-server showed `passwordauthentication yes` (most likely cloud-init's `50-cloud-init.conf`). Port 22
+is open on `tailscale0` only, so this was reachable from the tailnet alone, and every login now uses a key (the owner as
+`ubuntu`, the orchestrator, and GitHub's forced-command key for `spix`). `install.sh --ssh-keys-only` writes
+`/etc/ssh/sshd_config.d/05-spix-keys-only.conf`: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`,
+`PermitRootLogin no`. The name sorts before cloud-init's file, and sshd keeps the first value it reads.
+- It stops before changing anything unless the account running it (`SUDO_USER`, not root) has a key in its
+  `authorized_keys`. It runs `sshd -t` and removes the file if refused, then `systemctl try-reload-or-restart ssh`
+  (open sessions stay up), then warns if `sshd -T` still reports other values.
+- Rollout (`deploy/README.md`, install step 4): keep one session open, run it, test a new login from a second
+  terminal. Undo: remove the file and `systemctl reload ssh`. Not applied: the owner decides.
+- `install.sh` is backend's file: the change is one `ssh_keys_only` function. Given alone (or with `--deploy-key`),
+  `--ssh-keys-only` runs only that and stops, like `--deploy-key` alone since 0ac8b6f: no packages, firewall, venv or
+  units, since the owner runs it on the live server. With `--close-public-ssh` it runs after the firewall. 5 tests in
+  `test_deploy_files.py` run the function with `sshd`, `systemctl` and `getent` stubbed. No pick, website or `.env`
+  change.

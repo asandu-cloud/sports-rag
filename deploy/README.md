@@ -83,6 +83,16 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
    ```
    It stays closed: once Tailscale's SSH rule exists, a rerun of `install.sh` never adds public SSH back (7 Dec,
    tracker D115).
+   Then, still over Tailscale, turn off SSH passwords and root login (security review, cyber). Keep one SSH session
+   open while it runs, and test a new login from a second terminal before closing it:
+   ```
+   ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh --ssh-keys-only
+   ssh ubuntu@<server> sudo sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
+   ```
+   Given alone, it changes SSH only: no packages, firewall, venv or units. It stops before changing anything unless
+   the account running it logs in with a key. It writes `/etc/ssh/sshd_config.d/05-spix-keys-only.conf`, checks it
+   with `sshd -t` (and removes it if refused), then reloads SSH; open sessions stay up. To undo it: `sudo rm` that
+   file, then `sudo systemctl reload ssh`.
 5. **`.env` (the owner).** Claude does not read it.
    ```
    scp ~/Desktop/Betting_RAG/.env ubuntu@<server>:/tmp/spix.env
