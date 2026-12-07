@@ -318,8 +318,15 @@ on it. The Discord bot still runs the old engine until A7.
     passes (3,339, the research-archive tests skip), golden "no changes across 54 fixtures", and the website alone
     served the same pages as the Mac's apart from the copy's age. `.env`'s `DATABASE_URL` had a Mac path; the
     owner fixed it on the server (`Scripts.ops.env_paths_check` now reports none).
-  - **The switch: Mon 7 Dec at 09:30 (owner).** First kickoff that day 19:00. After it the website is
-    `http://spix-server:8000/`, Tailscale only. Push-to-deploy secrets, the domain and public HTTPS come later.
+  - **Switched Mon 7 Dec 11:24–11:29 (owner's go).** The server now runs the website (`http://spix-server:8000/`,
+    Tailscale only), the 9 timers plus the 04:30 backup, fixtures-live, the Telegram bot and the owner dashboard
+    (`http://100.71.152.16:8300/` until it accepts the Tailscale name). The Mac's plists are in
+    `Index/launchd-backup/2026-12-07/` and its `Index/runner-host` names `vps-f4ce9903`; going back is section 5 of
+    `deploy/README.md`. The first runs all exited 0. **The live data is on the server now: check it there**, with
+    `ssh ubuntu@spix-server` and `sudo -u spix` inside `/srv/spix`; the Mac's `platform.db` is a stale copy. The
+    "Running things" table below still names launchd: on the server each job is `spix-<job>` in systemd.
+  - Still to do: push-to-deploy (4 GitHub secrets, the Tailscale ACL, the `production` branch), then the domain and
+    public HTTPS after the security review.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
