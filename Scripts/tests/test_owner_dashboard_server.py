@@ -111,15 +111,59 @@ def test_the_server_binds_localhost_only_and_refuses_other_sites(conn):
 
 
 def test_a_tailnet_bind_answers_only_to_this_machine_s_own_names():
-    here = lambda header: server.addressed_here(header, "100.101.102.103", 8300, machine="spix-1")  # noqa: E731
+    here = lambda header: server.addressed_here(header, "100.101.102.103", 8300, machines=("spix-1",))  # noqa: E731
     for name in ("100.101.102.103:8300", "spix-1:8300", "spix-1.tail1234.ts.net:8300", "127.0.0.1:8300",
                  "localhost:8300"):
         assert here(name), name
     for name in (None, "", "evil.example:8300", "spix-1.evil.example:8300", "other.tail1234.ts.net:8300",
                  "100.101.102.104:8300", "spix-1:8000", "100.101.102.103"):
         assert not here(name), name
-    loopback = lambda header: server.addressed_here(header, "127.0.0.1", 8300, machine="spix-1")  # noqa: E731
+    loopback = lambda header: server.addressed_here(header, "127.0.0.1", 8300, machines=("spix-1",))  # noqa: E731
     assert loopback("127.0.0.1:8300") and not loopback("spix-1:8300")  # on the Mac, as before
+
+
+def test_the_tailscale_name_counts_where_it_differs_from_the_machine_s_own_name():
+    # The server (7 Dec): hostname vps-f4ce9903, Tailscale name spix-server; http://spix-server:8300/ answered 403
+    here = lambda header: server.addressed_here(  # noqa: E731
+        header, "100.71.152.16", 8300, machines=("vps-f4ce9903", "spix-server"))
+    for name in ("spix-server:8300", "spix-server.tail1234.ts.net:8300", "vps-f4ce9903:8300", "100.71.152.16:8300"):
+        assert here(name), name
+    for name in ("spix-server.evil.example:8300", "evil.tail1234.ts.net:8300", "spix-server:8000"):
+        assert not here(name), name
+
+
+STATUS = b"""{"Self": {"HostName": "vps-f4ce9903", "DNSName": "spix-server.tail1234.ts.net.",
+                       "TailscaleIPs": ["100.71.152.16"]}, "Peer": {"x": {"DNSName": "mac.tail1234.ts.net."}}}"""
+
+
+def ran(stdout=b"", returncode=0, error=None):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if error:
+            raise error
+        return type("Done", (), {"stdout": stdout, "returncode": returncode})
+
+    return run, calls
+
+
+def test_the_machine_s_names_are_its_own_name_and_its_tailscale_names():
+    run, calls = ran(STATUS)
+    assert server.machine_names("100.71.152.16", hostname="vps-f4ce9903.local", run=run) == (
+        "vps-f4ce9903", "spix-server")
+    assert calls == [["tailscale", "status", "--json"]]
+    run, calls = ran(STATUS)
+    assert server.machine_names("127.0.0.1", hostname="mac", run=run) == ("mac",) and calls == []  # the Mac
+
+
+@pytest.mark.parametrize("outcome", [
+    {"error": FileNotFoundError("tailscale")}, {"error": __import__("subprocess").TimeoutExpired("tailscale", 5)},
+    {"returncode": 1}, {"stdout": b"not json"}, {"stdout": b"{}"}, {"stdout": b'{"Self": {"DNSName": ""}}'},
+    {"stdout": b"[]"}, {"stdout": b'{"Self": "x"}'}])
+def test_without_a_readable_tailscale_status_only_the_machine_s_own_name_counts(outcome):
+    run, _ = ran(**outcome)
+    assert server.machine_names("100.71.152.16", hostname="vps-f4ce9903", run=run) == ("vps-f4ce9903",)
 
 
 def test_an_empty_bind_address_is_refused_before_anything_starts(tmp_path, capsys):
