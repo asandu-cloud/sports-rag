@@ -3853,6 +3853,18 @@ had 13 failures and 10 errors, from two causes.
 - **No Mac fallback in the code.** With `DATABASE_URL` unset, `data_platform/config.py` uses the repo's own
   `Index/platform.db`. No other non-test code holds a `/Users/` path (task 1).
 
+*Fix: the owner dashboard refused its Tailscale name (7 Dec, after the switch; found by the orchestrator):*
+- **What happened.** `http://spix-server:8300/` answered 403, while `http://100.71.152.16:8300/` answered 200. To keep
+  out DNS rebinding, the dashboard answers only to names it knows. It knew the machine's own name, `vps-f4ce9903`,
+  but the server's Tailscale name, `spix-server`, is a different name.
+- **Fix.** At start, the dashboard asks Tailscale once for this machine's name (`tailscale status --json`, the first
+  part of `Self.DNSName`) and accepts it too, along with `spix-server.<tailnet>.ts.net`. Every other name is still
+  refused.
+  - If Tailscale is missing, slow (over 5 s) or answers something unreadable, only the machine's own name counts, as
+    before.
+  - On the Mac (loopback bind) it does not ask Tailscale at all.
+  - 3 new tests (10 cases).
+
 **D116 — Research Area charts keep their numbers and goal dots inside the card (17 Nov; frontend, owner).** On
 Olise's page (Bundesliga 2026/27), the shots chart's 6-shot, 3-goal match v Union Berlin drew its goal dots up into
 the legend: the plot was a fixed 170 px with no room above the tallest column. A new `columnHeadroom()`

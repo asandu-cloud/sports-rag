@@ -10,7 +10,9 @@ the History from that file. One thread: requests, and "Update now", run one at a
 from __future__ import annotations
 
 import argparse
+import json
 import socket
+import subprocess
 import sys
 import threading
 from datetime import datetime, timezone
@@ -85,10 +87,10 @@ def route(conn, path: str, query: dict):
     return 200, "text/html; charset=utf-8", body.encode()
 
 
-def addressed_here(netloc, bind: str, port: int, *, machine: str) -> bool:
+def addressed_here(netloc, bind: str, port: int, *, machines: tuple[str, ...]) -> bool:
     """Whether a Host header (or an Origin's netloc) names this machine on the dashboard's port. On a Tailscale
-    address it also answers to that address, the machine's name and its MagicDNS name (<machine>.<tailnet>.ts.net);
-    any other name is refused, which keeps out DNS rebinding."""
+    address it also answers to that address, the machine's names and their MagicDNS names
+    (<machine>.<tailnet>.ts.net); any other name is refused, which keeps out DNS rebinding."""
     name, _, port_text = (netloc or "").rpartition(":")
     if port_text != str(port):
         return False
@@ -97,17 +99,35 @@ def addressed_here(netloc, bind: str, port: int, *, machine: str) -> bool:
     if bind in ("127.0.0.1", "localhost"):
         return False
     labels = name.split(".")
-    return name in (bind, machine) or (len(labels) == 4 and labels[0] == machine and labels[2:] == ["ts", "net"])
+    return name == bind or name in machines or (
+        len(labels) == 4 and labels[0] in machines and labels[2:] == ["ts", "net"])
+
+
+def machine_names(bind: str, *, hostname: str, run=subprocess.run) -> tuple[str, ...]:
+    """The names this machine answers to: its own name and, on a Tailscale address, its Tailscale name, read once
+    from ``tailscale status --json`` (on the server, spix-server differs from the hostname vps-f4ce9903, D115).
+    Without a readable status only the machine's own name counts."""
+    names = [hostname.split(".")[0]]
+    if bind in ("127.0.0.1", "localhost"):
+        return tuple(names)
+    try:
+        done = run(["tailscale", "status", "--json"], capture_output=True, timeout=5)
+        tailscale = json.loads(done.stdout)["Self"]["DNSName"].split(".")[0].lower() if done.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError, ValueError, LookupError, TypeError, AttributeError):
+        tailscale = ""
+    if tailscale and tailscale not in names:
+        names.append(tailscale)
+    return tuple(names)
 
 
 def make_server(conn, port: int = PORT, *, run_update, host: str = HOST) -> HTTPServer:
     """A one-thread server on ``host`` that answers only requests addressed to this machine."""
-    machine = socket.gethostname().split(".")[0]
+    machines = machine_names(host, hostname=socket.gethostname())
 
     class Handler(BaseHTTPRequestHandler):
         def _local(self):
             port_now = self.server.server_address[1]
-            here = lambda netloc: addressed_here(netloc, host, port_now, machine=machine)  # noqa: E731
+            here = lambda netloc: addressed_here(netloc, host, port_now, machines=machines)  # noqa: E731
             origin = self.headers.get("Origin")
             return here(self.headers.get("Host")) and (origin is None or here(urlsplit(origin).netloc)
                                                        and urlsplit(origin).scheme == "http")
