@@ -325,8 +325,16 @@ on it. The Discord bot still runs the old engine until A7.
     `deploy/README.md`. The first runs all exited 0. **The live data is on the server now: check it there**, with
     `ssh ubuntu@spix-server` and `sudo -u spix` inside `/srv/spix`; the Mac's `platform.db` is a stale copy. The
     "Running things" table below still names launchd: on the server each job is `spix-<job>` in systemd.
-  - Still to do: push-to-deploy (4 GitHub secrets, the Tailscale ACL, the `production` branch), then the domain and
-    public HTTPS after the security review.
+  - Funnel on since 7 Dec: `https://spix-server.tail37d9b8.ts.net/` is public behind the preview password (D147,
+    `SPIX_PREVIEW_PASSWORD` in the server's `.env`; website restarted 7 Dec). The server's `.env` is the one that
+    counts now; edit it with `ssh -t ubuntu@spix-server 'sudo -u spix nano /srv/spix/.env'`.
+  - **Push-to-deploy works since 7 Dec 21:55.** The server runs the `production` branch. To release, push a
+    checked main commit with the owner's OK: `git push origin <hash>:production` (or Actions → Run workflow). The
+    first run, at 114aad3, ended green with nothing restarted. The Tailscale key (`tag:ci`, ephemeral) expires
+    after 90 days: renew it by early March 2027. An install.sh rerun reopened public SSH twice on 7 Dec (closed both
+    times); 0ac8b6f fixes it once released.
+  - Still to do: the domain and public HTTPS after the security review; SSH password logins are still allowed
+    (Tailscale only).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
