@@ -6,6 +6,8 @@
 #   ... --close-public-ssh                    once you are connected over Tailscale: SSH on tailscale0 only
 #   ... --deploy-key FILE.pub                 the GitHub Action's public key, allowed to run deploy/deploy.sh only;
 #                                             given alone, it adds the key and the deploy's sudo rule and stops
+#   ... --ssh-keys-only                       SSH by key only, no passwords, no root login (keep a session open);
+#                                             without --close-public-ssh, it does only that (and --deploy-key) and stops
 #
 # A rerun never reopens public SSH once --close-public-ssh has closed it.
 #
@@ -20,10 +22,12 @@ ZONE=Europe/Bucharest
 PYTHON_VERSION=3.13
 UV_VERSION=0.8.0
 CLOSE_PUBLIC_SSH=no
+SSH_KEYS_ONLY=no
 DEPLOY_KEY=
 while (( $# )); do
   case "$1" in
     --close-public-ssh) CLOSE_PUBLIC_SSH=yes ;;
+    --ssh-keys-only) SSH_KEYS_ONLY=yes ;;
     --deploy-key) DEPLOY_KEY=${2:?--deploy-key needs the public key file}; shift ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -61,6 +65,44 @@ CONF
   chmod 440 /etc/sudoers.d/spix-deploy
   visudo -cf /etc/sudoers.d/spix-deploy
 }
+
+ssh_keys_only() {
+  # Security review (D115, cyber): 05- sorts before cloud-init's 50-cloud-init.conf, and sshd keeps the first value
+  # it reads, so this wins over its "PasswordAuthentication yes".
+  local dropin=/etc/ssh/sshd_config.d/05-spix-keys-only.conf login_user=${SUDO_USER:-} login_home effective
+  say "SSH: keys only, no root login ($dropin)"
+  login_home=$(getent passwd "$login_user" | cut -d: -f6) || true
+  if [[ -z $login_user || $login_user == root ]] \
+      || ! grep -qE '^(ssh-|ecdsa-|sk-)' "$login_home/.ssh/authorized_keys" 2>/dev/null; then
+    echo "Stopped: run it with sudo from the account you log in with by key (no key found for '${login_user:-?}')." >&2
+    exit 1
+  fi
+  cat > "$dropin" <<'CONF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+CONF
+  chmod 644 "$dropin"
+  if ! sshd -t; then
+    rm -f "$dropin"
+    echo "sshd -t refused the new settings; they are removed and SSH was not reloaded." >&2
+    exit 1
+  fi
+  systemctl try-reload-or-restart ssh
+  effective=$(sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) ' | sort)
+  if [[ $effective != $'kbdinteractiveauthentication no\npasswordauthentication no\npermitrootlogin no' ]]; then
+    echo "Warning: sshd still reports other values; another file in /etc/ssh/sshd_config.d may set them first:" >&2
+    echo "$effective" >&2
+  fi
+}
+
+# --ssh-keys-only without --close-public-ssh (run on the live server): SSH settings, and the deploy key if given, only.
+if [[ $SSH_KEYS_ONLY == yes && $CLOSE_PUBLIC_SSH == no ]]; then
+  if [[ -n $DEPLOY_KEY ]]; then deploy_access; fi
+  ssh_keys_only
+  say "Done: SSH by key only, nothing else"
+  exit 0
+fi
 
 # --deploy-key alone (push-to-deploy set-up): the key and its sudo rule only, no packages, firewall, venv or units.
 if [[ $KEY_ONLY == yes ]]; then
@@ -136,6 +178,7 @@ firewall() {
 say "Firewall: nothing in, except SSH, the website (8000) and the owner dashboard (8300) on Tailscale"
 firewall
 ufw --force enable
+if [[ $SSH_KEYS_ONLY == yes ]]; then ssh_keys_only; fi
 
 if [[ -d "$APP/.git" ]]; then
   cd "$APP"
