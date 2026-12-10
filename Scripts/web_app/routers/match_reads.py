@@ -398,19 +398,46 @@ def _by_kickoff(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def _load_matchday_reads(service: Any, *, league: str, target_date: date) -> List[Dict[str, Any]]:
-    """Load only cards explicitly released to the public website surface."""
+    """Load only cards explicitly released to the public website surface, and of those only the versions the board
+    can show (D148): unpacking every stored version, about 13 a match of 0.9 MB each, cost seconds and gigabytes."""
     try:
-        return service.list_delivered_for_matchday(
+        heads = service.list_delivered_heads_for_matchday(
             league=league,
             target_date=target_date,
             surface="website",
         )
+        return service.get_many(_shown_read_ids(heads))
     except Exception as exc:
         logger.exception("Match Read store failed for %s on %s", league, target_date)
         raise HTTPException(
             status_code=503,
             detail="Persisted Match Reads are temporarily unavailable.",
         ) from exc
+
+
+def _shown_read_ids(heads: Sequence[Mapping[str, Any]]) -> List[int]:
+    """The ids, in list order, of the versions ``_current_reads`` and ``_shown_at_kickoff`` can choose (D148).
+
+    Per match: the effective read, and the effective one among those made before kickoff. ``_shown_at_kickoff`` takes
+    the kickoff from the match's first listed version, so that one is kept too when no kept version shares its kickoff
+    (a match moved to a new time). Both choose with ``select_effective_match_read``, the newest of the best stage, so
+    the same read wins from these as from every version.
+    """
+    by_fixture: Dict[str, List[Mapping[str, Any]]] = {}
+    for head in heads:
+        fixture = head.get("fixture") if isinstance(head.get("fixture"), Mapping) else {}
+        by_fixture.setdefault(str(fixture.get("event_id") or "").strip(), []).append(head)
+    keep = set()
+    for versions in by_fixture.values():
+        first_kickoff = (versions[0].get("fixture") or {}).get("kickoff")
+        kickoff = _timestamp_rank(first_kickoff)
+        chosen = [select_effective_match_read(versions),
+                  select_effective_match_read(head for head in versions if _timestamp_rank(_evaluated_at(head)) < kickoff)]
+        chosen = [read for read in chosen if read is not None]
+        keep.update(read.get("id") for read in chosen)
+        if not any((read.get("fixture") or {}).get("kickoff") == first_kickoff for read in chosen):
+            keep.add(versions[0].get("id"))
+    return [int(head["id"]) for head in heads if head.get("id") in keep]
 
 
 def _latest_successful_observations(reads: Iterable[Mapping[str, Any]]) -> Dict[int, Any]:

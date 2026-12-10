@@ -5613,3 +5613,30 @@ is open on `tailscale0` only, so this was reachable from the tailnet alone, and 
   units, since the owner runs it on the live server. With `--close-public-ssh` it runs after the firewall. 5 tests in
   `test_deploy_files.py` run the function with `sshd`, `systemctl` and `getent` stubbed. No pick, website or `.env`
   change.
+
+**D148 — The board loads only the reads it shows (10–11 Dec; backend, owner approved, D-number from the orchestrator).**
+**Status: done (11 Dec), not yet released.** The website on the server is slow at times, and it peaked at 9.4 GB of the server's 11 GB
+(no swap) on 10 Dec at 23:36, when the board was opened. The cause: every board request loads every stored version of
+every read for that league and day, and unpacks each one's JSON. That is about 13 versions per match, each about
+0.9 MB; Sat 5 Dec had 591 versions and 510 MB. The board then uses only the newest read and the one shown at kickoff.
+`/best` loads all 13 leagues a second time. On the Mac's copy, one Sunday board load (6 Dec) took 7–17 s of work. Not
+the cause: CPU (6 cores, load about 1), traffic (a few thousand requests in all), disk (57% full).
+- **The fix:** `_load_matchday_reads` lists each version's light columns first (`list_delivered_heads_for_matchday`:
+  id, fixture, kickoff, stage, version, evaluated and created times; no JSON). It runs the board's own chooser on them
+  and unpacks only the chosen versions (`get_many`). Per match those are the effective read, the effective one among
+  reads made before kickoff, and the first listed version when no kept version shares its kickoff: `_shown_at_kickoff`
+  takes the kickoff from that one, so a match moved to a new time still reads as before. Every caller (league boards,
+  `/best`, the Fixtures tab, the home page's wins, the margins study) goes through it unchanged.
+- **Same answers:** on the Mac's copy, the Sat 5 Dec board (13 leagues, `/best`, the Fixtures tab day) answered
+  identically before and after, apart from the Fixtures tab's `generated_at` timestamp. That covers 44 kickoff entries
+  on the Live tab, and no current cards, since all 5 Dec matches had started. Golden check unchanged across 54
+  fixtures; no published pick changes.
+- **Faster:** the same load, 6 requests at a time like a browser: 21.2 s → 3.9 s, peak memory 1,714 MB → 490 MB.
+  `/best` alone 13.1 s → 1.5 s, the Fixtures tab day 14.0 s → 1.8 s, EPL 7.1 s → 2.1 s.
+- **Not done:** sharing loaded reads between `/best` and the league boards. With `/best` down to 0.5–0.9 s on its own,
+  a cache's memory and staleness rules aren't worth it now.
+- Tests: `test_board_loads_only_shown_reads.py` (9). They check which versions get unpacked, the order, that each read
+  is whole, identical league, LaLiga and `/best` answers, and what shows now and at kickoff at three times. Without the
+  moved-kickoff rule, 4 of them fail. Full suite: 3,602 passed. The 2 failures in `test_ops_alerts.py` also fail without
+  this change: the Mac's clock is on CET and they expect Bucharest time. Needs a website restart; no migration and no
+  `.env` change.
