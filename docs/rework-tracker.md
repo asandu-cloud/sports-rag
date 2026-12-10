@@ -5640,3 +5640,8 @@ the cause: CPU (6 cores, load about 1), traffic (a few thousand requests in all)
   moved-kickoff rule, 4 of them fail. Full suite: 3,602 passed. The 2 failures in `test_ops_alerts.py` also fail without
   this change: the Mac's clock is on CET and they expect Bucharest time. Needs a website restart; no migration and no
   `.env` change.
+- **Follow-up (11 Dec, orchestrator's review): the alert tests no longer depend on the machine's time zone.** The
+  messages give times in the machine's zone, so with the Mac set to Berlin the two tests read 07:15 instead of 08:15.
+  `test_ops_alerts.py`'s `sent` fixture now pins the process to UTC+2 (`Etc/GMT-2`), as its `TZ` constant already
+  assumed, and restores the real zone afterwards. 31 of 31 pass with the machine set to its own zone, New York, Tokyo or
+  Bucharest; full suite 3,604 passed, none failed. Test-only.
