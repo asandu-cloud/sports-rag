@@ -1,4 +1,5 @@
 """Operations messages to the owner's private chat (28 Oct): problems with a sound, the day's rhythm quietly."""
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,11 +11,19 @@ TZ = timezone(timedelta(hours=2))  # Bucharest in October
 
 @pytest.fixture
 def sent(tmp_path, monkeypatch):
-    """Messages sent, as (text, silent); state kept in a fresh folder."""
+    """Messages sent, as (text, silent); state kept in a fresh folder.
+
+    The messages say times in the machine's own zone, so the process is pinned to TZ's +02:00 for the test: on a Mac
+    set to Berlin they read an hour early (D148 follow-up, 11 Dec).
+    """
     monkeypatch.setenv("SPIX_OPS_ALERT_DIR", str(tmp_path))
+    monkeypatch.setenv("TZ", "Etc/GMT-2")  # POSIX names flip the sign: this is UTC+2 all year
+    time.tzset()
     messages = []
     monkeypatch.setattr(ops_alerts, "notify", lambda text, silent=False: messages.append((text, silent)) or True)
-    return messages
+    yield messages
+    monkeypatch.undo()
+    time.tzset()
 
 
 def at(hour, minute=0, day=28):
