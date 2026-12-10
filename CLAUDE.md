@@ -343,8 +343,6 @@ on it. The Discord bot still runs the old engine until A7.
   - Open: a swap file on the server (owner to decide); "database is locked" in prediction-measurement (12 of 4,973
     runs, 7–10 Dec) and fixture-schedule (2 of 87), both fine on the next run, with platform.db still in
     rollback-journal mode.
-  - Two `test_ops_alerts.py` tests fail on the Mac since its clock moved to Berlin time (they expect Bucharest); not a
-    code fault.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
