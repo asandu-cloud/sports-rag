@@ -5613,3 +5613,11 @@ is open on `tailscale0` only, so this was reachable from the tailnet alone, and 
   units, since the owner runs it on the live server. With `--close-public-ssh` it runs after the firewall. 5 tests in
   `test_deploy_files.py` run the function with `sshd`, `systemctl` and `getent` stubbed. No pick, website or `.env`
   change.
+
+**D148 — The board loads only the reads it shows (10–11 Dec; backend, owner approved, D-number from the orchestrator).**
+**Status: in progress.** The website on the server is slow at times, and it peaked at 9.4 GB of the server's 11 GB
+(no swap) on 10 Dec at 23:36, when the board was opened. The cause: every board request loads every stored version of
+every read for that league and day, and unpacks each one's JSON. That is about 13 versions per match, each about
+0.9 MB; Sat 5 Dec had 591 versions and 510 MB. The board then uses only the newest read and the one shown at kickoff.
+`/best` loads all 13 leagues a second time. On the Mac's copy, one Sunday board load (6 Dec) took 7–17 s of work. Not
+the cause: CPU (6 cores, load about 1), traffic (a few thousand requests in all), disk (57% full).
