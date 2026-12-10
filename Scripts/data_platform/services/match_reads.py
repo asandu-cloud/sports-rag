@@ -274,6 +274,28 @@ class MatchReadService:
         except ValueError as exc:
             raise MatchReadValidationError(str(exc)) from exc
 
+    def list_delivered_heads_for_matchday(
+        self,
+        *,
+        league: str,
+        target_date: date | str,
+        surface: str,
+    ) -> list[Dict[str, Any]]:
+        """The same reads as ``list_delivered_for_matchday`` without unpacking them (tracker D148)."""
+        normalised_surface = self._delivery_surface(surface)
+        try:
+            return self._repo.list_delivered_heads_for_matchday(
+                league=league,
+                target_date=target_date,
+                surface=normalised_surface,
+            )
+        except ValueError as exc:
+            raise MatchReadValidationError(str(exc)) from exc
+
+    def get_many(self, match_read_ids: Sequence[int]) -> list[Dict[str, Any]]:
+        """Whole reads for these ids, in the order given."""
+        return self._repo.get_many(match_read_ids)
+
     def list_delivered_for_fixture(
         self,
         fixture_api_id: str,

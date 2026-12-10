@@ -252,38 +252,56 @@ class MatchReadRepository:
         the explicit public-release boundary: a persisted shadow candidate is
         not returned until a delivery adapter has recorded it as visible.
         """
-        league_code = str(league or "").strip()
-        if not league_code:
-            raise ValueError("league is required.")
-        surface_name = str(surface or "").strip().lower()
-        if not surface_name:
-            raise ValueError("surface is required.")
-        matchday = _matchday_date(target_date)
-        matchday_text = matchday.isoformat()
-
+        stmt, matchday = _delivered_on_matchday((MatchRead,), league=league, target_date=target_date, surface=surface)
         with self._factory() as session:
-            rows = session.scalars(
-                select(MatchRead)
-                .join(MatchReadDelivery, MatchReadDelivery.match_read_id == MatchRead.id)
-                .where(
-                    MatchRead.league == league_code,
-                    MatchRead.kickoff.startswith(matchday_text),
-                    MatchReadDelivery.surface == surface_name,
-                )
-                .distinct()
-                .order_by(
-                    MatchRead.kickoff.asc(),
-                    MatchRead.fixture_api_id.asc(),
-                    MatchRead.stage.asc(),
-                    MatchRead.version.asc(),
-                    MatchRead.id.asc(),
-                )
-            ).all()
+            rows = session.scalars(stmt).all()
             return [
                 _read_to_dict(session, row)
                 for row in rows
                 if _kickoff_calendar_date(row.kickoff) == matchday
             ]
+
+    def list_delivered_heads_for_matchday(
+        self,
+        *,
+        league: str,
+        target_date: date | str,
+        surface: str,
+    ) -> List[Dict[str, Any]]:
+        """The reads ``list_delivered_for_matchday`` returns, in the same order, with only what tells versions apart.
+
+        Nothing is unpacked: no read JSON, picks or packages. A caller chooses from these and loads the chosen with
+        ``get_many``; the board needs one or two of the about 13 versions a match has by kickoff (tracker D148).
+        """
+        columns = (MatchRead.id, MatchRead.read_key, MatchRead.fixture_api_id, MatchRead.league, MatchRead.home_team,
+                   MatchRead.away_team, MatchRead.kickoff, MatchRead.stage, MatchRead.version,
+                   MatchRead.supersedes_id, MatchRead.evaluated_at, MatchRead.created_at)
+        stmt, matchday = _delivered_on_matchday(columns, league=league, target_date=target_date, surface=surface)
+        with self._factory() as session:
+            return [
+                {
+                    "id": int(row.id),
+                    "read_key": row.read_key,
+                    "fixture": {"event_id": row.fixture_api_id, "league": row.league, "home_team": row.home_team,
+                                "away_team": row.away_team, "kickoff": row.kickoff},
+                    "stage": row.stage,
+                    "version": int(row.version),
+                    "supersedes_id": int(row.supersedes_id) if row.supersedes_id is not None else None,
+                    "provenance": {"evaluated_at": _iso(row.evaluated_at)},
+                    "created_at": _iso(row.created_at),
+                }
+                for row in session.execute(stmt).all()
+                if _kickoff_calendar_date(row.kickoff) == matchday
+            ]
+
+    def get_many(self, match_read_ids: Sequence[int]) -> List[Dict[str, Any]]:
+        """Whole reads for these ids, in the order given; an id with no read is left out."""
+        ids = [int(match_read_id) for match_read_id in match_read_ids]
+        if not ids:
+            return []
+        with self._factory() as session:
+            rows = {int(row.id): row for row in session.scalars(select(MatchRead).where(MatchRead.id.in_(ids))).all()}
+            return [_read_to_dict(session, rows[match_read_id]) for match_read_id in ids if match_read_id in rows]
 
     def list_delivered_for_fixture(
         self,
@@ -455,6 +473,38 @@ class MatchReadRepository:
             if profit_units is not None:
                 package.profit_units = profit_units
             return True
+
+
+def _delivered_on_matchday(selected: Sequence[Any], *, league: str, target_date: date | str, surface: str):
+    """``(query, matchday)`` for the reads released on ``surface`` with a kickoff on that day, in board order.
+
+    The query only narrows by the kickoff's text; callers keep the rows whose kickoff falls on ``matchday``.
+    """
+    league_code = str(league or "").strip()
+    if not league_code:
+        raise ValueError("league is required.")
+    surface_name = str(surface or "").strip().lower()
+    if not surface_name:
+        raise ValueError("surface is required.")
+    matchday = _matchday_date(target_date)
+    stmt = (
+        select(*selected)
+        .join(MatchReadDelivery, MatchReadDelivery.match_read_id == MatchRead.id)
+        .where(
+            MatchRead.league == league_code,
+            MatchRead.kickoff.startswith(matchday.isoformat()),
+            MatchReadDelivery.surface == surface_name,
+        )
+        .distinct()
+        .order_by(
+            MatchRead.kickoff.asc(),
+            MatchRead.fixture_api_id.asc(),
+            MatchRead.stage.asc(),
+            MatchRead.version.asc(),
+            MatchRead.id.asc(),
+        )
+    )
+    return stmt, matchday
 
 
 def _read_to_dict(session, read: MatchRead) -> Dict[str, Any]:
