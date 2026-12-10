@@ -336,6 +336,15 @@ on it. The Discord bot still runs the old engine until A7.
     go green. SSH is key only since 7 Dec 23:30 (`install.sh --ssh-keys-only`, cyber): no passwords, no root login;
     `sudo` still asks for the ubuntu password, and OVH's web console is the way in if the Mac's key is lost.
   - Still to do: the domain and public HTTPS after the security review.
+- **Board load fix merged 10 Dec, not yet released (D148, backend).** The board unpacked every stored version of
+  every read (about 13 a match, 0.9 MB each) to show one or two; it now loads only the versions it can show. Same
+  answers, golden unchanged. A Saturday board plus /best and the Fixtures tab went from 21.2 s and 1.7 GB to 3.9 s and
+  0.5 GB; the server's website had peaked at 9.4 of 11 GB, with no swap. Releasing it restarts the website (owner's OK).
+  - Open: a swap file on the server (owner to decide); "database is locked" in prediction-measurement (12 of 4,973
+    runs, 7–10 Dec) and fixture-schedule (2 of 87), both fine on the next run, with platform.db still in
+    rollback-journal mode.
+  - Two `test_ops_alerts.py` tests fail on the Mac since its clock moved to Berlin time (they expect Bucharest); not a
+    code fault.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
