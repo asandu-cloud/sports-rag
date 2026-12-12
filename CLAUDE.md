@@ -343,6 +343,13 @@ on it. The Discord bot still runs the old engine until A7.
   - A 4 GB swap file is on since 12 Dec (owner; `/swapfile`, in `/etc/fstab`, swappiness 10). Open: "database is locked" in prediction-measurement (12 of 4,973
     runs, 7–10 Dec) and fixture-schedule (2 of 87), both fine on the next run, with platform.db still in
     rollback-journal mode.
+- **Server disk and staging (D149, plan only, merged 13 Dec; waiting for the owner).** `platform.db` grows about
+  0.33–0.39 GB a day, 96% of it new `match_reads` versions (8.2 of 16.3 GB on 12 Dec). At that pace the 04:30 nightly
+  copy refuses for low disk (with an alert) around 31 Dec–4 Jan; the site carries on. Plan:
+  `docs/superpowers/plans/2026-12-12-database-growth-and-staging.md`. Recommended: A (zstd the nightly copies, about
+  31 GB freed, a release only) now, then C (compressed read JSON, a jobs-paused window and a website restart) by early
+  January, then staging (port 8001, Tailscale only, member rows scrubbed). The live `platform.db` and `Index/` are
+  world-readable (644/755); harmless with today's users, but to be tightened before a staging user exists.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
