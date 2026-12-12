@@ -5662,3 +5662,17 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   a copy rebuilt nightly from the nightly copy, a `.env` built from an allow-list with no keys, line-ups and live
   status off, and no jobs. A release pushes one hash to staging, then the same hash to production. A has to come
   first: without it, two full copies plus a staging copy would fill the disk in late December.
+- **Review follow-up (13 Dec, orchestrator and cyber):**
+  - **Accounts live in `platform.db`.** `PLATFORM_ENABLED` is set, so `users.py` uses `UserRepository`. The 12 Dec
+    copy has `app_users` 5, `trial_users` 2, `trial_parlays` 16, `parlay_sessions` 45, and no referrals or
+    subscription events (counts only).
+  - **Staging keeps `PLATFORM_ENABLED` (agreed with cyber).** The 04:20 rebuild runs as root in a 700 folder and
+    scrubs the six member tables with `secure_delete` on. It puts back only staging's own test accounts (from a 600
+    file), checks the counts, and only then hands the file to `spix-staging`. A start-up guard refuses unknown
+    accounts.
+  - **The preview cookie clash** (cookies ignore ports) is cyber's to fix with `SPIX_PREVIEW_COOKIE`. The owner
+    dashboard sets no cookies.
+  - **Option A gains** a `zstd -t` test before the older copy goes, copies made 600, an alert line that follows the
+    database size (the larger of 15 GiB and the size plus 2 GiB), and a `dev_copy` free-space check with zstd by full
+    path. With that line, A moves the refusal only to 10–16 Jan, so C is needed by early January.
+  - **C's direct readers are listed:** 10 files reading the raw column, plus the model, repository and service.

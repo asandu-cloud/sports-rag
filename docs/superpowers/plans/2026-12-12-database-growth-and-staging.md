@@ -49,8 +49,12 @@ yesterday's copy and tonight's copy at once: three times the database.
 | | Copy refuses at 0.33 GB/day | at 0.40 GB/day |
 |---|---|---|
 | As today | 4 Jan | 31 Dec |
-| Copies compressed (option A) | 6 Feb | 27 Jan |
-| A, then reads compressed (option C), even with staging | about 10 months | about 10 months |
+| Copies compressed (option A), alert line following the database size | 16 Jan | 10 Jan |
+| A, then reads compressed (option C), with staging | 8 months or more | 8 months or more |
+
+With A, the alert line becomes the larger of 15 GiB and the database size plus 2 GiB (orchestrator's review, 13 Dec),
+so there is always room to unpack a copy for a restore. That costs A about three weeks against a fixed 15 GiB line (it
+would have reached 27 Jan–6 Feb), and it is why C is needed by early January.
 
 A correction to the first estimate: the disk does not fill in 5 weeks. When the copy refuses, it has already deleted
 the older copy, so the live file still has room until it reaches about 64 GB, around April. The real risk is quieter:
@@ -63,7 +67,7 @@ Sizes are as of 12 Dec.
 
 | Option | Space it saves | What it needs |
 |---|---|---|
-| **A. Compress the nightly copies (zstd)** | About 31 GB at once: each copy goes from 16.3 GB to 0.96 GB (zstd -3, 36 s on 2 cores, measured on the 12 Dec copy). The refusal date moves out by about 5 weeks. | A small code change in `platform_backup` and `dev_copy`, plus a release. zstd is already on the server. No restart, no server change, no money. |
+| **A. Compress the nightly copies (zstd)** | About 31 GB at once: each copy goes from 16.3 GB to 0.96 GB (zstd -3, 36 s on 2 cores, measured on the 12 Dec copy). Tonight's partial still needs full size at 04:30, and the alert line keeps room for a restore, so the refusal date moves out by about 2 weeks, to 10–16 Jan. | A small code change in `platform_backup` and `dev_copy`, plus a release. zstd is already on the server. No restart, no server change, no money. |
 | **B. Keep one copy instead of two** | 16 GB during the day, nothing at the 04:30 peak (the new copy has to be checked before the old one goes). With A, two copies cost about 2 GB, so B adds nothing. | A one-line change. Not recommended. |
 | **C. Store each read's JSON compressed (zlib)** | Reads go from 8.2 GB to about 0.7 GB (11.6×, measured on 40 recent reads), so the live file drops from 16.6 to about 9 GB. Growth falls from 0.35 to about 0.05 GB a day. Nothing is thrown away. | Code: one codec that reads both old and new rows, used by the repository and the roughly 15 places that read the column directly, with a test that blocks new direct reads. A one-off rewrite of existing rows, tried on a copy first and checked row by row. A swap of the file with the jobs paused for about 15–30 minutes, outside refresh hours, and a website restart. |
 | **D. Slim old versions** (drop the audit block from versions nothing above needs, once the match has ended) | About 3.5 GB now, and about half of each day's growth after that. | Loses the data the blocked-Value study, D99-type counts and all-version calibration need. Rows can't be deleted: `match_read_selections` deletes on cascade and `supersedes_id` blocks it. Not recommended, because C saves more and loses nothing. |
@@ -79,8 +83,8 @@ What each option changes for the board, the scorecard, the owner dashboard and t
 | D | nothing (its versions are kept) | nothing (published reads kept) | nothing (last-before-kickoff kept) | nothing; studies of withdrawn picks lose their history |
 | E | nothing | nothing | nothing | nothing |
 
-**Recommendation:** A now, since it is small and buys about 5 weeks at no cost. Then C before the end of January,
-or before staging if staging comes first. That leaves E for when the data really outgrows the disk.
+**Recommendation:** A now, since it is small, frees about 31 GB and costs nothing. Then C by early January (before
+about 10 Jan), and in any case before staging. That leaves E for when the data really outgrows the disk.
 
 ## 4. Staging sketch
 
@@ -90,24 +94,54 @@ A second website on the same server that mirrors the live one, for checking a re
   live files are owned by `spix` and are not writable by others, so the system itself stops staging writing to
   them. Every local file the website writes is named from its own folder (`Index/…`, checked in `users.py`,
   `telegram_links.py`, `bet_tracker_store.py`, `live_feed.py`, `stats_questions/log.py`, `owner_dashboard/store.py`),
-  so a separate checkout gets its own copies: accounts (`predictions.db`), the Research Assistant log
-  (`Index/stats_questions/log.db`), `bet_tracker.db`, `telegram_bot.db` and `live_feed.db`.
+  so a separate checkout gets its own copies of the Research Assistant log (`Index/stats_questions/log.db`),
+  `bet_tracker.db`, `telegram_bot.db`, `live_feed.db` and `predictions.db` (users.py still creates that file; it starts
+  empty, and production's is never copied).
+- **Member accounts live in `platform.db`, not `predictions.db`** (orchestrator's review, 13 Dec).
+  - `PLATFORM_ENABLED` is set (checked set/not-set only), so `users.py` sends accounts through `UserRepository` into
+    `platform.db`.
+  - The 12 Dec copy has `app_users` 5, `app_subscription_events` 0, `app_referrals` 0, `trial_users` 2,
+    `trial_parlays` 16 and `parlay_sessions` 45 (counts only, no rows read). Cyber confirmed these six are the
+    member-linked tables:
+    - `app_users`: email, password hash, Stripe ids;
+    - `app_subscription_events`: Stripe event bodies;
+    - `app_referrals`;
+    - `trial_users`, `trial_parlays` and `parlay_sessions`: Discord ids and thread ids.
+  - Not member-linked: `predictions`, `match_read_deliveries` (surface and external reference only),
+    `raw_payload_archive`, `live_*` and `kb_*`. Sign-in states and one-time codes are kept in memory only.
+  - **The choice:**
+    - (a) copy `PLATFORM_ENABLED` and keep real members on staging: rejected. Members' emails, password hashes and
+      Stripe ids would sit in less-reviewed code, and real members could sign in there;
+    - (b) leave it out: rejected, because staging would then run a different account path from production;
+    - (c) **recommended, agreed with cyber:** keep `PLATFORM_ENABLED` and scrub the six tables in each night's
+      rebuild. The owner's test accounts made on staging survive the night.
 - **The website:** `spix-staging-website.service`, uvicorn on port 8001, ufw open on `tailscale0` only, no Funnel,
   behind its own preview password. The engine switches are the same as production's.
 - **Its database:** a copy rebuilt every night from the newest nightly copy, so it never opens the live file.
-  `spix-staging-refresh` runs at 04:20:
-  1. it stops the staging website and deletes the staging copy, so the 04:30 backup's peak doesn't grow;
-  2. it waits for that night's copy (or uses the newest one if the backup refused);
-  3. it decompresses the copy, runs `quick_check`, and starts the website again.
+  `spix-staging-refresh` runs at 04:20 as root, in a work folder only root can open (700). Staging never holds an
+  unscrubbed byte:
+  1. Stop the staging website. Save its test accounts: the `app_users` rows of the old staging copy go to
+     `/srv/spix-staging/Index/staging_accounts.json` (600, owned by `spix-staging`). Only a count is logged. Then
+     delete the old staging copy, so the 04:30 backup's peak doesn't grow.
+  2. Wait for that night's copy, or use the newest one if the backup refused.
+  3. Decompress it into the work folder and run `quick_check`.
+  4. Scrub, on one connection: `PRAGMA secure_delete=ON`, so deleted rows are overwritten rather than left on free
+     pages. Empty the six member tables, then put back only the saved `app_users` rows. Subscription events and
+     referrals stay empty. The copy is in rollback-journal mode; if C switches it to WAL, add
+     `PRAGMA wal_checkpoint(TRUNCATE)`.
+  5. Check that each of the six tables holds exactly what the file restores, and stop with an alert if not.
+  6. Only then hand the file to `spix-staging`, move it into place and start the website.
 
-  Staging is down for about 04:20–05:00, and anything written into its `platform.db` resets each night.
+  Staging is down for about 04:20–05:00. Anything else written into its `platform.db` resets each night.
 - **Its `.env`, built from an allow-list, never a deny-list:** a small script copies only named, non-secret switches
-  (the nine engine switches, `DOCUMENT_STORE`, the `SPIX_*` feature switches) from production's `.env`. It prints
-  only names, never values. It then sets staging's own `DATABASE_URL`, a new `JWT_SECRET` and its own preview
-  password. Everything else is left out. A start-up guard (`SPIX_ROLE=staging`) refuses to start when:
+  (the nine engine switches, `DOCUMENT_STORE`, `PLATFORM_ENABLED`, and the `SPIX_*` feature switches except tokens
+  and passwords) from production's `.env`. It prints only names, never values. It then sets staging's own
+  `DATABASE_URL`, a new `JWT_SECRET`, its own preview password and `SPIX_PREVIEW_COOKIE=spix_preview_staging` (see
+  Cookies). Everything else is left out. A start-up guard (`SPIX_ROLE=staging`) refuses to start when:
   - the database path is outside `/srv/spix-staging`;
   - any key, token or secret is set;
-  - it runs from `/srv/spix`.
+  - it runs from `/srv/spix`;
+  - `app_users` holds any row that isn't in `staging_accounts.json`.
 - **Nothing goes out, and the live budget isn't spent:**
   - the API-Football, OddsPapi, OpenAI, Stripe, Discord and Telegram keys and tokens are absent, and no job,
     bot, poller or tracker unit exists for staging;
@@ -116,8 +150,17 @@ A second website on the same server that mirrors the live one, for checking a re
   - the Research Assistant answers "unavailable" unless the owner chooses to give staging an OpenAI key (a small
     cost per question);
   - Stripe webhooks can't reach it, since it's on Tailscale only.
-- **Cookies:** browsers don't separate cookies by port. Opening staging at `http://100.71.152.16:8001` keeps its
-  cookies apart from the live site's name. Its own `JWT_SECRET` means neither site accepts the other's sign-in.
+- **Cookies:**
+  - The sign-in token sits in `localStorage`, which is per origin (scheme, host and port), so the two sites never share
+    it. Staging's own `JWT_SECRET` means a production token wouldn't validate there anyway.
+  - The only cookie is the preview password's `spix_preview`. Cookies are per host, not per port, so
+    `spix-server:8000` and `spix-server:8001` would share it, and entering one site's password would sign you out of
+    the other each time.
+  - Cyber will add a `SPIX_PREVIEW_COOKIE` setting (default `spix_preview`, so production is unchanged), with
+    staging set to `spix_preview_staging`. It goes in on cyber's branch before staging goes live. Staging can then
+    be reached by any name.
+  - The owner dashboard on `100.71.152.16:8300` sets no cookies and reads none, so sharing a host with it doesn't
+    matter.
 - **Memory:** the live website uses about 1 GB (RSS) and peaked at 1.4 GB after D148. Staging is lightly used:
   about 0.5–1.5 GB. The server has about 10 GB available, plus 4 GB of swap. The two databases share the page cache,
   so heavy use of staging can make the live board's first loads slower.
@@ -138,31 +181,65 @@ A second website on the same server that mirrors the live one, for checking a re
 **Does the disk work come first? Yes, option A at least.** As things stand, the live file, two full copies and a
 staging copy would take four times the database plus 15.5 GB. That's about 82 GB of 103 today, and the disk would
 fill in the second half of December, which breaks the live writes. With A, staging leaves the copy's refusal date at
-late January or early February, because the 04:20 step keeps the 04:30 peak as it is. With C as well, there is
-room for about 10 months.
+10–16 Jan, the same as A alone, because the 04:20 step keeps the 04:30 peak as it is. With C as well, there is room
+for 8 months or more.
 
 ## 5. Build tasks, if approved
 
 Each task gets a start commit and a done commit, and each is approved on its own.
 
 1. **Compressed nightly copies (A).**
-   - `platform_backup`: back up to `.partial`, run `quick_check`, then `zstd -3 -T2` into
-     `platform-DATE.db.zst` and delete the partial. Keep the newest two, counting both `.db` and `.db.zst`. The
-     free-space check counts the partial.
-   - `dev_copy` fetches the `.zst` and decompresses it on the Mac.
+   - `platform_backup`:
+     1. back up to `.partial` and run `quick_check`;
+     2. run `zstd -3 -T2` into `platform-DATE.db.zst.partial`;
+     3. **test the compressed file with `zstd -t`**: if it fails, delete it and keep the older copy, with an alert;
+     4. rename it into place and delete the uncompressed partial.
+
+     Keep the newest two, counting both `.db` and `.db.zst`. The older copy goes only after tonight's has passed
+     both checks.
+   - The alert line follows the database size: refuse when the free space, with the partial written, would be under
+     the larger of 15 GiB and the database size plus 2 GiB. A restore therefore always has room to unpack.
+   - New copies are 600, so other server users can't read members' rows (cyber). The Mac's fetch reads them as
+     `spix` (`--rsync-path="sudo -n -u spix rsync"`, which the ubuntu user already may do).
+   - `dev_copy` fetches the whole `.zst` (about 1 GB; the block-level rsync no longer helps) and unpacks it beside
+     the old copy. Before fetching, it checks that the Mac has room for the `.zst`, the unpacked copy and its 5 GB
+     margin, and refuses cleanly if not. That is about 24 GiB free today, shrinking about 0.35 GB a day until C. It
+     calls zstd by full path (`/opt/homebrew/bin/zstd`, v1.6.0; not on launchd's PATH), or finds it with `shutil.which`
+     over that folder.
    - The runbook's restore section gains the decompress step.
-   - Tests: tonight's copy is compressed and checked before the older one goes; old `.db` copies age out; a failed
-     check keeps the previous copy.
+   - Tests:
+     - tonight's copy is compressed and passes both checks before the older one goes;
+     - a failed `zstd -t` keeps the older copy and alerts;
+     - old `.db` copies age out;
+     - the alert line follows the size;
+     - the file mode is 600;
+     - `dev_copy` refuses when the Mac lacks room.
    - Needs a release only.
 2. **Compressed read JSON (C).**
-   - `read_json_codec`: zlib with a marker byte, and the decoder accepts plain JSON. The model column and every
-     direct reader use it, and a guard test fails on any new direct read.
+   - `read_json_codec`: zlib with a marker byte, and the decoder accepts plain JSON.
+   - `read_json` appears in 43 non-test files under `Scripts`. Most are unrelated: pandas' `pd.read_json` in the
+     league scripts, the benchmark helper `artifacts.read_json` and the phase-4 tools that use it, `graph/build_graph.py`
+     and `00_normalize_to_docs.py`. None uses SQLite's JSON functions on the column (orchestrator, checked). The ones
+     that touch the `match_reads` column:
+     - through the model: `models/match_reads.py` (the column; it becomes a type that encodes on write and decodes on
+       read), `repositories/match_reads.py` (reads `read.read_json`), `services/match_reads.py` (writes the payload),
+       and the migration `alembic/versions/0007_match_reads.py` (schema only; no change);
+     - raw values from SQL, which must call the codec: `data_platform/calibration_data.py`,
+       `data_platform/disagreement.py`, `data_platform/m1_gate.py`, `ops/blocked_value_study.py`,
+       `ops/calibration_study.py`, `ops/owner_dashboard/sync.py`, `ops/phase6_shadow.py`,
+       `ops/prediction_baseline.py`, `ops/stage1_replay.py` and `ops/stage4_replay.py`.
+   - The guard test's scope: any non-test file whose SQL selects `read_json` from `match_reads`, or that parses a
+     `["read_json"]` value, must import the codec. The unrelated files above are named in the test as exceptions.
    - The rewrite script runs on a copy first, compares every decoded row with the original, then makes the slim
      file with `VACUUM INTO`.
    - The swap happens in a window the owner picks: jobs paused, website restart.
    - WAL mode, the fix for "database is locked", could be switched in the same window if the owner wants it.
-3. **The staging `.env` builder and the start-up guard.**
-4. **Staging units, the install option, the deploy settings and the second workflow** (`install.sh --staging` makes
-   the user, the folder, the venv and the 8001 firewall rule).
+3. **The staging `.env` builder and the start-up guard**, including the `app_users` check. It needs cyber's
+   `SPIX_PREVIEW_COOKIE` merged first.
+4. **Staging units, the install option, the deploy settings and the second workflow.**
+   - `install.sh --staging` makes the user, the folder, the venv, the root-only 700 work folder and the 8001 firewall
+     rule.
+   - `spix-staging-refresh` covers the save, the scrub, the count check and the hand-over, with tests run on a small
+     database.
 5. **Runbook:** first setup by the owner (a server change: user, units, `.env`), the release steps and the staging
    checklist.
