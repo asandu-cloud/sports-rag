@@ -5645,3 +5645,34 @@ the cause: CPU (6 cores, load about 1), traffic (a few thousand requests in all)
   `test_ops_alerts.py`'s `sent` fixture now pins the process to UTC+2 (`Etc/GMT-2`), as its `TZ` constant already
   assumed, and restores the real zone afterwards. 31 of 31 pass with the machine set to its own zone, New York, Tokyo or
   Bucharest; full suite 3,604 passed, none failed. Test-only.
+
+**D149 — Why the server's database grows, and a staging site (12–13 Dec; backend, plan only, D-number from the orchestrator).**
+**Status: plan written, waiting for the owner.** Plan: `docs/superpowers/plans/2026-12-12-database-growth-and-staging.md`.
+Read-only on the server: the nightly copies opened with `immutable=1`, at the lowest disk priority.
+- **What grows:** `match_reads`, 322.8 of the 335.6 MB added between the 11 and 12 Dec copies (616 new versions).
+  It holds 8.2 GB of the 16.3 GB: 11,108 versions of 1,336 matches, about 0.85 MB each, of which 701 KB is the
+  per-market `decision_audit` block. Free pages: none, so a VACUUM saves nothing. Pace 0.33–0.39 GB a day on 9–11 Dec.
+- **When:** at that pace the nightly copy refuses for low disk around 31 Dec–4 Jan (an alert; the site carries on).
+  The disk itself would not fill until the live file reaches about 64 GB (around April).
+- **Options:** A, compress the nightly copies with zstd (16.3 → 0.96 GB each, measured; frees about 31 GB; release
+  only). C, store the read JSON compressed (8.2 → about 0.7 GB, measured 11.6×; growth to about 0.05 GB a day; a
+  rewrite on a copy, then a swap with the jobs paused and a website restart). D, slimming old versions, saves less and
+  loses study data. E, a bigger disk, costs money. Recommended: A now, then C.
+- **Staging sketch:** its own user and checkout (`/srv/spix-staging`, `staging` branch), port 8001 on Tailscale only,
+  a copy rebuilt nightly from the nightly copy, a `.env` built from an allow-list with no keys, line-ups and live
+  status off, and no jobs. A release pushes one hash to staging, then the same hash to production. A has to come
+  first: without it, two full copies plus a staging copy would fill the disk in late December.
+- **Review follow-up (13 Dec, orchestrator and cyber):**
+  - **Accounts live in `platform.db`.** `PLATFORM_ENABLED` is set, so `users.py` uses `UserRepository`. The 12 Dec
+    copy has `app_users` 5, `trial_users` 2, `trial_parlays` 16, `parlay_sessions` 45, and no referrals or
+    subscription events (counts only).
+  - **Staging keeps `PLATFORM_ENABLED` (agreed with cyber).** The 04:20 rebuild runs as root in a 700 folder and
+    scrubs the six member tables with `secure_delete` on. It puts back only staging's own test accounts (from a 600
+    file), checks the counts, and only then hands the file to `spix-staging`. A start-up guard refuses unknown
+    accounts.
+  - **The preview cookie clash** (cookies ignore ports) is cyber's to fix with `SPIX_PREVIEW_COOKIE`. The owner
+    dashboard sets no cookies.
+  - **Option A gains** a `zstd -t` test before the older copy goes, copies made 600, an alert line that follows the
+    database size (the larger of 15 GiB and the size plus 2 GiB), and a `dev_copy` free-space check with zstd by full
+    path. With that line, A moves the refusal only to 10–16 Jan, so C is needed by early January.
+  - **C's direct readers are listed:** 10 files reading the raw column, plus the model, repository and service.
