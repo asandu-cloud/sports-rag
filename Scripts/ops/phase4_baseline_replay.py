@@ -89,6 +89,7 @@ def scenarios():
 def install_guard(source, output):
     """Trusted research IO guard; protect live data even when imported code catches errors."""
     violations = []
+    frozen = (source/'Index/ml_models').resolve()  # a worktree's Index is a symlink to the main folder's
     def audit(event, args):
         reason = None
         if event in ('socket.connect','socket.getaddrinfo','sqlite3.connect','subprocess.Popen','os.system'):
@@ -102,7 +103,7 @@ def install_guard(source, output):
             elif path.name == '.env' or path.suffix in ('.db','.sqlite','.sqlite3'):
                 reason = 'protected_input:' + str(path)
             elif 'Index' in path.parts or 'Output' in path.parts:
-                if not path.is_relative_to(source/'Index/ml_models'):
+                if not path.is_relative_to(frozen):
                     reason = 'non_frozen_data:' + str(path)
         if reason:
             violations.append(reason)

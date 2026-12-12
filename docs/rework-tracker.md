@@ -5684,3 +5684,10 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   - `install.sh`'s two `install -d … 755` lines become 750, with a test.
   - The staging guard refuses to start if it can open the live database, see inside `/srv/spix`, or is in the `spix`
     group.
+- **Test fix (13 Dec, D-none note under D149; cyber found it, orchestrator checked).** Three
+  `test_phase4_baseline_freeze.py` replay tests errored in every worktree with `non_frozen_data:…/model_r2.json`.
+  `phase4_baseline_replay.install_guard` resolved the opened path but compared it with the unresolved
+  `source/'Index/ml_models'`, and in a worktree `Index` is a symlink to the main folder's. The prefix is now resolved
+  once, outside the hook, and the guard is as strict as before. A new test runs the guard through a symlinked
+  `Index`: the frozen models load and other `Index` data is still refused. Full suite 3,613 passed, none failed.
+  Test environment only; no pick, website or `.env` change.

@@ -101,3 +101,34 @@ def test_variance_and_quality_inputs_reach_unmodified_engine(recorded):
     assert cases['high_variance']['sot']['decision']['model_probability']!=cases['standard']['sot']['decision']['model_probability']
     assert cases['sparse_support']['goals']['context']['data_quality']['recommendation_guardrail']['eligible'] is False
     assert cases['context_adjusted']['goals']['projection']['value']!=cases['standard']['goals']['projection']['value']
+
+
+GUARD_PROBE = '''
+import sys
+from pathlib import Path
+from Scripts.ops.phase4_baseline_replay import install_guard
+source, output, target = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3]
+install_guard(source, output)
+try:
+    open(source / target).close()
+    print('allowed')
+except RuntimeError as error:
+    print('refused', str(error).split(':')[0])
+'''
+
+
+@pytest.mark.parametrize('target,expected', [('Index/ml_models/model_r2.json', 'allowed'),
+                                             ('Index/other/notes.json', 'refused non_frozen_data')])
+def test_guard_follows_a_symlinked_index_and_stays_strict(tmp_path, target, expected):
+    """In a worktree Index is a symlink to the main folder's Index: frozen models load, other data still refuses."""
+    real = tmp_path / 'main-folder' / 'Index'
+    for name in ('ml_models/model_r2.json', 'other/notes.json'):
+        (real / name).parent.mkdir(parents=True, exist_ok=True)
+        (real / name).write_text('{}')
+    source = tmp_path / 'worktree'
+    source.mkdir()
+    (source / 'Index').symlink_to(real)
+    proc = subprocess.run([sys.executable, '-B', '-c', GUARD_PROBE, str(source), str(tmp_path / 'out.json'), target],
+                          cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == expected
