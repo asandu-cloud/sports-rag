@@ -5676,3 +5676,11 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
     database size (the larger of 15 GiB and the size plus 2 GiB), and a `dev_copy` free-space check with zstd by full
     path. With that line, A moves the refusal only to 10–16 Jan, so C is needed by early January.
   - **C's direct readers are listed:** 10 files reading the raw column, plus the model, repository and service.
+- **Second follow-up (13 Dec, orchestrator and cyber):** before a `spix-staging` user exists, the live side is closed
+  to other users. Today `/srv/spix`, `Index/` and `platform.db` are readable by all.
+  - A one-off `chmod 750 /srv/spix`, with `Index/` 750, `platform.db` 640, the copies 600 and `.venv` 755. This is a
+    server change needing the owner's OK.
+  - `UMask=0027` in the units and `umask 027` in `deploy.sh`.
+  - `install.sh`'s two `install -d … 755` lines become 750, with a test.
+  - The staging guard refuses to start if it can open the live database, see inside `/srv/spix`, or is in the `spix`
+    group.

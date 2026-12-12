@@ -69,7 +69,7 @@ Sizes are as of 12 Dec.
 |---|---|---|
 | **A. Compress the nightly copies (zstd)** | About 31 GB at once: each copy goes from 16.3 GB to 0.96 GB (zstd -3, 36 s on 2 cores, measured on the 12 Dec copy). Tonight's partial still needs full size at 04:30, and the alert line keeps room for a restore, so the refusal date moves out by about 2 weeks, to 10–16 Jan. | A small code change in `platform_backup` and `dev_copy`, plus a release. zstd is already on the server. No restart, no server change, no money. |
 | **B. Keep one copy instead of two** | 16 GB during the day, nothing at the 04:30 peak (the new copy has to be checked before the old one goes). With A, two copies cost about 2 GB, so B adds nothing. | A one-line change. Not recommended. |
-| **C. Store each read's JSON compressed (zlib)** | Reads go from 8.2 GB to about 0.7 GB (11.6×, measured on 40 recent reads), so the live file drops from 16.6 to about 9 GB. Growth falls from 0.35 to about 0.05 GB a day. Nothing is thrown away. | Code: one codec that reads both old and new rows, used by the repository and the roughly 15 places that read the column directly, with a test that blocks new direct reads. A one-off rewrite of existing rows, tried on a copy first and checked row by row. A swap of the file with the jobs paused for about 15–30 minutes, outside refresh hours, and a website restart. |
+| **C. Store each read's JSON compressed (zlib)** | Reads go from 8.2 GB to about 0.7 GB (11.6×, measured on 40 recent reads), so the live file drops from 16.6 to about 9 GB. Growth falls from 0.35 to about 0.05 GB a day. Nothing is thrown away. | Code: one codec that reads both old and new rows, used by the model path (model, repository, service) and the 10 files that read the raw column (listed in task 2), with a test that blocks new direct reads. A one-off rewrite of existing rows, tried on a copy first and checked row by row. A swap of the file with the jobs paused for about 15–30 minutes, outside refresh hours, and a website restart. |
 | **D. Slim old versions** (drop the audit block from versions nothing above needs, once the match has ended) | About 3.5 GB now, and about half of each day's growth after that. | Loses the data the blocked-Value study, D99-type counts and all-version calibration need. Rows can't be deleted: `match_read_selections` deletes on cascade and `supersedes_id` blocks it. Not recommended, because C saves more and loses nothing. |
 | **E. A bigger disk** | Whatever is bought. | Money each month: OVH's next plan up or an extra disk, at the price on OVH's page. A server change. |
 | **F. Copies off the server** | With A, only about 2 GB. | Safety rather than space. The Mac's `dev_copy` already fetches the newest copy. OVH Object Storage would cost a few cents a month and need a new key on the server. |
@@ -91,8 +91,9 @@ about 10 Jan), and in any case before staging. That leaves E for when the data r
 A second website on the same server that mirrors the live one, for checking a release before it goes live.
 
 - **Where:** its own checkout `/srv/spix-staging` on a `staging` branch, run by its own Unix user `spix-staging`. The
-  live files are owned by `spix` and are not writable by others, so the system itself stops staging writing to
-  them. Every local file the website writes is named from its own folder (`Index/…`, checked in `users.py`,
+  live files are owned by `spix` and are not writable by others, so the system already stops staging writing to
+  them. Reading is a different matter: today `/srv/spix`, `Index/` and `platform.db` are readable by every user, so
+  the live side is closed first (task 4's prerequisite, below). Every local file the website writes is named from its own folder (`Index/…`, checked in `users.py`,
   `telegram_links.py`, `bet_tracker_store.py`, `live_feed.py`, `stats_questions/log.py`, `owner_dashboard/store.py`),
   so a separate checkout gets its own copies of the Research Assistant log (`Index/stats_questions/log.db`),
   `bet_tracker.db`, `telegram_bot.db`, `live_feed.db` and `predictions.db` (users.py still creates that file; it starts
@@ -236,10 +237,39 @@ Each task gets a start commit and a done commit, and each is approved on its own
    - WAL mode, the fix for "database is locked", could be switched in the same window if the owner wants it.
 3. **The staging `.env` builder and the start-up guard**, including the `app_users` check. It needs cyber's
    `SPIX_PREVIEW_COOKIE` merged first.
-4. **Staging units, the install option, the deploy settings and the second workflow.**
+4. **First, close the live side to other users (agreed with cyber, 13 Dec).** Today `/srv/spix`, `Index/`,
+   `Index/logs` and `Output/` are 755, `platform.db` is 644, `.venv` is 775 and `.env` is already 600 (metadata only,
+   13 Dec). A `spix-staging` user could therefore read the live database, its `-journal`, the old copies and the code.
+   - **One-off, run as `spix`. This is a server change and needs the owner's OK:**
+     - `chmod 750 /srv/spix`, which on its own shuts every other user out of everything below it;
+     - as a second layer: `Index/` 750, `platform.db` 640, the existing copies 600, and `.venv` 755.
+     SQLite gives `-journal`, `-wal` and `-shm` files the database file's mode, so 640 covers them.
+   - **New files stay closed:**
+     - `UMask=0027` in every `spix-*` unit;
+     - `umask 027` near the top of `deploy.sh`, which runs as the SSH forced command, so the units' setting doesn't
+       reach it;
+     - `platform_backup` sets its copies to 600 explicitly (task 1).
+   - **`install.sh` must not undo it.** It runs `install -d … -m 755` on `$APP` (line 130) and on `Index Index/logs`
+     (line 194), and `install -d` resets the mode of a folder that already exists. Both become 750, and a test fails
+     if any `install -d` in `install.sh` gives `/srv/spix` or `Index` a mode others can read.
+   - **The group:** 750 rather than 700 keeps the `spix` group, which has no members today and leaves room for a
+     read-only ops group later. `spix-staging` is never added to it.
+   - **The staging start-up guard also refuses to start** if `spix-staging`:
+     - can open `/srv/spix/Index/platform.db`;
+     - can stat anything inside `/srv/spix`;
+     - has `spix` among its groups (`id -nG`).
+   - **Nothing that runs today breaks:**
+     - our reads go through `sudo -u spix`;
+     - the deploy runs as `spix`;
+     - logrotate runs as root;
+     - the Mac's `dev_copy` reads through `--rsync-path="sudo -n -u spix rsync"`;
+     - the owner still edits `.env` with `sudo -u spix nano`.
+5. **Staging units, the install option, the deploy settings and the second workflow.**
    - `install.sh --staging` makes the user, the folder, the venv, the root-only 700 work folder and the 8001 firewall
      rule.
    - `spix-staging-refresh` covers the save, the scrub, the count check and the hand-over, with tests run on a small
      database.
-5. **Runbook:** first setup by the owner (a server change: user, units, `.env`), the release steps and the staging
-   checklist.
+6. **Runbook:**
+   - first setup by the owner, a server change: the chmod from task 4, then the user, the units and the `.env`;
+   - the release steps;
+   - the staging checklist.
