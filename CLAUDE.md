@@ -356,8 +356,10 @@ on it. The Discord bot still runs the old engine until A7.
     (staging `.env` builder and start-up guard, a no-op on production) and task 5 (the no-root nightly staging rebuild:
     release, export, pull; staging units; `install-staging.sh` via `push-install.sh --staging`; nothing installed) and
     task 6 (the staging runbook, `deploy/README.md` section 9: setup, the release checklist, the firewall check, the
-    one-command stop and the rollback rehearsal; staging's `.env` is built with no root). Waiting for the owner: the
-    releases (first `dca11d2`, tasks 1 and 7), the task 4 one-off, the first staging setup and the rehearsal, and C.
+    one-command stop and the rollback rehearsal; staging's `.env` is built with no root). **Released 13 Dec 22:33 EET at
+    bf8b1a6** (owner), with D150 and D151; the workflow tagged it `prod-2026-12-13-2033`. Owner approved C (task 2)
+    the same day, code only. Still waiting: the first compressed 04:30 copy check, the task 4 one-off, the first
+    staging setup and the rehearsal, and C's swap window.
 - **Install only through `deploy/push-install.sh` from the Mac (D150, cyber, merged 13 Dec).** Root never runs
   `/srv/spix/deploy/install.sh`, which spix can edit: the script refuses any copy spix could change. `push-install.sh`
   archives `deploy/` at `origin/production`, copies it to `~ubuntu/spix-deploy` and runs it with sudo (`--staging` for
