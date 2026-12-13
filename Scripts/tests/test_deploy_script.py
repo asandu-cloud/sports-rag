@@ -131,7 +131,7 @@ def test_changed_unit_files_raise_a_warning_to_reinstall(server):
     sha = server.push({"deploy/systemd/spix-website.service": "[Service]\nRestart=always\n"}, "units")
     result, _ = server.deploy(sha)
     assert result.returncode == 0
-    assert "::warning::" in result.stdout and "sudo bash /srv/spix/deploy/install.sh" in result.stdout
+    assert "::warning::" in result.stdout and "run deploy/push-install.sh from the Mac" in result.stdout
 
 
 @pytest.mark.parametrize("code", ["200", "401", "404"])

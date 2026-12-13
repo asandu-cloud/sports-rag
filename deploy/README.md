@@ -27,6 +27,7 @@ name is `spix-server`, and its `hostname -s`, the value the runner-host marker t
 | File | What it is |
 |---|---|
 | `install.sh` | Sets up Ubuntu 24.04. Safe to run more than once, and never enables a unit. |
+| `push-install.sh` | Runs `install.sh` on the server from the Mac, from a copy of `deploy/` at the released hash (D150). |
 | `systemd/spix-website.service` | The website on port 8000. Restarts always. |
 | `systemd/spix-<job>.service` and `.timer` | The 9 scheduled jobs, at the Mac's Bucharest times. |
 | `systemd/spix-backup.service` and `.timer` | The nightly copy of `platform.db` at 04:30, into `Index/backups/`, compressed with zstd (`.db.zst`, 600), the newest two kept. |
@@ -74,11 +75,17 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
      from the Mac), creates the log files, and installs logrotate and the units. It enables none of them.
    ```
    ssh ubuntu@<server> 'sudo -u spix git clone --branch main git@github.com:asandu-cloud/sports-rag.git /srv/spix'
-   ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh
+   deploy/push-install.sh                      # on the Mac (SPIX_SERVER=ubuntu@<server> if not spix-server)
    ```
+   **Never `sudo bash /srv/spix/deploy/install.sh` (D150).** The `spix` user can edit everything in `/srv/spix`, so
+   root running a script, unit or logrotate file from there hands root to whoever controls `spix`. `push-install.sh`
+   fetches `origin/production`, prints its hash, copies `deploy/` at that hash into `~/spix-deploy` on the server and
+   runs it with sudo there. `install.sh` stops, changing nothing, if it, its units, its logrotate file or any folder
+   above it is a link, isn't owned by root or `ubuntu`, or is writable by group or others. It also does every step on
+   `spix`'s own files (its `.ssh`, `Index`, the log files) as `spix`.
 4. **Close public SSH.** Connected over Tailscale, run:
    ```
-   ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh --close-public-ssh
+   deploy/push-install.sh --close-public-ssh
    sudo ufw status verbose        # on the server: 22, 8000 and 8300 on tailscale0 only
    ```
    It stays closed: once Tailscale's SSH rule exists, a rerun of `install.sh` never adds public SSH back (7 Dec,
@@ -86,7 +93,7 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
    Then, still over Tailscale, turn off SSH passwords and root login (security review, cyber). Keep one SSH session
    open while it runs, and test a new login from a second terminal before closing it:
    ```
-   ssh ubuntu@<server> sudo bash /srv/spix/deploy/install.sh --ssh-keys-only
+   deploy/push-install.sh --ssh-keys-only
    ssh ubuntu@<server> sudo sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
    ```
    Given alone, it changes SSH only: no packages, firewall, venv or units. It stops before changing anything unless
@@ -338,7 +345,7 @@ git push origin <checked commit on main>:production
   - restarts the website, the poller, the bot and the dashboard (only those already running);
   - checks the website answers and prints the commit now running.
 - The timer jobs take the new code at their next run.
-- When unit files change, the run ends with a warning to run `sudo bash /srv/spix/deploy/install.sh`.
+- When unit files change, the run ends with a warning to run `deploy/push-install.sh` from the Mac.
 - By hand on the server, the same: `sudo -u spix bash /srv/spix/deploy/deploy.sh`.
 
 **Release tags (D149 task 7).** Once a deploy succeeds, the workflow's `tag` job puts an annotated tag
@@ -380,8 +387,9 @@ new commit on `main`:
 2. **The deploy key.** On the Mac:
    ```
    ssh-keygen -t ed25519 -N "" -C spix-github-deploy -f ~/.ssh/spix-github-deploy
-   scp ~/.ssh/spix-github-deploy.pub ubuntu@<server>:/tmp/
-   ssh ubuntu@<server> 'sudo bash /srv/spix/deploy/install.sh --deploy-key /tmp/spix-github-deploy.pub && rm /tmp/spix-github-deploy.pub'
+   scp ~/.ssh/spix-github-deploy.pub ubuntu@<server>:
+   deploy/push-install.sh --deploy-key /home/ubuntu/spix-github-deploy.pub
+   ssh ubuntu@<server> rm spix-github-deploy.pub
    ```
    `spix`'s `authorized_keys` then holds one line starting `restrict,command="/usr/bin/bash /srv/spix/deploy/deploy.sh"`.
    That key can run the deploy and nothing else.
@@ -428,7 +436,7 @@ What the code does from this release on:
    Expected: the modes above. If anything differs, stop and write it down before going on.
 2. Close it:
    ```
-   sudo bash /srv/spix/deploy/install.sh       # the units with UMask=0027; /srv/spix, Index, Index/logs to 750
+   deploy/push-install.sh   # on the Mac (D150): the units with UMask=0027; /srv/spix, Index, Index/logs to 750
    sudo -u spix chmod 640 /srv/spix/Index/platform.db
    sudo -u spix sh -c 'cd /srv/spix/Index && for f in telegram_bot.db bet_tracker.db live_feed.db predictions.db stats_questions/log.db; do for g in "$f" "$f-wal" "$f-shm" "$f-journal"; do [ ! -e "$g" ] || chmod 640 "$g"; done; done'
    sudo -u spix sh -c 'chmod 600 /srv/spix/Index/backups/platform-*'
@@ -458,5 +466,5 @@ sudo -u spix sh -c 'cd /srv/spix/Index && for f in telegram_bot.db bet_tracker.d
 sudo -u spix sh -c 'chmod 644 /srv/spix/Index/backups/platform-*'
 sudo -u spix chmod 775 /srv/spix/.venv
 ```
-To undo the code as well, revert D149 task 4 on `main`, release it, and run `sudo bash /srv/spix/deploy/install.sh`
+To undo the code as well, revert D149 task 4 on `main`, release it, and run `deploy/push-install.sh` from the Mac
 to put back the units without `UMask`. Never undo while a `spix-staging` user exists.

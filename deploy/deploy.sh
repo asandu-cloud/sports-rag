@@ -5,7 +5,7 @@
 # It waits while the daily refresh runs or its gate marker is there (up to 90 minutes), fast-forwards to
 # origin/production (never a merge or a reset), installs requirements.txt only when it changed, restarts the website
 # and the three long-running services if they are running, and prints the commit now running. Timer jobs take the new
-# code at their next run. Changed unit files need `sudo bash deploy/install.sh`, and the run says so.
+# code at their next run. Changed unit files need `deploy/push-install.sh` from the Mac (D150), and the run says so.
 # The staging site (D149) runs the same script as spix-staging, with settings from its SSH forced command:
 #   SPIX_APP=/srv/spix-staging SPIX_BRANCH=staging SPIX_SERVICES=spix-staging-website SPIX_WEBSITE=spix-staging-website
 #   SPIX_PORT=8001. Only production waits for the daily refresh, which writes production's data alone.
@@ -65,10 +65,10 @@ main() {
     echo "$want" > .venv/.requirements.sha256
   fi
   if ! git diff --quiet "$old" "$new" -- deploy/systemd deploy/logrotate deploy/install.sh; then
-    echo "::warning::The server's unit files changed: run sudo bash /srv/spix/deploy/install.sh, then restart what changed."
+    echo "::warning::The server's unit files changed: run deploy/push-install.sh from the Mac (never sudo bash /srv/spix/deploy/install.sh, D150), then restart what changed."
   fi
   if ! git diff --quiet "$old" "$new" -- deploy/staging deploy/install-staging.sh; then
-    echo "::warning::The staging units changed: once production carries them, run sudo bash /srv/spix/deploy/install-staging.sh."
+    echo "::warning::The staging units changed: once production carries them, run deploy/push-install.sh --staging from the Mac (D150)."
   fi
 
   # try-restart restarts only what runs, so before the switch nothing starts. The sudoers rule allows this one line.
