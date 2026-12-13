@@ -5691,3 +5691,9 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   once, outside the hook, and the guard is as strict as before. A new test runs the guard through a symlinked
   `Index`: the frozen models load and other `Index` data is still refused. Full suite 3,613 passed, none failed.
   Test environment only; no pick, website or `.env` change.
+- **Staging's own preview cookie (13 Dec, cyber; owner approved staging 13 Dec).** Browsers keep cookies per host,
+  not per port, so staging (8001) and production (8000) on `spix-server` would overwrite each other's `spix_preview`.
+  `SPIX_PREVIEW_COOKIE` now names the preview password's cookie: letters, digits and `_`, up to 40, and anything else
+  falls back to `spix_preview`. Production sets nothing and keeps `spix_preview`, so the live site is unchanged.
+  Staging's `.env` builder (backend, task 3) sets its own name, e.g. `SPIX_PREVIEW_COOKIE=spix_preview_staging`.
+  8 new tests (a second site keeps its own cookie; bad names fall back). No website restart or `.env` change needed.

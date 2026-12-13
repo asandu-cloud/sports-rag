@@ -211,3 +211,19 @@ def test_the_real_app_is_gated_when_on(on):
     assert client.get("/").status_code == 401
     sign_in(client)
     assert client.get("/").status_code == 200
+
+
+def test_a_second_site_on_the_same_host_keeps_its_own_cookie(on, monkeypatch):
+    # Cookies are per host, not per port: staging on 8001 must not overwrite production's cookie on 8000 (D149).
+    client = https(build())
+    assert sign_in(client).headers["set-cookie"].startswith("spix_preview=")
+    monkeypatch.setenv("SPIX_PREVIEW_COOKIE", "spix_preview_staging")
+    assert client.get("/api/thing").status_code == 401  # production's cookie is not read here
+    assert sign_in(client).headers["set-cookie"].startswith("spix_preview_staging=")
+    assert client.get("/api/thing").status_code == 200
+
+
+@pytest.mark.parametrize("bad", ["", "  ", "a;b", "a=b", "x" * 41, "spix preview"])
+def test_a_bad_cookie_name_falls_back_to_the_default(monkeypatch, bad):
+    monkeypatch.setenv("SPIX_PREVIEW_COOKIE", bad)
+    assert gate.cookie_name() == "spix_preview"
