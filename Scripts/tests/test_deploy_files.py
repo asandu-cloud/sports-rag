@@ -639,6 +639,6 @@ def test_push_install_sends_the_released_deploy_folder_and_runs_it_from_there():
     assert subprocess.run(["bash", "-n", str(DEPLOY / "push-install.sh")]).returncode == 0
     assert "git fetch --quiet origin production" in script and 'HASH=$(git rev-parse origin/production)' in script
     assert script.index("git fetch") < script.index("git archive") and 'git archive --format=tar "$HASH" deploy' in script
-    assert 'echo "install.sh from production at $HASH"' in script
+    assert 'echo "$SCRIPT from production at $HASH"' in script and 'SCRIPT=install-staging.sh; shift' in script
     assert "mkdir -m 700 ~/spix-deploy" in script and "chmod -R go-w ~/spix-deploy" in script
-    assert "sudo bash ~/spix-deploy/deploy/install.sh" in script and "/srv/spix" not in script.split("set -euo")[1]
+    assert "sudo bash ~/spix-deploy/deploy/$SCRIPT" in script and "/srv/spix" not in script.split("set -euo")[1]
