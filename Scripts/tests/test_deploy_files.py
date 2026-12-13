@@ -624,7 +624,7 @@ def test_install_runs_only_from_a_copy_spix_cannot_change(tmp_path, weak):
 def test_install_walks_every_folder_up_to_the_root_and_refuses_spix_as_the_owner():
     script = (DEPLOY / "install.sh").read_text()
     assert "[[ $dir != / ]] || break" in script and 'SCRIPT="$HERE/$(basename "${BASH_SOURCE[0]}")"' in script
-    assert '[[ ${SUDO_USER:-root} != "$APP_USER" ]]' in script
+    assert "    spix|spix-staging) echo" in script
     lines = install_lines()
     assert lines.index("trusted_copy") < lines.index("if [[ $SSH_KEYS_ONLY == yes && $CLOSE_PUBLIC_SSH == no ]]; then")
     assert "chown" not in script and ">> " not in script.split("as_app()")[1]
@@ -642,3 +642,12 @@ def test_push_install_sends_the_released_deploy_folder_and_runs_it_from_there():
     assert 'echo "$SCRIPT from production at $HASH"' in script and 'SCRIPT=install-staging.sh; shift' in script
     assert "mkdir -m 700 ~/spix-deploy" in script and "chmod -R go-w ~/spix-deploy" in script
     assert "sudo bash ~/spix-deploy/deploy/$SCRIPT" in script and "/srv/spix" not in script.split("set -euo")[1]
+
+
+@pytest.mark.parametrize("user", ["spix", "spix-staging"])
+def test_install_refuses_to_run_for_either_app_user(tmp_path, user):
+    script = (DEPLOY / "install.sh").read_text()
+    step = re.search(r"^owned_safely\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+    result = subprocess.run(["bash", "-c", f"{step}\nowned_safely {tmp_path}"], capture_output=True, text=True,
+                            env={"PATH": "/usr/bin:/bin", "SUDO_USER": user})
+    assert result.returncode == 1 and f"not as {user}" in result.stderr

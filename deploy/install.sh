@@ -56,7 +56,9 @@ as_app() { sudo -u "$APP_USER" -- "$@"; }
 
 owned_safely() {  # each path: no link, owned by root or the sudo user, not writable by group or others
   local path perms uid sudo_uid
-  [[ ${SUDO_USER:-root} != "$APP_USER" ]] || { echo "Run it as the owner, not as $APP_USER." >&2; return 1; }
+  case ${SUDO_USER:-root} in  # the same text in install-staging.sh (D150)
+    spix|spix-staging) echo "Run it as the owner, not as ${SUDO_USER}." >&2; return 1 ;;
+  esac
   sudo_uid=$(id -u "${SUDO_USER:-root}")
   for path in "$@"; do
     [[ -e $path && ! -L $path ]] || { echo "$path: missing or a link" >&2; return 1; }
