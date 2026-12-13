@@ -5740,3 +5740,25 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   server change and waits for the owner's OK, after a release that carries this task. That release changes unit
   files, so `deploy.sh` will ask for the `install.sh` run, which is step 2 of the one-off. No restart is needed: the
   four services take the UMask at their next restart.
+- **Task 3 done (13 Dec): the staging `.env` builder and the start-up guard.** `Scripts.ops.staging_env` (run as root
+  on the server) copies only the switches in its allow-list: the engine switches, `DOCUMENT_STORE`,
+  `PLATFORM_ENABLED` and the named `SPIX_*` feature switches. It sets staging's own `SPIX_ROLE=staging`,
+  `DATABASE_URL`, `SPIX_PREVIEW_COOKIE=spix_preview_staging`, and `SPIX_LINEUPS`/`SPIX_LIVE_STATUS` off. It makes a
+  new `JWT_SECRET` and asks for staging's own preview password (not echoed), keeping both on later rebuilds. It
+  writes the file 600 and prints names only. A test fails when a `SPIX_*` name in the code has no decision.
+  `Scripts.ops.staging_guard` runs in `api.py` before the app is built (one line, before any other import) and as
+  a CLI. It does nothing without `SPIX_ROLE=staging`. On staging it refuses to start, naming each reason and never a
+  value, when:
+  - the database is outside `/srv/spix-staging`;
+  - any key, token, secret or password other than staging's own is set;
+  - the preview cookie is missing or production's, or there is no preview password;
+  - line-ups or live status are on;
+  - it runs from `/srv/spix`;
+  - it can open the live database or list `/srv/spix`, or it is in the `spix` group (each tested apart, cyber's
+    review);
+  - `app_users` holds an account from before the last rebuild that `staging_accounts.json` doesn't name (a count,
+    never an address). Accounts made on staging after the rebuild are fine.
+  Runbook section 8 also sets the other member files (`telegram_bot.db`, `bet_tracker.db`, `live_feed.db`,
+  `predictions.db`, `stats_questions/log.db`) to 640, with the undo to 644 (cyber's review). 26 tests in
+  `test_staging_env.py`; full suite 3,672 passed, 4 skipped. Production is unchanged: no `.env` line, no restart
+  needed for it.
