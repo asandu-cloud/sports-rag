@@ -1,0 +1,14 @@
+# A staging rebuild step failed (tracker D149). As spix, which holds the alert settings: fixed words and the step's
+# name only (release, export or pull), never anything staging wrote.
+[Unit]
+Description=Spix staging: alert that the %i step failed
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+UMask=0077
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+NoNewPrivileges=yes
+ExecStart=/srv/spix/.venv/bin/python -B -m Scripts.ops.staging_refresh alert %i

@@ -10,14 +10,21 @@
 #   ... --deploy-key FILE.pub                                         the GitHub Action's public key, allowed to run
 #                                                                     staging's deploy/deploy.sh only
 #
-# spix-staging is never in the spix group. The nightly rebuild's work folder is root's alone (700). It never enables or
-# starts a unit and never reads an env file; staging's own is made by Scripts.ops.staging_env (deploy/README.md).
+# spix-staging is never in the spix group. The nightly rebuild has no root step: spix scrubs a copy in the hand-off's
+# work folder (spix's alone, 700) and renames it into the hand-off's copy folder (spix:spix-feed 2770), where
+# spix-staging takes it. Group spix-feed has no members: the units that need it hold it for their run only
+# (SupplementaryGroups). The database in /srv/spix-staging/Index stays owned by spix (660, group spix-feed); that is
+# safe only while /srv/spix-staging is 750 spix-staging and never opened to spix.
+# Root never follows or changes ownership of a path spix or spix-staging controls: what lives in a user's own folders
+# is made by that user (sudo -u), and root only makes folders directly under /srv, which only root can write.
+# It never enables or starts a unit and never reads an env file; staging's own is made by Scripts.ops.staging_env.
 set -euo pipefail
 
 LIVE=/srv/spix
 STAGING=/srv/spix-staging
-WORK=/srv/spix-staging-work
+HANDOFF=/srv/spix-handoff
 STAGING_USER=spix-staging
+FEED=spix-feed
 PYTHON_VERSION=3.13
 HERE=$(cd "$(dirname "$0")" && pwd)
 DEPLOY_KEY=
@@ -46,24 +53,34 @@ if [[ ${live_mode: -1} != 0 ]]; then
   exit 1
 fi
 
-say "User $STAGING_USER and $STAGING"
+say "User $STAGING_USER, group $FEED and the folders"
 id -u "$STAGING_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash spix-staging
 if id -nG "$STAGING_USER" | tr ' ' '\n' | grep -qx spix; then
   echo "Stopped: $STAGING_USER is in the spix group, which may read the live files. Remove it first." >&2
   exit 1
 fi
-install -d -o "$STAGING_USER" -g "$STAGING_USER" -m 750 "$STAGING"
-install -d -o root -g root -m 700 "$WORK"
-HOME_DIR=$(getent passwd "$STAGING_USER" | cut -d: -f6)
-install -d -o "$STAGING_USER" -g "$STAGING_USER" -m 700 "$HOME_DIR/.ssh"
-if [[ ! -f "$HOME_DIR/.ssh/id_ed25519" ]]; then
-  sudo -u "$STAGING_USER" ssh-keygen -q -t ed25519 -N "" -C "spix-staging-server" -f "$HOME_DIR/.ssh/id_ed25519"
+getent group "$FEED" >/dev/null || groupadd --system "$FEED"
+if [[ -n "$(getent group "$FEED" | cut -d: -f4)" ]]; then
+  echo "Stopped: group $FEED has members; the units hold it for their run only. Remove them first." >&2
+  exit 1
 fi
+if [[ -n "$(find "$LIVE" -xdev -group "$FEED" -print -quit)" ]]; then
+  echo "Stopped: something under $LIVE has group $FEED, which staging's units hold. Put it back to spix first." >&2
+  exit 1
+fi
+install -d -o "$STAGING_USER" -g "$STAGING_USER" -m 750 "$STAGING"
+install -d -o root -g "$FEED" -m 750 "$HANDOFF"
+install -d -o spix -g spix -m 700 "$HANDOFF/work"
+install -d -o spix -g "$FEED" -m 2770 "$HANDOFF/copy"
+HOME_DIR=$(getent passwd "$STAGING_USER" | cut -d: -f6)
+as_staging() { sudo -u "$STAGING_USER" -H "$@"; }
+as_staging install -d -m 700 "$HOME_DIR/.ssh"
+as_staging test -f "$HOME_DIR/.ssh/id_ed25519" \
+  || as_staging ssh-keygen -q -t ed25519 -N "" -C "spix-staging-server" -f "$HOME_DIR/.ssh/id_ed25519"
 # GitHub's published host key (docs.github.com, "GitHub's SSH key fingerprints"): no trust-on-first-use.
 KNOWN="$HOME_DIR/.ssh/known_hosts"
 GITHUB_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
-grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || echo "$GITHUB_KEY" >> "$KNOWN"
-chown "$STAGING_USER:$STAGING_USER" "$KNOWN"
+as_staging grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || printf '%s\n' "$GITHUB_KEY" | as_staging tee -a "$KNOWN" >/dev/null
 
 say "Firewall: the staging website (8001) on Tailscale only"
 ufw allow in on tailscale0 to any port 8001 proto tcp
@@ -78,37 +95,35 @@ if [[ -n $DEPLOY_KEY ]]; then
   # The same push-to-deploy key as production's, here allowed to run staging's deploy only: no shell, no forwarding.
   KEY_LINE="restrict,command=\"SPIX_APP=$STAGING SPIX_BRANCH=staging SPIX_SERVICES=spix-staging-website SPIX_WEBSITE=spix-staging-website SPIX_PORT=8001 /usr/bin/bash $STAGING/deploy/deploy.sh\" $(head -n 1 "$DEPLOY_KEY")"
   AUTH="$HOME_DIR/.ssh/authorized_keys"
-  grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"
-  chown "$STAGING_USER:$STAGING_USER" "$AUTH"
-  chmod 600 "$AUTH"
+  as_staging grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || printf '%s\n' "$KEY_LINE" | as_staging tee -a "$AUTH" >/dev/null
+  as_staging chmod 600 "$AUTH"
 fi
 
-if [[ -d "$STAGING/.git" ]]; then
+if as_staging test -d "$STAGING/.git"; then
   cd "$STAGING"
   say "Python $PYTHON_VERSION and the venv from requirements.txt, as $STAGING_USER"
-  sudo -u "$STAGING_USER" -H uv python install "$PYTHON_VERSION"
-  [[ -x .venv/bin/python ]] || sudo -u "$STAGING_USER" -H uv venv --python "$PYTHON_VERSION" .venv
-  WANT=$(sha256sum requirements.txt | cut -d' ' -f1)
-  if [[ "$(cat .venv/.requirements.sha256 2>/dev/null)" != "$WANT" ]]; then
-    sudo -u "$STAGING_USER" -H uv pip install --python .venv/bin/python -r requirements.txt
-    echo "$WANT" | sudo -u "$STAGING_USER" tee .venv/.requirements.sha256 >/dev/null
+  as_staging uv python install "$PYTHON_VERSION"
+  as_staging test -x .venv/bin/python || as_staging uv venv --python "$PYTHON_VERSION" .venv
+  WANT=$(as_staging sha256sum requirements.txt | cut -d' ' -f1)
+  if [[ "$(as_staging cat .venv/.requirements.sha256 2>/dev/null)" != "$WANT" ]]; then
+    as_staging uv pip install --python .venv/bin/python -r requirements.txt
+    echo "$WANT" | as_staging tee .venv/.requirements.sha256 >/dev/null
   fi
 
-  say "Log files, owned by $STAGING_USER"
-  install -d -o "$STAGING_USER" -g "$STAGING_USER" -m 750 Index Index/logs
+  say "Log files, made by $STAGING_USER"
+  as_staging install -d -m 750 Index Index/logs Output
   for stream in stdout stderr; do
-    log="Index/logs/website.$stream.log"
-    [[ -e "$log" ]] || install -o "$STAGING_USER" -g "$STAGING_USER" -m 640 /dev/null "$log"
+    as_staging sh -c 'f=$1; [ -e "$f" ] || install -m 640 /dev/null "$f"' sh "Index/logs/website.$stream.log"
   done
 
-  say "The three staging units, from production's checkout (installed, not enabled)"
+  say "The staging units (installed, not enabled)"
   install -m 644 "$HERE"/staging/systemd/spix-staging-* /etc/systemd/system/
   systemctl daemon-reload
   STEP="Units installed. Next: the staging .env, the first rebuild and the start (deploy/README.md, section 9)."
 else
   ORIGIN=$(sudo -u spix git -C "$LIVE" remote get-url origin)
   STEP="Next: add this key on GitHub as a second read-only deploy key, then clone and run this script again:
-  $(cat "$HOME_DIR/.ssh/id_ed25519.pub")
+  $(as_staging cat "$HOME_DIR/.ssh/id_ed25519.pub")
   sudo -u $STAGING_USER git clone -b staging $ORIGIN $STAGING"
 fi
 

@@ -1,6 +1,7 @@
 # The staging site (tracker D149). Installed by deploy/install-staging.sh; never edited on the server.
 # Port 8001, open on tailscale0 only. The guard runs first and stops a site that isn't sealed off from production;
-# systemd also hides /srv/spix from it. A refusal is not restarted (on-abnormal): read website.stderr.log.
+# systemd also hides /srv/spix from it. spix-feed lets it write the database spix handed over (660).
+# A refusal is not restarted (on-abnormal): read website.stderr.log.
 [Unit]
 Description=Spix staging: the website (uvicorn, port 8001)
 After=network-online.target
@@ -10,6 +11,7 @@ Wants=network-online.target
 Type=simple
 User=spix-staging
 Group=spix-staging
+SupplementaryGroups=spix-feed
 UMask=0027
 WorkingDirectory=/srv/spix-staging
 Environment=TZ=Europe/Bucharest

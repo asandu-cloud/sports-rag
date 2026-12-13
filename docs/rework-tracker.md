@@ -5791,3 +5791,31 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   - Disk: as the plan says, the staging copy is gone during the 04:30 peak, so with A the nightly copy still refuses
     around 5–10 Jan. During the day it takes another copy's worth (about 17 GB today). C is still needed by early
     January.
+- **Fix to task 5 (13 Dec): no root in the nightly rebuild (orchestrator's review, cyber's design notes).** As first
+  built, root ran `/srv/spix`'s code and venv at 04:20, and spix can write both: whoever took over spix would have got
+  root. The orchestrator held 3e53f7f. Now there are three oneshot units, chained with `OnSuccess=`, and none runs as
+  root:
+  - `spix-staging-release` (spix-staging, 04:20) saves its own accounts to its own 600 file and deletes its copy;
+  - `spix-staging-export` (spix, production's code) waits for the nightly copy, unpacks, checks and scrubs it in
+    `/srv/spix-handoff/work` (spix:spix 700) until all six member tables hold 0, and copies the allow-listed data
+    beside it. It then hands it all into `/srv/spix-handoff/copy` (spix:spix-feed 2770) by rename only, `READY` last;
+  - `spix-staging-pull` (spix-staging) renames the database into its own folder, puts back its saved accounts and
+    checks them, and takes the data across with `rsync --remove-source-files`;
+  - `spix-staging-alert@` (spix) sends fixed words naming the step that failed.
+  - Trust only goes downward: spix reads nothing staging wrote. Staging can write in `copy/`, so spix never opens or
+    copies into anything there. It removes leftovers without following links, and stops if the two folders are not
+    on one disk or a live folder has group spix-feed. A test plants links at `platform.db`, `READY`,
+    `data-<tonight>` and inside an old data folder, all aimed at the live database; its bytes, inode and the live
+    tree stay as they were.
+  - Group spix-feed has no members: the export, pull and staging website hold it for their run
+    (`SupplementaryGroups`). The website's stop and start are fixed `+/usr/bin/systemctl` lines in the root-owned
+    units, so the nightly path needs no sudo. Release and pull get `InaccessiblePaths=/srv/spix` and
+    `NoNewPrivileges`.
+  - The database in `/srv/spix-staging/Index` stays spix's (660, group spix-feed), with no second 16 GB copy. That is
+    safe only while `/srv/spix-staging` is 750 spix-staging and never opened to spix.
+  - `install-staging.sh` makes the group and the hand-off folders. It refuses if anything under `/srv/spix` has group
+    spix-feed or the group has members. Everything inside a user's own folders (ssh keys, known_hosts,
+    authorized_keys, venv, logs) is now made by that user, so root follows no link a user planted (cyber's item 7).
+  - **Still to come before merge:** `install-staging.sh` must run only from the root-owned copy that cyber's D150
+    pushes, and refuse a source spix or spix-staging can write. It will reuse D150's check once that is merged.
+  - 29 tests in the three staging test files; full suite 3,699 passed, 4 skipped.
