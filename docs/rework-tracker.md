@@ -5762,3 +5762,6 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   `predictions.db`, `stats_questions/log.db`) to 640, with the undo to 644 (cyber's review). 26 tests in
   `test_staging_env.py`; full suite 3,672 passed, 4 skipped. Production is unchanged: no `.env` line, no restart
   needed for it.
+- **Fix to section 8 (13 Dec):** `bet_tracker.db`, `telegram_bot.db` and `live_feed.db` run in WAL mode on the
+  server, and their `-wal` and `-shm` files are 644. SQLite gives those files the database's mode only when it makes
+  them, so the one-off and the undo now set `-wal`, `-shm` and `-journal` beside each member file. Docs only.

@@ -430,12 +430,14 @@ What the code does from this release on:
    ```
    sudo bash /srv/spix/deploy/install.sh       # the units with UMask=0027; /srv/spix, Index, Index/logs to 750
    sudo -u spix chmod 640 /srv/spix/Index/platform.db
-   sudo -u spix sh -c 'cd /srv/spix/Index && for f in telegram_bot.db bet_tracker.db live_feed.db predictions.db stats_questions/log.db; do [ ! -e "$f" ] || chmod 640 "$f"; done'
+   sudo -u spix sh -c 'cd /srv/spix/Index && for f in telegram_bot.db bet_tracker.db live_feed.db predictions.db stats_questions/log.db; do for g in "$f" "$f-wal" "$f-shm" "$f-journal"; do [ ! -e "$g" ] || chmod 640 "$g"; done; done'
    sudo -u spix sh -c 'chmod 600 /srv/spix/Index/backups/platform-*'
    sudo -u spix chmod 755 /srv/spix/.venv
    ```
    The second line gives the other files that hold members' data (Telegram chat ids, tracked bets, Research
-   Assistant questions) the same second layer as `platform.db` (cyber, 13 Dec). They were 644.
+   Assistant questions) the same second layer as `platform.db` (cyber, 13 Dec). They were 644. `bet_tracker.db`,
+   `telegram_bot.db` and `live_feed.db` run in WAL mode, and their `-wal` and `-shm` files keep the mode they were
+   made with, so the loop sets those too (seen on the server, 13 Dec).
    `chmod 750 /srv/spix` alone shuts every other user out of everything below it; the rest is a second layer. SQLite
    gives a new `-journal` the database file's mode, so 640 covers it. The 750s keep the `spix` group, which has no
    members; `spix-staging` is never added to it. The four long-running services take the new UMask at their next
@@ -452,7 +454,7 @@ What the code does from this release on:
 ```
 sudo -u spix chmod 755 /srv/spix /srv/spix/Index /srv/spix/Index/logs
 sudo -u spix chmod 644 /srv/spix/Index/platform.db
-sudo -u spix sh -c 'cd /srv/spix/Index && for f in telegram_bot.db bet_tracker.db live_feed.db predictions.db stats_questions/log.db; do [ ! -e "$f" ] || chmod 644 "$f"; done'
+sudo -u spix sh -c 'cd /srv/spix/Index && for f in telegram_bot.db bet_tracker.db live_feed.db predictions.db stats_questions/log.db; do for g in "$f" "$f-wal" "$f-shm" "$f-journal"; do [ ! -e "$g" ] || chmod 644 "$g"; done; done'
 sudo -u spix sh -c 'chmod 644 /srv/spix/Index/backups/platform-*'
 sudo -u spix chmod 775 /srv/spix/.venv
 ```
