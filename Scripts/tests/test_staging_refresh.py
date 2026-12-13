@@ -285,6 +285,24 @@ def test_a_live_folder_in_the_feed_group_stops_the_export(site):
     assert not list((site["handoff"] / "copy").iterdir())
 
 
+def test_a_hand_over_that_staging_blocks_is_cleaned_up_and_alerted(site, monkeypatch):
+    # Cyber: staging can plant a non-empty data-<tonight> between the clean-up and the rename; export must still
+    # empty its work folder and alert, not stop with an exception.
+    production_copy(site["live"], TONIGHT)
+    assert release(site)["status"] == "ok"
+    real_rename = os.rename
+
+    def blocked(source, target):
+        raise OSError(66, "Directory not empty")
+
+    monkeypatch.setattr(staging_refresh.os, "rename", blocked)
+    result = export(site)
+    monkeypatch.setattr(staging_refresh.os, "rename", real_rename)
+    assert result["status"] == "handover_failed" and len(site["alerts"]) == 1
+    assert not list((site["handoff"] / "work").iterdir())
+    assert not (site["handoff"] / "copy" / "READY").exists()  # pull won't take a half hand-over
+
+
 def test_pull_refuses_a_hand_off_whose_counts_are_wrong(site):
     production_copy(site["live"], TONIGHT)
     old_staging_copy(site["staging"])

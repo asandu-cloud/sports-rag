@@ -268,10 +268,14 @@ def export(*, live: Path, handoff: Path, today: date, zstd: str | None, alert: C
     ready = work / "READY"
     _private_write(ready, json.dumps({"data": data_name, "copy": backup.name}))
     _seal(ready, feed_gid, 0o640)
-    # Into copy/ by rename only: a rename replaces a link at its destination instead of following it.
-    os.replace(unpacked, copy / "platform.db")
-    os.rename(data, copy / data_name)
-    os.replace(ready, copy / "READY")
+    # Into copy/ by rename only: a rename replaces a link at its destination instead of following it. Something
+    # staging put in the way makes it fail, never follow; READY goes last, so pull never takes a half hand-over.
+    try:
+        os.replace(unpacked, copy / "platform.db")
+        os.rename(data, copy / data_name)
+        os.replace(ready, copy / "READY")
+    except OSError:
+        return fail("handover_failed", "something in the hand-off folder was in the way")
     return {"status": "ok", "copy": backup.name, "data_copied": copied}
 
 

@@ -140,3 +140,10 @@ def test_install_staging_never_has_root_follow_or_give_away_a_users_path():
         if users_paths.search(line) and not line.startswith(("say ", "echo ", "STEP=", "KNOWN=", "AUTH=")):
             assert "as_staging" in line, line
     assert "spix-feed" not in (DEPLOY / "install.sh").read_text()  # production's installer never touches it
+
+
+def test_the_clone_address_is_fixed_never_read_from_spixs_repository():
+    # Cyber: a compromised spix could point staging's clone at another repository through its own git config.
+    script = INSTALL.read_text()
+    assert "remote get-url" not in script
+    assert 'REPO=git@github.com:asandu-cloud/sports-rag.git' in script

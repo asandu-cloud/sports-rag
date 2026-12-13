@@ -25,6 +25,7 @@ STAGING=/srv/spix-staging
 HANDOFF=/srv/spix-handoff
 STAGING_USER=spix-staging
 FEED=spix-feed
+REPO=git@github.com:asandu-cloud/sports-rag.git  # fixed here, never read from spix's own git settings
 PYTHON_VERSION=3.13
 HERE=$(cd "$(dirname "$0")" && pwd)
 DEPLOY_KEY=
@@ -121,10 +122,9 @@ if as_staging test -d "$STAGING/.git"; then
   systemctl daemon-reload
   STEP="Units installed. Next: the staging .env, the first rebuild and the start (deploy/README.md, section 9)."
 else
-  ORIGIN=$(sudo -u spix git -C "$LIVE" remote get-url origin)
   STEP="Next: add this key on GitHub as a second read-only deploy key, then clone and run this script again:
   $(as_staging cat "$HOME_DIR/.ssh/id_ed25519.pub")
-  sudo -u $STAGING_USER git clone -b staging $ORIGIN $STAGING"
+  sudo -u $STAGING_USER git clone -b staging $REPO $STAGING"
 fi
 
 say "Done"

@@ -5819,3 +5819,9 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   - **Still to come before merge:** `install-staging.sh` must run only from the root-owned copy that cyber's D150
     pushes, and refuse a source spix or spix-staging can write. It will reuse D150's check once that is merged.
   - 29 tests in the three staging test files; full suite 3,699 passed, 4 skipped.
+- **Cyber's review of the fix (13 Dec): the nightly path approved.** Two small changes made:
+  - `install-staging.sh` prints a clone command with the repository's address written into the script. It no
+    longer reads the address from spix's own git settings, which a compromised spix could point elsewhere;
+  - a hand-over blocked by something staging put in `copy/` now ends as `handover_failed`: the work folder is
+    emptied, an alert goes out, and no `READY` is written, so pull takes nothing.
+  - The pushed-copy rule from D150 is still to come, once D150 is merged.
