@@ -6,7 +6,8 @@ key made from ``JWT_SECRET`` and the password, so changing either ends every vis
 throttled per client and across the site. The password and the cookie are never logged.
 
 The only route let through is Stripe's webhook, which Stripe calls server to server and which checks its own
-signature. ``/robots.txt`` is answered by the gate itself, asking every crawler to stay out.
+signature. ``/robots.txt`` is answered by the gate itself, asking every crawler to stay out. ``SPIX_PREVIEW_COOKIE``
+names the cookie for a second site on the same host (staging, D149).
 
 Behind Tailscale Funnel every request reaches the website from 127.0.0.1. tailscaled replaces X-Forwarded-For with the
 visitor's address and sets X-Forwarded-Proto to https, so those two headers are believed only when the direct peer is
@@ -21,6 +22,7 @@ import html
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -30,7 +32,7 @@ from urllib.parse import parse_qs
 
 logger = logging.getLogger("web_app.preview_gate")
 
-COOKIE = "spix_preview"
+COOKIE = "spix_preview"  # SPIX_PREVIEW_COOKIE renames it: cookies are per host, not per port, so staging on 8001
 COOKIE_DAYS = 30
 FORM_PATH = "/preview-gate"
 EXEMPT = {("POST", "/webhooks/stripe")}  # Stripe calls it server to server; it checks its own signature
@@ -43,6 +45,12 @@ _PROCESS_KEY = secrets.token_bytes(32)  # only when JWT_SECRET is missing: cooki
 
 def password() -> str:
     return os.environ.get("SPIX_PREVIEW_PASSWORD", "")
+
+
+def cookie_name() -> str:
+    """Another site on the same host (staging, D149) needs its own name, or the two sign each other out."""
+    name = os.environ.get("SPIX_PREVIEW_COOKIE", "").strip()
+    return name if re.fullmatch(r"[A-Za-z0-9_]{1,40}", name) else COOKIE
 
 
 def _key(pw: str) -> bytes:
@@ -256,7 +264,7 @@ class PreviewGate:
             self.throttle.wrong(ip)
             await _html(send, 401, page(next_path, "wrong"))
             return
-        cookie = f"{COOKIE}={make_cookie(pw)}; Max-Age={COOKIE_DAYS * 86400}; Path=/; HttpOnly; SameSite=Lax"
+        cookie = f"{cookie_name()}={make_cookie(pw)}; Max-Age={COOKIE_DAYS * 86400}; Path=/; HttpOnly; SameSite=Lax"
         if is_https(scope):
             cookie += "; Secure"
         await _respond(send, 303, b"", [(b"location", next_path.encode("latin1", "replace")),
@@ -267,7 +275,7 @@ def _cookie(scope: Dict[str, Any]) -> Optional[str]:
     raw = _header(scope, b"cookie") or ""
     for part in raw.split(";"):
         name, _, value = part.strip().partition("=")
-        if name == COOKIE:
+        if name == cookie_name():
             return value
     return None
 
