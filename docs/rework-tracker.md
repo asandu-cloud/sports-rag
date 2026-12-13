@@ -5730,3 +5730,13 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
     uncommitted or staged change touches a file the rollback would change, and names those files; other changes stay
     as they were. 3 more tests (10 in `test_rollback_script.py`), and a dry run on a scratch clone of this repo back
     to `prod-2026-12-10-2233` with such changes: one commit, the tag's tree, a fast-forward from `production`.
+- **Task 4 done in code (13 Dec): the live side closes to other users.** Every `spix-*` unit has `UMask=0027` and
+  `deploy.sh` sets `umask 027` (it runs as the SSH forced command, outside the units), so new files are closed to
+  other users. `install.sh` makes `/srv/spix`, `Index` and `Index/logs` 750 instead of resetting them to 755 on every
+  run. 3 tests in `test_deploy_files.py`, including one that fails if any `install -d` opens `$APP`, `Index`,
+  `Index/logs` or `Output` to others; full suite 3,646 passed, 4 skipped. Runbook section 8 has the one-off: read the
+  modes, run `install.sh` (units plus the 750s), `platform.db` 640, the copies 600, `.venv` 755, then check with
+  `sudo -u nobody`. It also has the undo back to today's modes (755/644/775, `.env` stays 600). The one-off is a
+  server change and waits for the owner's OK, after a release that carries this task. That release changes unit
+  files, so `deploy.sh` will ask for the `install.sh` run, which is step 2 of the one-off. No restart is needed: the
+  four services take the UMask at their next restart.

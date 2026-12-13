@@ -7,6 +7,8 @@
 # and the three long-running services if they are running, and prints the commit now running. Timer jobs take the new
 # code at their next run. Changed unit files need `sudo bash deploy/install.sh`, and the run says so.
 set -euo pipefail
+# Files closed to other users (D149 task 4). As the SSH forced command it runs outside the units' UMask.
+umask 027
 
 main() {
   local app=${SPIX_APP:-/srv/spix} wait_max=${DEPLOY_WAIT_MAX:-5400} poll=${DEPLOY_POLL:-60}

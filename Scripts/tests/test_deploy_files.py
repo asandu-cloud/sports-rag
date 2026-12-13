@@ -97,6 +97,33 @@ def test_every_unit_runs_as_spix_in_bucharest_time_and_logs_where_launchd_did():
             assert service["StandardError"] == [f"append:/srv/spix/Index/logs/{name}.stderr.log"], name
 
 
+def test_every_unit_creates_files_closed_to_other_users():
+    # D149 task 4: a staging user on the same server must not read the live database, logs or copies.
+    for path in UNITS.glob("*.service"):
+        assert unit(path.name)["Service"].get("UMask") == ["0027"], path.name
+
+
+def test_the_deploy_creates_files_closed_to_other_users():
+    # deploy.sh runs as the SSH forced command, outside systemd, so the units' UMask doesn't reach it.
+    script = (DEPLOY / "deploy.sh").read_text()
+    assert "\numask 027\n" in script and script.index("\numask 027\n") < script.index("\nmain() {")
+
+
+def test_install_never_opens_the_app_folder_or_index_to_other_users():
+    # `install -d` resets the mode of a folder that exists, so a rerun would undo the one-off chmod 750.
+    lines = [line for line in (DEPLOY / "install.sh").read_text().splitlines()
+             if line.strip().startswith("install -d")]
+    checked = 0
+    for line in lines:
+        words = shlex.split(line.strip())
+        mode = int(words[words.index("-m") + 1], 8)
+        targets = [word for word in words[words.index("-m") + 2:] if not word.startswith("-")]
+        if any(target in ("$APP", "Index", "Index/logs", "Output") for target in targets):
+            assert mode & 0o007 == 0, line
+            checked += 1
+    assert checked >= 2
+
+
 def test_long_running_services_restart_and_start_at_boot():
     for name, (restart, command) in SERVICES.items():
         sections = unit(f"spix-{name}.service")
