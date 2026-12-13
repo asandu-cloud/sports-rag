@@ -26,7 +26,7 @@ import numpy as np
 from scipy.special import gammaln
 
 from Scripts.data_platform import calibration as cal
-from Scripts.data_platform import calibration_data
+from Scripts.data_platform import calibration_data, read_json_codec
 from Scripts.data_platform.services.refresh_coordination import data_access
 from Scripts.ops.odds_archive import ROOT
 
@@ -103,7 +103,7 @@ def corner_count_scores(db_path, *, resamples=2000, seed=20260928):
         corners = (outcomes.get(str(read["fixture_api_id"])) or {}).get("corners")
         if corners is None:
             continue
-        for res in json.loads(read["read_json"]).get("canonical_results", []):
+        for res in read_json_codec.loads(read["read_json"]).get("canonical_results", []):
             projection = res.get("projection") or {}
             if (res.get("market") or {}).get("group") == "corners" and projection.get("value"):
                 mean = float(projection["value"])

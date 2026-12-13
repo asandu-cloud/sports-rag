@@ -17,9 +17,9 @@ from __future__ import annotations
 from collections import defaultdict
 from contextlib import closing
 from datetime import datetime, timezone
-import json
 import sqlite3
 
+from . import read_json_codec
 from .scorecard import outcome_weight
 from .settlement import asian_outcome, utc_datetime
 
@@ -71,10 +71,10 @@ def latest_read_rows(db_path, *, batch=500):
         for row in latest_reads(rows):
             found = db.execute("SELECT read_json FROM match_reads WHERE rowid = ?", (row.pop("rowid"),)).fetchall()
             if found:
-                yield {**row, "read_json": found[0][0]}
+                yield {**row, "read_json": read_json_codec.text(found[0][0])}  # JSON text, either stored form
 
 def selections(row):
-    data = json.loads(row["read_json"]) if isinstance(row["read_json"], str) else row["read_json"]
+    data = read_json_codec.loads(row["read_json"])
     out, seen = [], {}
     for res in data.get("canonical_results", []):
         group = (res.get("market") or {}).get("group")

@@ -19,7 +19,7 @@ import sys
 
 import numpy as np
 
-from Scripts.data_platform import disagreement as dis
+from Scripts.data_platform import disagreement as dis, read_json_codec
 from Scripts.data_platform.calibration_data import _label, fixture_outcomes, latest_read_rows
 from Scripts.data_platform.reference_price import audit_books, devig_consensus, norm
 from Scripts.data_platform.scorecard import outcome_weight
@@ -69,7 +69,7 @@ def build(db_path, backfill_dir):
         outcome = outcomes.get(fid)
         if not outcome or outcome.get("corners") is None:
             continue
-        data = json.loads(read["read_json"])
+        data = read_json_codec.loads(read["read_json"])
         for res in data.get("canonical_results", []):
             if (res.get("market") or {}).get("group") != "corners":
                 continue

@@ -5857,6 +5857,44 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   - The rollback rehearsal: the tag job made one `staging-…` tag per release; `rollback.sh` to the one before gives a
     matching tree, staging runs it, and main is put back by a revert.
   - The rehearsal itself runs on the server after the first setup, with the owner's OK.
+- **Task 2 done in code (13 Dec): the stored reads can be packed (C).** Approved by the owner on 13 Dec evening, code
+  only.
+  - **The codec.** `read_json_codec` stores a read's JSON either as plain text, as today, or packed: `\x00z` followed
+    by the zlib of the exact text, so unpacking gives back the same characters. It is about 11.7 times smaller on 300
+    synthetic reads. A value in any other form is refused, not guessed.
+  - **Who reads it.** `MatchRead.read_json` gets a column type (`ReadJSON` in `models/json_type.py`) that reads both
+    forms; on PostgreSQL it stays JSONB, untouched.
+    - `latest_read_rows` hands on JSON text, so its five callers are unchanged.
+    - The other raw readers call the codec: `disagreement`, `m1_gate`, `blocked_value_study`, `calibration_study`,
+      `stage1_replay`, `stage4_replay`, `owner_dashboard/sync`, `phase6_shadow` and `prediction_baseline`.
+    - A guard test fails on any new non-test file that selects `read_json` from `match_reads`, or parses a
+      `["read_json"]` value, without the codec.
+  - **Writing packed is a switch.** It needs `SPIX_READ_JSON_STORE=zlib` and is off by default.
+    - The release changes nothing on the site, and can be reverted until the window.
+    - Staging copies the switch.
+    - The tests pin it off.
+  - **The rewrite.** `python -m Scripts.ops.compress_reads --source <db> --out <slim db>` (`--unpack` for the reverse)
+    never writes to the source.
+    - It copies the source with SQLite's backup, packs the copy in batches and makes the slim file with
+      `VACUUM INTO`.
+    - Before naming the slim file it checks `quick_check`, the schema, `user_version`, every table's row count, and
+      every read: the same rowids and other columns, and the same text once unpacked.
+    - It refuses while the gate marker is beside the source, and without room for twice the source plus 2 GB.
+    - `--newest N` shows the form of the newest reads, inside the refresh gate.
+    - On the Mac it ran at about 11 seconds a GB.
+  - **The runbook,** `deploy/README.md` section 10:
+    - release, then a rehearsal on last night's unpacked copy, which times the window;
+    - the window: jobs and website stopped, the rewrite, the swap keeping `platform.db.pre-compress`, the owner's
+      `.env` line, start, checks;
+    - going back. Before anything starts, swap back. After the jobs have run, remove the `.env` line, or unpack
+      before reverting the code.
+    - The pre-swap file goes only when the owner confirms.
+  - **WAL: a separate window,** at least a day later, so each change is judged alone. WAL also touches the gate's
+    locks, read-only openers and the nightly copy, each to be checked first.
+  - 7 tests in `test_read_json_codec.py` and 7 in `test_compress_reads.py`. Full suite 3,739 passed, 5 skipped;
+    golden unchanged across 54 fixtures.
+  - Needs a release (no restart beyond the deploy's own, no `.env` line yet). The rehearsal and the window are server
+    changes and wait for the owner.
 
 **D150 — Root never runs or follows what spix controls (13 Dec; cyber, D-number from the orchestrator).**
 Found in the D149 task 5 review. The owner ran `sudo bash /srv/spix/deploy/install.sh`, and `spix` can edit that script,

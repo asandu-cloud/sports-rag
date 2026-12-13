@@ -599,3 +599,136 @@ when nothing else merges into `main`, and get the owner's OK for the pushes to `
 5. Put main back: `git revert --no-edit <R>`, run the usual checks, then `git push origin main` and
    `git push origin <the revert's hash>:staging`. Staging is back on the newest version, tagged again, and
    `production` still fast-forwards from `main`.
+
+## 10. Packing the stored reads (D149 task 2, option C)
+
+`match_reads` was 8.2 of `platform.db`'s 16.3 GB on 12 Dec, and grows by about 0.33 GB a day. Each read's JSON is
+stored as text, about 0.85 MB. zlib takes it to about a twelfth: 11.7 times smaller on a test of 300 reads.
+
+**What the code does.** Every reader takes both forms: plain JSON text, or the packed form (`\x00z` and the zlib of the
+same text, so unpacking gives back the same characters). The website, the worker and the services read through
+`MatchRead`, and the studies and the owner dashboard through `read_json_codec`. A test fails on any new file that reads
+the column without it. New reads are written packed only while `.env` has `SPIX_READ_JSON_STORE=zlib`. Without that
+line nothing changes on release: new reads are written plain, as today. That is what keeps the release revertible.
+
+**The order.**
+1. **Release** the code that reads both forms. Nothing on the site changes. Watch it for a day.
+2. **Rehearse** the rewrite on last night's copy (below). The live site keeps running. This gives the window's length.
+3. **The window** (15–30 minutes, booked with the owner): jobs and website stopped, the rewrite, the swap, the `.env`
+   line, start everything.
+4. **Keep `platform.db.pre-compress`** until the owner confirms, at the earliest after a day of running and a good
+   04:30 copy.
+
+The tool is `python -m Scripts.ops.compress_reads --source <db> --out <slim db>` (`--unpack` for the reverse).
+- **It never writes to the source.** It opens it read-only, copies it with SQLite's backup into `<out>.work`, and
+  rewrites the reads there in batches of 100.
+- It makes `<out>` with `VACUUM INTO` and checks it against the source before naming it:
+  - `quick_check`, the schema, `user_version` and every table's row count;
+  - every read: the same rowids and other columns, and the same JSON text once unpacked.
+- Any difference deletes the partial file and prints `"status": "mismatch"`; the source is untouched.
+- It refuses while the refresh's gate marker sits beside the source, and when the disk lacks twice the source plus
+  2 GB (about 35 GB for the live file).
+- It prints counts and sizes only.
+
+### The rehearsal (a server change: the owner's OK first; the site keeps running)
+
+Outside refresh hours. Since task 1, the nightly copies are compressed, so unpack last night's to a scratch name first:
+```
+cd /srv/spix/Index
+df -h /srv                       # about 45 GB free is needed: the unpacked copy, the work copy and the slim file
+sudo -u spix zstd -d backups/platform-YYYY-MM-DD.db.zst -o rehearsal.db
+cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.ops.compress_reads \
+  --source Index/rehearsal.db --out Index/rehearsal.packed.db
+```
+- **Expected:** one JSON line with `"status": "ok"`, `rows` equal to the number of reads, `changed` the same, and
+  `out_gb` about half of `source_gb` (the other tables stay as they are).
+- `minutes` is how long the window's step 3 takes. On the Mac it ran at about 11 seconds a GB; the server's disk is
+  slower.
+- Then remove both files: `sudo -u spix rm Index/rehearsal.db Index/rehearsal.packed.db`.
+- A `mismatch` stops everything: send the `problems` lines to the backend. They name rowids, never content.
+
+### The window
+
+**When:** as for the switch (section 4): no refresh running, no covered match kicking off within 3 hours, and away
+from 04:20–05:00 (the staging rebuild and the nightly copy). Mid-week, late morning after the daily refresh has
+finished, fits.
+1. **Check that nothing is writing.**
+   - `ps aux | grep "[d]ata_platform refresh-season"` prints nothing.
+   - `ls /srv/spix/Index/platform.db.refresh-incomplete` finds no file.
+2. **Stop the jobs and the website.** Timers first, so nothing new starts:
+   ```
+   sudo systemctl stop spix-daily-data-refresh.timer spix-match-read-worker.timer \
+     spix-prediction-measurement.timer spix-fixture-schedule.timer spix-odds-archive.timer \
+     spix-odds-archive-near-kickoff.timer spix-true-close.timer spix-bookmaker-coverage.timer spix-scorecard.timer \
+     spix-backup.timer
+   sudo systemctl stop spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard
+   systemctl list-units 'spix-*' --state=active --no-legend | grep -v staging
+   ```
+   - Expected: nothing listed. A oneshot job still running shows here: wait for it to finish, and don't kill it.
+   - `ls /srv/spix/Index/platform.db-journal` finds no file (no hot journal).
+3. **The rewrite**, as spix:
+   ```
+   cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.ops.compress_reads \
+     --source Index/platform.db --out Index/platform.db.compressed
+   ```
+   Expected: `"status": "ok"`, as in the rehearsal. Anything else: skip to step 6 with nothing changed. The site
+   comes back exactly as it was.
+4. **The swap.** It keeps the old file:
+   ```
+   cd /srv/spix/Index
+   sudo -u spix mv platform.db platform.db.pre-compress
+   sudo -u spix mv platform.db.compressed platform.db
+   sudo -u spix stat -c '%a %U:%G %s %n' platform.db platform.db.pre-compress
+   ```
+   Expected: both spix:spix. The new file is 640 and about half the size.
+5. **The switch line.** The owner adds `SPIX_READ_JSON_STORE=zlib` to the server's `.env`:
+   `ssh -t ubuntu@spix-server 'sudo -u spix nano /srv/spix/.env'`. Claude never reads `.env`.
+   To check the line without opening the file:
+   `cd /srv/spix && sudo -u spix .venv/bin/python -c "from dotenv import dotenv_values; print(dotenv_values('.env').get('SPIX_READ_JSON_STORE'))"`.
+   It prints `zlib`.
+6. **Start everything**, as section 4's step 3 (the four services and the ten timers), then
+   `systemctl --failed` lists nothing.
+7. **Check.**
+   - The board, a match page, Best Bets, the Fixtures tab and `/api/health/platform` load over Tailscale.
+   - After the worker's next cycle (within 10 minutes), new reads are packed:
+     `cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.ops.compress_reads --newest 20`.
+     It reads inside the refresh gate. Expected: `packed` grows as reads come in; the older ones are packed already.
+   - The next days: `ls -l /srv/spix/Index/platform.db` grows by about 0.03 GB a day instead of 0.33.
+
+**Afterwards.**
+- **The nightly copy** carries the packed reads. zstd gains little on them, so the compressed copy shrinks less than
+  the database.
+- **Staging** gets the same file each night, and its `.env` copies the switch (`staging_env`).
+- **The Mac's dev copy** (section 6) is packed too. Any checkout older than this task reads packed rows as bytes and
+  fails. `git merge main` brings it up to date.
+
+### Going back
+
+- **Before step 6 (nothing has started):** stop again if needed, then
+  `cd /srv/spix/Index && sudo -u spix mv platform.db platform.db.compressed-aside && sudo -u spix mv platform.db.pre-compress platform.db`.
+  Remove the `.env` line, then start everything. Nothing is lost.
+- **After the jobs have run:** don't swap back. `platform.db.pre-compress` lacks everything written since, including
+  reads, measurements, the refresh and members' bets. Instead:
+  - **To stop writing packed reads**, remove the `.env` line and restart the website and the services. The code still
+    reads both forms, so nothing else is needed.
+  - **To go back to code from before this task** (it reads plain text only), unpack first, in a window like the one
+    above: `--source Index/platform.db --out Index/platform.db.unpacked --unpack`, then swap. Keep the packed file
+    aside. Then release the revert. Unpacking before the revert matters: the old code cannot read packed reads.
+- **When the owner confirms**, delete the kept file (16 GB):
+  `sudo -u spix rm /srv/spix/Index/platform.db.pre-compress`.
+
+### WAL: a window of its own
+
+WAL (`PRAGMA journal_mode=WAL`) is the fix for the occasional "database is locked" in prediction-measurement and
+fixture-schedule (D148). **I recommend it in a separate window**, at least a day after this one, not in the same one:
+- **One change at a time.** If something misbehaves after a window that changed both, we can't tell which change
+  caused it. That is the same reason as the stage rule.
+- **It changes how other things work:**
+  - the refresh gate and its lock timing;
+  - read-only openers (`?mode=ro` needs the `-shm` file, which only spix can write; every reader is spix today, but
+    that needs checking line by line);
+  - the nightly copy and the staging export (WAL adds a `-wal` file next to the database).
+  Each needs its own check before the window.
+- **Its window is short**, about 2 minutes: steps 1–2 above, one `PRAGMA journal_mode=WAL` as spix, then step 6.
+- **Going back** is one `PRAGMA journal_mode=DELETE` with everything stopped. A plan for it can follow once C has run
+  clean for a day.

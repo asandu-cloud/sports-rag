@@ -7,7 +7,6 @@ the gate between batches; a busy gate ends the update and keeps what it wrote.
 """
 from __future__ import annotations
 
-import json
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
@@ -15,7 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Dict, Iterable, List
 
-from Scripts.data_platform import fair_prices as fp, recommendations, scorecard
+from Scripts.data_platform import fair_prices as fp, read_json_codec, recommendations, scorecard
 from Scripts.data_platform.calibration_data import _time
 from Scripts.data_platform.services.refresh_coordination import RefreshBusy, data_access
 
@@ -68,7 +67,7 @@ def _candidates(db, done) -> Dict[str, dict]:
 
 
 def _read_json(db, ids: List[int]) -> Dict[int, dict]:
-    return {rowid: json.loads(raw) if isinstance(raw, str) else raw for rowid, raw in db.execute(
+    return {rowid: read_json_codec.loads(raw) for rowid, raw in db.execute(
         f"SELECT rowid, read_json FROM match_reads WHERE rowid IN ({_marks(len(ids))})", ids)}
 
 

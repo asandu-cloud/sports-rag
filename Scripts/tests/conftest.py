@@ -26,7 +26,7 @@ for _name in ("REFRESH_ALERT_TELEGRAM_TOKEN", "REFRESH_ALERT_TELEGRAM_CHAT_ID", 
 for _name in ("SPIX_RECOMMENDATIONS", "SPIX_BEFORE_KICKOFF", "SPIX_LIVE_STATUS", "SPIX_PICK_NOTES",
               "SPIX_PICK_EVIDENCE", "SPIX_STATS_QUESTIONS", "SPIX_STATS_STORE", "SPIX_BET_TRACKER",
               "SPIX_TELEGRAM_BOT", "SPIX_TELEGRAM_BOT_TOKEN", "SPIX_FIXTURES_TAB", "SPIX_FIXTURES_LIVE_DAILY_CAP",
-              "SPIX_PREVIEW_PASSWORD", "SPIX_PREVIEW_COOKIE"):
+              "SPIX_PREVIEW_PASSWORD", "SPIX_PREVIEW_COOKIE", "SPIX_READ_JSON_STORE"):
     os.environ[_name] = ""
 # The bet tracker (D143) never writes Index/bet_tracker.db from a test.
 os.environ["SPIX_BET_TRACKER_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-bet-tracker-"), "bet_tracker.db")
