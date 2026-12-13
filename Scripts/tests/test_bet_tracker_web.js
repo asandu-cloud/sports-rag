@@ -167,7 +167,7 @@ const page = fs.readFileSync(path.join(__dirname, '../web_app/static/index.html'
 assert.match(page, /<div class="tk-slip hidden" id="trackerSlip"><\/div>/);
 
 // The Tracked page: a tab and a menu entry, hidden while the tracker is off; #tracked opens it.
-assert.match(page, /data-view="tracked" onclick="app\.switchTab\('tracked'\)">Tracked</);
+assert.match(page, /data-view="tracked" onclick="app\.switchTab\('tracked'\)"><span class="nav-roll"><span>Tracked<\/span><\/span>/);
 assert.match(page, /data-view="tracked" onclick="mobileMenu\.go\('tracked'\)"/);
 assert.match(page, /<section class="app-view hidden" id="viewTracked"/);
 assert.match(page, /Get help from GamCare<\/a><\/p>\s*<\/section>\s*<!-- Best Bets View -->/);

@@ -5877,3 +5877,23 @@ next run (the task 4 one-off is one). As root, install.sh also chowned `known_ho
   at a stand-in for a root file, leave it unchanged (the old lines fail them); a link for `/srv/spix` stops the run;
   a group-writable script or unit, a linked logrotate file or a world-writable folder above stops it; a clean run
   twice still does what it did. D150 must be released before the task 4 one-off runs. No pick, website or `.env` change.
+
+**D151 — The app's header: a masthead and a section row on wide screens, the menu below 820 px (13 Dec; frontend,
+owner, D-number from the orchestrator).** The owner disliked the header's filled rounded box on hover and on the open
+section, and chose from a canvas of six options (https://claude.ai/artifact/B945T6gJ2Y7c3AMRfMcXbq) option 2, "masthead
+and section row", for wide screens only, keeping today's pop-up menu on phones. Owner, 13 Dec: the switch at 820 px,
+the header stays fixed when the page scrolls, and nothing below the header changes. Display only; the home page and
+the info pages keep their header.
+- From 820 px, the app only (`body[data-page="app"]`): a 56 px cobalt masthead (logo at 38 px, theme switch, "Bet
+  slip" with its count) over a 48 px section row on the surface colour, in small capitals (13 px, the timetable's
+  tracking). A pointer rolls a name over into cobalt (its copy is a text shadow one line below, inside an 18 px window);
+  reduced motion only turns it cobalt. The open section is full ink over the timetable's 3 px cobalt bar; keyboard
+  focus a square cobalt outline. No filled box anywhere. The slip is an outline while empty and mint cream once it holds
+  a bet (`has-legs`, set by `slip._update`). "‹ Home" is gone: the logo leads home. `--topbar-h` becomes 105 px, so
+  the page and its sticky parts start below the row. At 820 px (gaps 24 px up to 979 px) the six names take 729 of the
+  row's 757 px, 28 px to spare.
+- Below 820 px (was 640 px for the menu): the row and the slip button give way to the menu button, the pop-up menu and
+  the slip bar, as on phones today. In the menu the open section is full ink over the cobalt bar instead of a pale
+  rounded box, and a touch turns a name cobalt.
+- Tests: `test_header_web.js` (fails on the old files); `test_bet_tracker_web.js` and `test_loaders_web.js` pin the
+  new markup and cache tag. Cache tags `style.css` and `app.js` `hdr-20261213a`.

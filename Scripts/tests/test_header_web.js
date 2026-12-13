@@ -1,0 +1,57 @@
+// The app's header (D151, owner 13 Dec): from 820 px a cobalt masthead over a section row in small capitals, fixed
+// on scroll; below 820 px the pop-up menu, its open section marked as in the row. The home page keeps its own header.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+// SPIX_STATIC points the checks at another copy of the files (used to prove they fail on the old look).
+const STATIC = process.env.SPIX_STATIC || path.join(__dirname, '../web_app/static');
+const style = fs.readFileSync(path.join(STATIC, 'style.css'), 'utf8');
+const html = fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8');
+const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
+const flat = style.replace(/\/\*[^]*?\*\//g, '');
+// The body of one @media block, by its exact query.
+const media = query => {
+  const at = flat.indexOf(`@media ${query} {`);
+  assert.ok(at >= 0, `no @media ${query}`);
+  let depth = 0;
+  for (let i = flat.indexOf('{', at); i < flat.length; i++) {
+    if (flat[i] === '{') depth++;
+    if (flat[i] === '}' && --depth === 0) return flat.slice(at, i);
+  }
+  throw new Error(`unclosed @media ${query}`);
+};
+
+// The section row: every name in a roll window; Home is gone (the logo leads home); the slip says what it is.
+for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant', 'Best Bets', 'Tracked']) {
+  assert.match(html, new RegExp(`class="nav-link app-nav hidden" data-view="[a-z-]+" onclick="app\\.switchTab\\('[a-z-]+'\\)"><span class="nav-roll"><span>${name}</span></span>`), name);
+}
+assert.doesNotMatch(html, /app-home/);
+assert.match(html, /id="slipToggle"[^>]*>\s*<span class="slip-toggle-label">Bet slip<\/span>\s*<span class="slip-toggle-count" id="slipToggleCount">0<\/span>/);
+assert.match(html, /\/static\/style\.css\?v=hdr-\d{8}[a-z]/);
+assert.match(html, /\/static\/app\.js\?v=hdr-\d{8}[a-z]/);
+console.log('header markup: ok');
+
+// From 820 px, the app only: the row adds its height to the fixed header; open section in ink over the cobalt bar;
+// no filled box on hover or for the open section; hover rolls only where a pointer can hover.
+const wide = media('(min-width: 820px)');
+assert.match(wide, /body\[data-page="app"\] \{ --topbar-h: 105px; \}/);
+assert.match(wide, /grid-template-rows: 56px 48px;/);
+assert.match(wide, /body\[data-page="app"\] \.topbar \.nav-link\.app-nav:hover \{ color: var\(--text3\); background: none; \}/);
+assert.match(wide, /body\[data-page="app"\] \.topbar \.nav-link\.app-nav\.active \{ color: var\(--text\); background: none;/);
+assert.match(wide, /\.nav-link\.app-nav\.active::after \{ background: var\(--accent\); \}/);
+assert.match(wide, /\.slip-toggle\.has-legs \{ background: var\(--tb-btn-bg\);/);
+assert.doesNotMatch(wide, /#[0-9a-fA-F]{3,8}\b|rgb/);
+assert.match(media('(min-width: 820px) and (hover: hover)'), /\.nav-link\.app-nav:hover \.nav-roll > span \{ transform: translateY\(-18px\); \}/);
+assert.match(media('(min-width: 820px) and (hover: hover) and (prefers-reduced-motion: reduce)'), /\.nav-roll > span \{ transform: none; \}/);
+console.log('header from 820 px: ok');
+
+// Below 820 px: the row and the slip button step aside for the menu, whose open section has no filled box.
+const narrow = media('(max-width: 819px)');
+assert.match(narrow, /body\[data-page="app"\] \.topbar \.nav,\s*body\[data-page="app"\] \.topbar-right \.slip-toggle \{ display: none; \}/);
+assert.match(narrow, /\.menu-toggle \{\s*display: grid;/);
+assert.match(narrow, /\.mobile-menu-link\.active > span::after \{[^}]*background: var\(--accent\);/);
+assert.doesNotMatch(narrow, /\.mobile-menu-link(\.active)?(:hover)? \{[^}]*background/);
+assert.doesNotMatch(media('(max-width: 640px)'), /mobile-menu|menu-toggle/);
+assert.match(app, /phone: window\.matchMedia\('\(max-width: 819px\)'\)/);
+assert.match(app, /getElementById\('slipToggle'\)\?\.classList\.toggle\('has-legs', n > 0\)/);
+console.log('header below 820 px: ok');
