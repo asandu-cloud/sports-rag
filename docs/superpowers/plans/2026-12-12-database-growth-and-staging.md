@@ -13,8 +13,8 @@ alone with `git revert <its done commit>`. The owner is asked, through the orche
 
 | Task | What | Status | Commits | Tests |
 |---|---|---|---|---|
-| 1 | Compressed nightly copies (A) | Done | 19f8bcd start, done in the next commit | 20 in `test_platform_backup.py`; suite 3,624 passed, 4 skipped |
-| 7 | Release tags and `rollback.sh` | Not started | | |
+| 1 | Compressed nightly copies (A) | Done | 19f8bcd, e164df7 | 20 in `test_platform_backup.py`; suite 3,624 passed, 4 skipped |
+| 7 | Release tags and `rollback.sh` | In progress | | |
 | 4 | Close the live side to other users | Not started | | |
 | 3 | Staging `.env` builder and start-up guard | Not started | | |
 | 5 | Staging units, install option, deploy settings, second workflow | Not started | | |
