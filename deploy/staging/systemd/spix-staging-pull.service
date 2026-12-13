@@ -1,0 +1,18 @@
+# The staging rebuild, step 3 of 3 (tracker D149). As spix-staging, from its own checkout: take the scrubbed copy and
+# the data from /srv/spix-handoff/copy, put back its test accounts, then start the site (the fixed root line below).
+[Unit]
+Description=Spix staging: take the scrubbed copy and start the site (step 3 of 3)
+OnFailure=spix-staging-alert@pull.service
+
+[Service]
+Type=oneshot
+User=spix-staging
+Group=spix-staging
+SupplementaryGroups=spix-feed
+UMask=0027
+WorkingDirectory=/srv/spix-staging
+Environment=TZ=Europe/Bucharest
+InaccessiblePaths=/srv/spix
+NoNewPrivileges=yes
+ExecStart=/srv/spix-staging/.venv/bin/python -B -m Scripts.ops.staging_refresh pull
+ExecStartPost=+/usr/bin/systemctl start spix-staging-website

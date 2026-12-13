@@ -5765,6 +5765,72 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
 - **Fix to section 8 (13 Dec):** `bet_tracker.db`, `telegram_bot.db` and `live_feed.db` run in WAL mode on the
   server, and their `-wal` and `-shm` files are 644. SQLite gives those files the database's mode only when it makes
   them, so the one-off and the undo now set `-wal`, `-shm` and `-journal` beside each member file. Docs only.
+- **Task 5 done (13 Dec): the staging site's units, nightly rebuild, installer and workflow.** Nothing is installed
+  or started; the first setup waits for the owner (task 6's runbook).
+  - `Scripts.ops.staging_refresh`, the 04:20 rebuild, runs as root from production's code in `/srv/spix`, never the
+    staging branch's. It stops the staging website and saves its own accounts to `staging_accounts.json` (600; from
+    the saved file when a failed night left no copy). It deletes the old staging copy before the 04:30 nightly copy,
+    waits up to 90 minutes for tonight's copy (else the newest), unpacks it in root's 700 folder and checks it. It
+    scrubs with `secure_delete` on (the six member tables emptied, only staging's accounts put back), checks the
+    six tables, and only then hands the file to spix-staging. It copies the website's other data by allow-list
+    (never the member files or production's own) and starts the site. Any failure leaves staging down, empties the
+    work folder and alerts. It logs counts only. The tests check that no deleted member's bytes remain in the file.
+  - `deploy/staging/systemd/`: `spix-staging-website` (spix-staging, port 8001, `SPIX_ROLE=staging`, the guard as
+    `ExecStartPre`, `InaccessiblePaths=/srv/spix`, `NoNewPrivileges`, no restart loop after a refusal),
+    `spix-staging-refresh.service` (root, oneshot) and `.timer` (04:20). `install.sh` never installs them.
+  - `deploy/install-staging.sh` (a ruling: its own script, so production's installer is untouched) stops unless
+    `/srv/spix` is closed to others. It makes the spix-staging user (never in the spix group), `/srv/spix-staging`
+    750, root's work folder 700, its GitHub key, ufw 8001 on `tailscale0`, a sudo rule for restarting the staging
+    website only, and, with `--deploy-key`, a forced command running staging's `deploy.sh` with staging's settings.
+    After the clone it adds the venv, the log files and the units (not enabled).
+  - `deploy.sh` takes `SPIX_BRANCH`, `SPIX_SERVICES`, `SPIX_WEBSITE` and `SPIX_PORT` (production's values by
+    default); only production waits for the daily refresh.
+  - `.github/workflows/deploy-staging.yml`: a push to `staging` deploys as spix-staging and tags `staging-…`.
+  - 20 new tests; full suite 3,692 passed, 4 skipped. Production is unchanged apart from `deploy.sh` reading its
+    defaults; the deploy tests pass as before.
+  - Disk: as the plan says, the staging copy is gone during the 04:30 peak, so with A the nightly copy still refuses
+    around 5–10 Jan. During the day it takes another copy's worth (about 17 GB today). C is still needed by early
+    January.
+- **Fix to task 5 (13 Dec): no root in the nightly rebuild (orchestrator's review, cyber's design notes).** As first
+  built, root ran `/srv/spix`'s code and venv at 04:20, and spix can write both: whoever took over spix would have got
+  root. The orchestrator held 3e53f7f. Now there are three oneshot units, chained with `OnSuccess=`, and none runs as
+  root:
+  - `spix-staging-release` (spix-staging, 04:20) saves its own accounts to its own 600 file and deletes its copy;
+  - `spix-staging-export` (spix, production's code) waits for the nightly copy, unpacks, checks and scrubs it in
+    `/srv/spix-handoff/work` (spix:spix 700) until all six member tables hold 0, and copies the allow-listed data
+    beside it. It then hands it all into `/srv/spix-handoff/copy` (spix:spix-feed 2770) by rename only, `READY` last;
+  - `spix-staging-pull` (spix-staging) renames the database into its own folder, puts back its saved accounts and
+    checks them, and takes the data across with `rsync --remove-source-files`;
+  - `spix-staging-alert@` (spix) sends fixed words naming the step that failed.
+  - Trust only goes downward: spix reads nothing staging wrote. Staging can write in `copy/`, so spix never opens or
+    copies into anything there. It removes leftovers without following links, and stops if the two folders are not
+    on one disk or a live folder has group spix-feed. A test plants links at `platform.db`, `READY`,
+    `data-<tonight>` and inside an old data folder, all aimed at the live database; its bytes, inode and the live
+    tree stay as they were.
+  - Group spix-feed has no members: the export, pull and staging website hold it for their run
+    (`SupplementaryGroups`). The website's stop and start are fixed `+/usr/bin/systemctl` lines in the root-owned
+    units, so the nightly path needs no sudo. Release and pull get `InaccessiblePaths=/srv/spix` and
+    `NoNewPrivileges`.
+  - The database in `/srv/spix-staging/Index` stays spix's (660, group spix-feed), with no second 16 GB copy. That is
+    safe only while `/srv/spix-staging` is 750 spix-staging and never opened to spix.
+  - `install-staging.sh` makes the group and the hand-off folders. It refuses if anything under `/srv/spix` has group
+    spix-feed or the group has members. Everything inside a user's own folders (ssh keys, known_hosts,
+    authorized_keys, venv, logs) is now made by that user, so root follows no link a user planted (cyber's item 7).
+  - **Still to come before merge:** `install-staging.sh` must run only from the root-owned copy that cyber's D150
+    pushes, and refuse a source spix or spix-staging can write. It will reuse D150's check once that is merged.
+  - 29 tests in the three staging test files; full suite 3,699 passed, 4 skipped.
+- **Cyber's review of the fix (13 Dec): the nightly path approved.** Two small changes made:
+  - `install-staging.sh` prints a clone command with the repository's address written into the script. It no
+    longer reads the address from spix's own git settings, which a compromised spix could point elsewhere;
+  - a hand-over blocked by something staging put in `copy/` now ends as `handover_failed`: the work folder is
+    emptied, an alert goes out, and no `READY` is written, so pull takes nothing.
+  - The pushed-copy rule from D150 is still to come, once D150 is merged.
+- **Fix to task 5 (13 Dec): the staging installer runs only from the pushed copy (D150's rule).** After D150's merge,
+  `install-staging.sh` carries install.sh's `owned_safely` and `trusted_copy` word for word (a test holds the two
+  texts equal). It stops, changing nothing, unless it and every folder above it are owned by root or the owner, are not
+  links and are not writable by group or others. It never runs as spix or spix-staging, and it checks the units again
+  just before it installs them. It runs through `deploy/push-install.sh --staging` from the Mac, never from
+  `/srv/spix`; `deploy.sh`'s staging warning says so. Task 5 is complete with this fix.
 
 **D150 — Root never runs or follows what spix controls (13 Dec; cyber, D-number from the orchestrator).**
 Found in the D149 task 5 review. The owner ran `sudo bash /srv/spix/deploy/install.sh`, and `spix` can edit that script,

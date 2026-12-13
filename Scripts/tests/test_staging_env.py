@@ -169,6 +169,11 @@ def test_it_refuses_a_member_of_the_spix_group(server):
     assert any("spix group" in text for text in problems(server, groups=["spix-staging", "spix"]))
 
 
+def test_the_hand_off_group_is_not_the_spix_group(server):
+    # Task 5: the website holds spix-feed to write the database spix handed over; that is not membership of spix.
+    assert not any("spix group" in text for text in problems(server, groups=["spix-staging", "spix-feed"]))
+
+
 def add_user(server, user_id, email, created_at):
     conn = sqlite3.connect(server["staging_root"] / "Index" / "platform.db")
     conn.execute("INSERT INTO app_users VALUES (?, ?, ?)", (user_id, email, created_at))

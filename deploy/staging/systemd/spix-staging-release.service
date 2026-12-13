@@ -1,0 +1,19 @@
+# The staging rebuild, step 1 of 3 (tracker D149). Installed by deploy/install-staging.sh; never edited on the server.
+# As spix-staging, from its own checkout: stop the site, save its test accounts, delete its copy. No root runs code
+# anywhere in the rebuild: the one root line is the fixed systemctl call below, in this root-owned file.
+[Unit]
+Description=Spix staging: release the old copy (step 1 of 3)
+OnSuccess=spix-staging-export.service
+OnFailure=spix-staging-alert@release.service
+
+[Service]
+Type=oneshot
+User=spix-staging
+Group=spix-staging
+UMask=0077
+WorkingDirectory=/srv/spix-staging
+Environment=TZ=Europe/Bucharest
+InaccessiblePaths=/srv/spix
+NoNewPrivileges=yes
+ExecStartPre=+/usr/bin/systemctl stop spix-staging-website
+ExecStart=/srv/spix-staging/.venv/bin/python -B -m Scripts.ops.staging_refresh release

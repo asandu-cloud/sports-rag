@@ -1,0 +1,21 @@
+# The staging rebuild, step 2 of 3 (tracker D149). As spix, from production's checkout: wait for tonight's nightly
+# copy, scrub it in /srv/spix-handoff/work (spix's alone), and hand it over into /srv/spix-handoff/copy by rename only.
+# It holds group spix-feed for this run only; spix is not in that group otherwise. It alerts on its own failures.
+[Unit]
+Description=Spix staging: scrub tonight's copy and hand it over (step 2 of 3)
+OnSuccess=spix-staging-pull.service
+OnFailure=spix-staging-alert@export.service
+
+[Service]
+Type=oneshot
+User=spix
+Group=spix
+SupplementaryGroups=spix-feed
+UMask=0077
+WorkingDirectory=/srv/spix
+Environment=TZ=Europe/Bucharest
+NoNewPrivileges=yes
+ExecStart=/srv/spix/.venv/bin/python -B -m Scripts.ops.staging_refresh export
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle

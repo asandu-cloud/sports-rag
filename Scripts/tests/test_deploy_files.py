@@ -254,8 +254,8 @@ def test_the_deploy_may_restart_the_four_services_and_nothing_else():
             "spix-telegram-bot spix-owner-dashboard")
     assert rule in script.splitlines() and "visudo -cf /etc/sudoers.d/spix-deploy" in script
     deploy = (DEPLOY / "deploy.sh").read_text()
-    assert ('services="spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard"' in deploy
-            and "sudo -n systemctl try-restart $services" in deploy)
+    assert ('services=${SPIX_SERVICES:-spix-website spix-fixtures-live spix-telegram-bot spix-owner-dashboard}'
+            in deploy and "sudo -n systemctl try-restart $services" in deploy)
     assert set(SERVICES) == {"website", "fixtures-live", "telegram-bot", "owner-dashboard"}  # the same four units
     assert subprocess.run(["bash", "-n", str(DEPLOY / "deploy.sh")]).returncode == 0
     assert deploy.rstrip().endswith('main "$@"\nexit')  # read whole before it runs, so a pull can't change it midway

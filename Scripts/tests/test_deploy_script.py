@@ -151,3 +151,29 @@ def test_no_answer_or_a_server_error_fails_the_release(server, code):
     result, calls = server.deploy(sha, STUB_HTTP=code)
     assert result.returncode == 1 and "The website did not answer after the restart" in result.stderr
     assert sum(call.startswith("curl ") for call in calls) == 30
+
+
+def test_staging_settings_deploy_its_own_branch_and_website_without_waiting_for_the_refresh(server):
+    # D149 task 5: one script serves both sites; staging's forced command sets these.
+    git(server.work, "checkout", "-q", "-b", "staging")
+    (server.work / "Scripts").mkdir(exist_ok=True)
+    (server.work / "Scripts" / "s.py").write_text("1\n")
+    git(server.work, "add", ".")
+    git(server.work, "commit", "-q", "-m", "staging one")
+    git(server.work, "push", "-q", "origin", "staging")
+    git(server.app, "fetch", "-q", "origin", "staging")
+    git(server.app, "checkout", "-q", "-b", "staging", "origin/staging")
+    (server.work / "Scripts" / "s.py").write_text("2\n")
+    git(server.work, "commit", "-q", "-am", "staging two")
+    git(server.work, "push", "-q", "origin", "staging")
+    sha = git(server.work, "rev-parse", "HEAD")
+    result, calls = server.deploy(sha, SPIX_BRANCH="staging", SPIX_SERVICES="spix-staging-website",
+                                  SPIX_WEBSITE="spix-staging-website", SPIX_PORT="8001", STUB_REFRESH_ACTIVE="1",
+                                  DEPLOY_WAIT_MAX="0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert head(server.app) == sha and "Waiting" not in result.stdout  # production's refresh doesn't hold staging
+    assert "sudo -n systemctl try-restart spix-staging-website" in calls
+    assert not any("spix-website " in call or call.endswith("spix-website") for call in calls if "sudo" in call)
+    assert any(call.startswith("curl ") and "127.0.0.1:8001" in call for call in calls)
+    assert "systemctl is-active --quiet spix-staging-website" in calls
+
