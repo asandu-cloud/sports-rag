@@ -350,6 +350,16 @@ on it. The Discord bot still runs the old engine until A7.
   31 GB freed, a release only) now, then C (compressed read JSON, a jobs-paused window and a website restart) by early
   January, then staging (port 8001, Tailscale only, member rows scrubbed). The live `platform.db` and `Index/` are
   world-readable (644/755); harmless with today's users, but to be tightened before a staging user exists.
+  - Owner approved the build 13 Dec (A, then staging; C not yet). Merged, not released: task 1 (A), task 7 (the deploy
+    workflow tags each release `prod-YYYY-MM-DD-HHMM` UTC; past releases tagged by hand; `deploy/rollback.sh <tag>`),
+    task 4 (UMask 0027, 750 folders; the one-off chmod in `deploy/README.md` section 8 needs the owner's OK) and task 3
+    (staging `.env` builder and start-up guard, a no-op on production) and task 5 (the no-root nightly staging rebuild:
+    release, export, pull; staging units; `install-staging.sh` via `push-install.sh --staging`; nothing installed).
+    Task 6 (the runbook and the rollback rehearsal) follows.
+- **Install only through `deploy/push-install.sh` from the Mac (D150, cyber, merged 13 Dec).** Root never runs
+  `/srv/spix/deploy/install.sh`, which spix can edit: the script refuses any copy spix could change. `push-install.sh`
+  archives `deploy/` at `origin/production`, copies it to `~ubuntu/spix-deploy` and runs it with sudo (`--staging` for
+  `install-staging.sh`). Release D150 before anyone runs install again.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
