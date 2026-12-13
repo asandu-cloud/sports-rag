@@ -27,7 +27,7 @@ name is `spix-server`, and its `hostname -s`, the value the runner-host marker t
 | File | What it is |
 |---|---|
 | `install.sh` | Sets up Ubuntu 24.04. Safe to run more than once, and never enables a unit. |
-| `push-install.sh` | Runs `install.sh` on the server from the Mac, from a copy of `deploy/` at the released hash (D150). |
+| `push-install.sh` | Runs `install.sh` (or, with `--staging`, `install-staging.sh`) on the server from the Mac, from a copy of `deploy/` at the released hash (D150). |
 | `systemd/spix-website.service` | The website on port 8000. Restarts always. |
 | `systemd/spix-<job>.service` and `.timer` | The 9 scheduled jobs, at the Mac's Bucharest times. |
 | `systemd/spix-backup.service` and `.timer` | The nightly copy of `platform.db` at 04:30, into `Index/backups/`, compressed with zstd (`.db.zst`, 600), the newest two kept. |
@@ -35,6 +35,10 @@ name is `spix-server`, and its `hostname -s`, the value the runner-host marker t
 | `systemd/spix-telegram-bot.service` | The SpixTracker bot. Restarts on failure. |
 | `systemd/spix-owner-dashboard.service` | The owner dashboard on the server's Tailscale address, port 8300. Restarts on failure. |
 | `logrotate/spix` | Rotates `Index/logs/*.log` weekly and keeps 8 weeks. |
+| `deploy.sh` | Push-to-deploy, run on the server (section 7). The staging site runs it too, with its own settings. |
+| `rollback.sh` | The emergency way back to a tagged release, run on the Mac (section 7, D149). |
+| `install-staging.sh` | Sets up the staging site, once the live side is closed (sections 8 and 9, D149). Run through `push-install.sh --staging` only. |
+| `staging/systemd/spix-staging-*` | The staging website (8001), its nightly rebuild in three steps from 04:20 (release, export, pull) and the rebuild's alert. `install.sh` never installs them. |
 
 - **Logs** go where launchd put them: `/srv/spix/Index/logs/<job>.stdout.log` and `.stderr.log`.
   - The poller's and the bot's lines pass through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values and
@@ -468,3 +472,130 @@ sudo -u spix chmod 775 /srv/spix/.venv
 ```
 To undo the code as well, revert D149 task 4 on `main`, release it, and run `deploy/push-install.sh` from the Mac
 to put back the units without `UMask`. Never undo while a `spix-staging` user exists.
+
+## 9. The staging site (D149)
+
+A second website on the same server that mirrors the live one, for checking a release before it goes live:
+`http://spix-server:8001/`, on Tailscale only, behind its own preview password. Its database is rebuilt every night
+from the newest nightly copy, with every member's data scrubbed out before staging can read it. It holds no key or
+token, runs no job, and spends none of production's API budget.
+
+**What it can't show:** live minutes, line-ups (the record of past starts shows instead), Telegram messages, payments,
+the Research Assistant's answers (no OpenAI key), and anything the jobs write during the day.
+
+**How the nightly rebuild works.** Three steps, chained, none as root:
+1. 04:20, `spix-staging-release` (spix-staging) stops the staging website, saves staging's own test accounts and
+   deletes its copy, so the 04:30 nightly copy has its room.
+2. `spix-staging-export` (spix) waits for the nightly copy, scrubs it in `/srv/spix-handoff/work` (spix's alone) and
+   moves it into `/srv/spix-handoff/copy` with the website's other data.
+3. `spix-staging-pull` (spix-staging) takes it, puts its test accounts back and starts the website.
+
+A failed step leaves staging down and sends one alert naming the step. The logs:
+`sudo journalctl -u spix-staging-release -u spix-staging-export -u spix-staging-pull --since today --no-pager`.
+
+**Security notes.**
+- spix-staging is never in the spix group, and `/srv/spix` is closed to it (section 8, and `InaccessiblePaths` in its
+  units). The website's start-up guard refuses to start if it can see the live side.
+- The database in `/srv/spix-staging/Index` stays owned by spix (660, group spix-feed), so it isn't copied a second
+  time. That is safe only while `/srv/spix-staging` stays 750 spix-staging: never open `/srv/spix-staging` to spix.
+- The staging website holds group spix-feed (`SupplementaryGroups`) to write that database, so a compromised staging
+  site could also write into `/srv/spix-handoff/copy`. That is accepted: spix treats that folder as hostile. It never
+  opens, reads or copies into anything there, and only removes what is there without following links and renames its
+  own files in. Nothing under `/srv/spix` may ever have group spix-feed; the export and the installer check it.
+- spix-feed has no members. Only the units that need it hold it, for their run.
+- Both installers run only from the copy `push-install.sh` puts in ubuntu's home, never from `/srv/spix` (D150).
+
+### First setup (a server change: the owner's OK first)
+
+**Before it:** tasks 1 and 7 released, task 4 released with its one-off done (section 8), and D150 and D149 task 5 on
+`production` (`push-install.sh` takes `deploy/` from there). Ideally C (D149 task 2) too, since staging holds a second
+copy of the database during the day.
+
+**What only the owner can do,** each at its step:
+- give the OK for the server change and for pushes to `staging`;
+- on GitHub, add the staging server's read-only deploy key (step 2). No new Actions secret is needed: the staging
+  workflow reuses production's four (`TAILSCALE_AUTHKEY`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`), and
+  step 3 lets the same push-to-deploy key run staging's deploy, and only that, as spix-staging;
+- type staging's own preview password when step 4 asks for it, in the terminal (it isn't echoed). Never in a chat.
+
+Steps:
+1. **The branch.** On the Mac, with the owner's OK: `git push origin <checked commit on main>:staging`.
+2. **The user, the group and the folders.** On the Mac: `deploy/push-install.sh --staging`. It stops, changing nothing,
+   unless `/srv/spix` is closed to others. It prints spix-staging's public key: add it on GitHub under Settings → Deploy
+   keys, read only, named `spix-staging-server`. Then clone, as it says:
+   `ssh ubuntu@spix-server 'sudo -u spix-staging git clone -b staging git@github.com:asandu-cloud/sports-rag.git /srv/spix-staging'`.
+3. **The venv, the logs and the units,** with the push-to-deploy key's public half from the Mac (section 7):
+   ```
+   scp ~/.ssh/spix-github-deploy.pub ubuntu@spix-server:
+   deploy/push-install.sh --staging --deploy-key /home/ubuntu/spix-github-deploy.pub
+   ssh ubuntu@spix-server rm spix-github-deploy.pub
+   ```
+4. **Its `.env`.** spix passes on only the allowed switches from production's `.env`, and spix-staging writes its own
+   (600). It asks for staging's own preview password, not production's, and prints names only:
+   ```
+   ssh -t ubuntu@spix-server "sudo -v && sudo -u spix sh -c 'cd /srv/spix && exec .venv/bin/python -B -m Scripts.ops.staging_env export' \
+     | sudo -u spix-staging sh -c 'cd /srv/spix-staging && exec .venv/bin/python -B -m Scripts.ops.staging_env write'"
+   ```
+5. **The first rebuild,** which also starts the website:
+   `ssh ubuntu@spix-server sudo systemctl start spix-staging-release.service`. Export starts once release ends, and
+   takes about 5 minutes once that morning's nightly copy exists. Then, on the server:
+   ```
+   sudo journalctl -u spix-staging-export -u spix-staging-pull --since today --no-pager | tail -n 4   # "status": "ok"
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8001/   # 401: up, behind its password
+   sudo tail -n 5 /srv/spix-staging/Index/logs/website.stderr.log
+   ```
+   If the guard refused, the last lines say why, one reason per line.
+6. **Only Tailscale reaches it.** The staging website listens on all addresses (`0.0.0.0:8001`), as the live one does
+   on 8000, so the firewall alone keeps both off the public internet. Check both ways:
+   - on the server, `sudo ufw status verbose` shows "Default: deny (incoming)", and 8000 and 8001 allowed only
+     `on tailscale0`;
+   - from the Mac with Tailscale switched off: `curl -s -m 5 -o /dev/null http://<ip>:8000/; echo $?` and the same for
+     `http://<ip>:8001/` both print 28 (timed out) or 7 (refused), never 0. Switch Tailscale back on.
+7. **Keep it running:**
+   `ssh ubuntu@spix-server 'sudo systemctl enable spix-staging-website && sudo systemctl enable --now spix-staging-release.timer'`.
+8. Open `http://spix-server:8001/` from the Mac and sign in with the staging password. Make a test account if you want
+   one: it survives the nightly rebuild.
+
+### A release through staging
+
+1. With the owner's OK, push the checked commit to staging: `git push origin <hash>:staging`. The workflow
+   (`deploy-staging.yml`) deploys it as spix-staging, then tags it `staging-YYYY-MM-DD-HHMM`.
+2. **The checklist,** on staging:
+   - the board for today and the next match day, a match page with Most likely, Value and Explore;
+   - `/best`, the Fixtures tab, the Live tab;
+   - the Research Area: a team, a player, a referee and a match view;
+   - the slip: add, remove, and "Follow these legs";
+   - sign in with a staging test account and out again;
+   - the version: `ssh ubuntu@spix-server sudo -u spix-staging git -C /srv/spix-staging rev-parse --short HEAD` is the
+     pushed hash.
+3. With the owner's OK, push **the same hash** to production: `git push origin <hash>:production`. It is tagged
+   `prod-…` once it ran.
+
+### Stopping it (production untouched)
+
+One command stops staging, its rebuild and its timer, and keeps them from coming back at boot or at 04:20:
+```
+sudo systemctl disable --now spix-staging-release.timer spix-staging-website spix-staging-release spix-staging-export spix-staging-pull
+```
+To start it again, step 7 of the first setup. Removing it altogether (a server change, the owner's OK first) also
+takes out `/etc/systemd/system/spix-staging-*` (then `sudo systemctl daemon-reload`), the 8001 firewall rule
+(`sudo ufw delete allow in on tailscale0 to any port 8001 proto tcp`), `/etc/sudoers.d/spix-staging-deploy`, the
+user (`sudo userdel -r spix-staging`), `/srv/spix-staging`, `/srv/spix-handoff`, the group (`sudo groupdel spix-feed`)
+and the deploy key on GitHub. Undo section 8's permissions only once spix-staging is gone.
+
+### The rollback rehearsal (once, before the first production release that goes through staging)
+
+It proves the tags and `rollback.sh` on staging, where nothing is lost. Production is not touched. Pick a quiet hour
+when nothing else merges into `main`, and get the owner's OK for the pushes to `:staging`:
+1. **The tag job worked.** After at least two releases through staging: `git fetch --tags origin && git tag -l 'staging-*'`
+   lists one `staging-…` tag per release, and `git rev-parse <the newest>^{commit}` is the hash staging runs. Note the
+   one before it, `<T0>`.
+2. On `main` in the Mac's main folder: `bash deploy/rollback.sh <T0>`. It makes one commit, `<R>`, with `<T0>`'s files,
+   and checks the tree matches. Confirm it too: `git diff --quiet <T0> <R> && echo same` prints `same`.
+3. Push it to staging only: `git push origin main` and `git push origin <R>:staging`. The workflow tags it, `<T1>`.
+4. Check: `git fetch --tags origin`, then `git diff --quiet <T0> <T1> && echo same` prints `same`, and
+   `ssh ubuntu@spix-server sudo -u spix-staging git -C /srv/spix-staging rev-parse HEAD` is `<R>`. The site answers on
+   8001, and the checklist's board and match page load.
+5. Put main back: `git revert --no-edit <R>`, run the usual checks, then `git push origin main` and
+   `git push origin <the revert's hash>:staging`. Staging is back on the newest version, tagged again, and
+   `production` still fast-forwards from `main`.

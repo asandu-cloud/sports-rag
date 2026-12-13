@@ -18,7 +18,7 @@ alone with `git revert <its done commit>`. The owner is asked, through the orche
 | 4 | Close the live side to other users | Done (code; the one-off chmod waits for the owner) | ee9314a, 463e37b | 3 in `test_deploy_files.py`; suite 3,646 passed, 4 skipped |
 | 3 | Staging `.env` builder and start-up guard | Done | d91164e, 96ec212 | 26 in `test_staging_env.py`; suite 3,672 passed, 4 skipped |
 | 5 | Staging units, install option, deploy settings, second workflow | Done | d720100, 3e53f7f | 11 in `test_staging_refresh.py`, 8 in `test_staging_deploy_files.py`, 1 in `test_deploy_script.py`; suite 3,692 passed, 4 skipped |
-| 6 | Runbook, and one rehearsed rollback on staging | In progress | | |
+| 6 | Runbook, and one rehearsed rollback on staging | Done (runbook; the rehearsal runs on the server after the first setup) | c4715c8, done in the next commit | 1 in `test_staging_deploy_files.py`; suite 3,724 passed, 5 skipped |
 | 2 | Compressed read JSON (C) | Waiting for the owner | | |
 
 ## 1. What grows
