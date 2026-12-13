@@ -1,7 +1,25 @@
 # Database growth and a staging site (D149)
 
-**Status: plan only, waiting for the owner.** No code, no server change. Every figure below was read on 12 Dec from the
+**Status: approved by the owner on 13 Dec for task 1 (A) and the staging tasks 3–6, with task 7 (versions and
+rollback, the owner's request). Task 2 (C) is not approved yet.** Every figure below was read on 12 Dec from the
 server, read-only: the two nightly copies opened with `immutable=1` at the lowest disk priority, never the live file.
+
+## Progress
+
+Built in this order: 1, 7, 4, 3, 5, 6. Each task has a start commit (`Start D149 task N: …`) and a done commit
+(`Done D149 task N: … (<tests>, D149)`), so `git log --grep "D149 task"` lists the build and any task can be undone
+alone with `git revert <its done commit>`. The owner is asked, through the orchestrator, before each release
+(production, and staging once it exists), the one-off chmod on the server and the first staging setup.
+
+| Task | What | Status | Commits | Tests |
+|---|---|---|---|---|
+| 1 | Compressed nightly copies (A) | In progress | | |
+| 7 | Release tags and `rollback.sh` | Not started | | |
+| 4 | Close the live side to other users | Not started | | |
+| 3 | Staging `.env` builder and start-up guard | Not started | | |
+| 5 | Staging units, install option, deploy settings, second workflow | Not started | | |
+| 6 | Runbook, and one rehearsed rollback on staging | Not started | | |
+| 2 | Compressed read JSON (C) | Waiting for the owner | | |
 
 ## 1. What grows
 
@@ -272,4 +290,47 @@ Each task gets a start commit and a done commit, and each is approved on its own
 6. **Runbook:**
    - first setup by the owner, a server change: the chmod from task 4, then the user, the units and the `.env`;
    - the release steps;
-   - the staging checklist.
+   - the staging checklist;
+   - the rollback rehearsal on staging (section 6, point 4).
+7. **Release tags and `rollback.sh`** (section 6, points 1 and 2).
+   - `deploy.yml` gains a second job, `tag`, that runs only after the deploy job succeeds. It alone has
+     `contents: write`; the deploy job keeps `contents: read`. It uses no third-party action: it makes an annotated
+     tag `prod-YYYY-MM-DD-HHMM` (UTC) on the deployed commit through GitHub's REST API with the run's own token.
+   - `deploy/rollback.sh <tag>`, run on `main` in the Mac's main folder: refuses unless the tag exists and is a
+     `prod-…` or `staging-…` tag, the branch is `main`, the tree is clean, and `origin/production` is an ancestor of
+     `HEAD` (so the new commit fast-forwards on the server). It makes one commit whose tree is the tag's tree, with
+     `HEAD` as its parent, checks `git diff --quiet <tag> HEAD`, and prints the two push commands. It pushes nothing.
+   - Tests: the workflow's shape (the tag job needs the deploy job, has write rights, uses no action, names the tag
+     in UTC); `rollback.sh` on a throwaway repo with a bare origin (the tree matches the tag, the parent is the old
+     `HEAD`, a new commit fast-forwards `production`, and each refusal leaves `HEAD` where it was).
+
+## 6. Versions and rollback
+
+The owner asked for good version control and a clear way back if something breaks (13 Dec).
+
+1. **Release tags.** Every release that ran gets an annotated tag in UTC: `prod-YYYY-MM-DD-HHMM` for production,
+   `staging-YYYY-MM-DD-HHMM` for staging. The four past releases are tagged by hand (orchestrator, 13 Dec):
+   `prod-2026-12-07-1931` (114aad3), `prod-2026-12-07-1957` (11e0067), `prod-2026-12-07-2030` (e84afc0) and
+   `prod-2026-12-10-2233` (f5db43c). From task 7 on, the workflow makes the tag once the deploy succeeds, so a tag
+   always means "this ran". If the repository's settings refuse the workflow's token the right to make tags, the tag
+   job fails while the deploy stays green, and the orchestrator tags by hand instead.
+2. **Two ways back.** `deploy.sh` only fast-forwards, so pushing an older hash to `production` fails. Going back is
+   always a new commit:
+   - (a) **normal:** `git revert -m 1 <merge>` on `main`, the usual checks, then a release;
+   - (b) **emergency:** `bash deploy/rollback.sh <prod tag>` on `main` in the Mac's main folder. Its one commit has
+     exactly the tree of a version that already ran, so it needs no new checks, only the owner's OK to push. It also
+     takes `main` back to that tree: work merged after the tag comes back later with `git revert <rollback commit>`.
+3. **An undo for each step that touches data or the server,** written into the runbook by the task that adds the
+   step:
+   - **A (task 1):** the older copy is deleted only after tonight's compressed copy has passed both `quick_check` and
+     `zstd -t`. Restoring a `.zst` is one `zstd -d`. Rolling the code back makes plain copies again; the old code
+     doesn't see `.zst` files, so delete those by hand (about 1 GB each).
+   - **The permissions (task 4):** today's modes are `/srv/spix`, `Index`, `Index/backups`, `Index/logs` and
+     `Output` 755; `platform.db` and the copies 644; `.venv` 775; `.env` 600. The runbook gives the exact commands to
+     put them back, run as `spix`. They are read again (metadata only) just before the chmod.
+   - **Staging (tasks 5 and 6):** one command stops and disables every `spix-staging-*` unit and leaves production's
+     alone.
+   - **C (task 2), if approved:** the file from before the swap is kept until the owner confirms; the runbook has a
+     swap-back procedure; the codec reads both formats.
+4. **A rehearsal before the first production release that goes through staging:** deploy to staging, roll back
+   with `rollback.sh`, and check that the tag and the site match.

@@ -5691,3 +5691,9 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   once, outside the hook, and the guard is as strict as before. A new test runs the guard through a symlinked
   `Index`: the frozen models load and other `Index` data is still refused. Full suite 3,613 passed, none failed.
   Test environment only; no pick, website or `.env` change.
+- **Approved (13 Dec, owner, through the orchestrator):** task 1 (A) now, then the staging tasks 3–6. Task 2 (C) is
+  not approved yet. The owner also asked for good version control and a clear way back, so the plan gains section 6
+  ("Versions and rollback") and task 7: a `prod-…`/`staging-…` tag made by the workflow after each successful deploy,
+  and `deploy/rollback.sh <tag>` for an emergency return to a version that already ran. Build order 1, 7, 4, 3, 5, 6,
+  one start and one done commit per task (`D149 task N`). Each release, the one-off chmod and the first staging setup
+  still wait for the owner's OK.
