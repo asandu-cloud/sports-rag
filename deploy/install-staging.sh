@@ -72,8 +72,11 @@ trusted_copy() {  # the script, the given files, and every folder above the scri
     dir=$(dirname "$dir")
   done
   if ! owned_safely "${paths[@]}"; then
-    echo "Stopped: root runs install.sh only from a copy that root or ${SUDO_USER:-root} alone can change. Run" \
-         "deploy/push-install.sh from the Mac (deploy/README.md). Nothing changed." >&2
+    local name push=deploy/push-install.sh
+    name=$(basename "$SCRIPT")
+    [[ $name != install-staging.sh ]] || push+=" --staging"
+    echo "Stopped: root runs $name only from a copy that root or ${SUDO_USER:-root} alone can change. Run" \
+         "$push from the Mac (deploy/README.md). Nothing changed." >&2
     exit 1
   fi
 }

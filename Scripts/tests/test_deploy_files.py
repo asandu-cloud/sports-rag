@@ -618,6 +618,7 @@ def test_install_runs_only_from_a_copy_spix_cannot_change(tmp_path, weak):
         os.chown(copy / "systemd" / "spix-website.service", 1001, 1001)
     result, _ = run()
     assert result.returncode == 1 and "Stopped: root runs install.sh only from a copy" in result.stderr
+    assert "Run deploy/push-install.sh from the Mac" in result.stderr
     assert not (etc / "logrotate.d" / "spix").exists() and not list((etc / "systemd").iterdir())
 
 
@@ -651,3 +652,17 @@ def test_install_refuses_to_run_for_either_app_user(tmp_path, user):
     result = subprocess.run(["bash", "-c", f"{step}\nowned_safely {tmp_path}"], capture_output=True, text=True,
                             env={"PATH": "/usr/bin:/bin", "SUDO_USER": user})
     assert result.returncode == 1 and f"not as {user}" in result.stderr
+
+
+def test_the_staging_refusal_names_push_install_staging(tmp_path):
+    script = (DEPLOY / "install-staging.sh").read_text()
+    steps = "".join(re.search(rf"^{name}\(\) \{{[^\n]*\n.*?^\}}\n", script, re.M | re.S).group(0)
+                    for name in ("owned_safely", "trusted_copy"))
+    copy = tmp_path / "copy"
+    copy.mkdir(mode=0o777)
+    copy.chmod(0o777)  # writable by others: refused
+    (copy / "install-staging.sh").write_text("")
+    result = subprocess.run(["bash", "-c", f"HERE={copy}\nSCRIPT={copy}/install-staging.sh\n{steps}\ntrusted_copy"],
+                            capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "SUDO_USER": "root"})
+    assert result.returncode == 1 and "root runs install-staging.sh only" in result.stderr
+    assert "Run deploy/push-install.sh --staging from the Mac" in result.stderr
