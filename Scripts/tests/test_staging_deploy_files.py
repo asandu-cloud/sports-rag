@@ -147,3 +147,28 @@ def test_the_clone_address_is_fixed_never_read_from_spixs_repository():
     script = INSTALL.read_text()
     assert "remote get-url" not in script
     assert 'REPO=git@github.com:asandu-cloud/sports-rag.git' in script
+
+
+def _function(script, name):
+    return re.search(rf"^{name}\(\) \{{[^\n]*\n.*?^\}}\n", script, re.M | re.S).group(0)
+
+
+def test_install_staging_carries_installs_trust_checks_byte_for_byte():
+    # D150: root runs an installer only from a copy root or the owner alone can change; one text for both scripts.
+    production, staging = (DEPLOY / "install.sh").read_text(), INSTALL.read_text()
+    for name in ("owned_safely", "trusted_copy"):
+        assert _function(staging, name) == _function(production, name), name
+    assert 'HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)\nSCRIPT="$HERE/$(basename "${BASH_SOURCE[0]}")"\n' in staging
+    lines = [line.strip() for line in staging.splitlines()]
+    root_check = lines.index('[[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }')
+    assert lines.index("cd /") < root_check
+    first_change = next(i for i, line in enumerate(lines) if line.startswith(("useradd", "groupadd", "install ", "ufw")))
+    assert lines.index("trusted_copy") < first_change and lines.index("trusted_copy") > root_check
+    units = lines.index('install -m 644 "$HERE"/staging/systemd/spix-staging-* /etc/systemd/system/')
+    assert lines[units - 1] == 'trusted_copy "$HERE/staging" "$HERE/staging/systemd" "$HERE"/staging/systemd/spix-staging-*'
+
+
+def test_nothing_tells_anyone_to_run_the_staging_installer_from_the_live_folder():
+    for path in (INSTALL, DEPLOY / "README.md", DEPLOY / "deploy.sh", DEPLOY / "push-install.sh"):
+        assert "bash /srv/spix/deploy/install-staging.sh" not in path.read_text(), path.name
+    assert "deploy/push-install.sh --staging" in INSTALL.read_text()

@@ -5825,6 +5825,12 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   - a hand-over blocked by something staging put in `copy/` now ends as `handover_failed`: the work folder is
     emptied, an alert goes out, and no `READY` is written, so pull takes nothing.
   - The pushed-copy rule from D150 is still to come, once D150 is merged.
+- **Fix to task 5 (13 Dec): the staging installer runs only from the pushed copy (D150's rule).** After D150's merge,
+  `install-staging.sh` carries install.sh's `owned_safely` and `trusted_copy` word for word (a test holds the two
+  texts equal). It stops, changing nothing, unless it and every folder above it are owned by root or the owner, are not
+  links and are not writable by group or others. It never runs as spix or spix-staging, and it checks the units again
+  just before it installs them. It runs through `deploy/push-install.sh --staging` from the Mac, never from
+  `/srv/spix`; `deploy.sh`'s staging warning says so. Task 5 is complete with this fix.
 
 **D150 — Root never runs or follows what spix controls (13 Dec; cyber, D-number from the orchestrator).**
 Found in the D149 task 5 review. The owner ran `sudo bash /srv/spix/deploy/install.sh`, and `spix` can edit that script,

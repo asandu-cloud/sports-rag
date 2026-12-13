@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Set up the staging site on the Spix server (tracker D149, task 5): Ubuntu 24.04, run as root, from production's
-# checkout. Safe to run more than once. It stops before any change until the live side is closed to other users
-# (deploy/README.md, section 8).
+# Set up the staging site on the Spix server (tracker D149, task 5): Ubuntu 24.04, run as root. Safe to run more than
+# once. It stops before any change until the live side is closed to other users (deploy/README.md, section 8).
 #
-#   sudo bash /srv/spix/deploy/install-staging.sh                    first run: the spix-staging user, its folders,
-#                                                                     its GitHub key, the firewall rule for 8001
-#   sudo bash /srv/spix/deploy/install-staging.sh                    after the clone: the venv, the log files, the
-#                                                                     three units (installed, not enabled)
-#   ... --deploy-key FILE.pub                                         the GitHub Action's public key, allowed to run
-#                                                                     staging's deploy/deploy.sh only
+#   deploy/push-install.sh --staging                  from the owner's Mac. First run: the spix-staging user, the
+#                                                     spix-feed group, the folders, its GitHub key, the firewall rule
+#   deploy/push-install.sh --staging                  after the clone: the venv, the log files, the units (installed,
+#                                                     not enabled)
+#   ... --deploy-key FILE.pub                         the GitHub Action's public key (a path on the server), allowed
+#                                                     to run staging's deploy/deploy.sh only
+#
+# Like install.sh (D150), it runs only from a copy that root or the owner alone can change, never from /srv/spix, which
+# spix can edit, and takes the units from that copy. push-install.sh copies deploy/ at origin/production there.
 #
 # spix-staging is never in the spix group. The nightly rebuild has no root step: spix scrubs a copy in the hand-off's
 # work folder (spix's alone, 700) and renames it into the hand-off's copy folder (spix:spix-feed 2770), where
@@ -27,7 +29,6 @@ STAGING_USER=spix-staging
 FEED=spix-feed
 REPO=git@github.com:asandu-cloud/sports-rag.git  # fixed here, never read from spix's own git settings
 PYTHON_VERSION=3.13
-HERE=$(cd "$(dirname "$0")" && pwd)
 DEPLOY_KEY=
 while (( $# )); do
   case "$1" in
@@ -40,11 +41,43 @@ if [[ -n $DEPLOY_KEY ]]; then
   [[ -f $DEPLOY_KEY ]] || { echo "No such key file: $DEPLOY_KEY" >&2; exit 2; }
   DEPLOY_KEY="$(cd "$(dirname "$DEPLOY_KEY")" && pwd)/$(basename "$DEPLOY_KEY")"
 fi
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+SCRIPT="$HERE/$(basename "${BASH_SOURCE[0]}")"
 # Commands run as spix-staging inherit this folder; uv reads uv.toml from it.
 cd /
 
 say() { printf '\n== %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }
+
+# install.sh's checks, word for word (D150; a test holds them equal).
+owned_safely() {  # each path: no link, owned by root or the sudo user, not writable by group or others
+  local path perms uid sudo_uid
+  case ${SUDO_USER:-root} in  # the same text in install-staging.sh (D150)
+    spix|spix-staging) echo "Run it as the owner, not as ${SUDO_USER}." >&2; return 1 ;;
+  esac
+  sudo_uid=$(id -u "${SUDO_USER:-root}")
+  for path in "$@"; do
+    [[ -e $path && ! -L $path ]] || { echo "$path: missing or a link" >&2; return 1; }
+    read -r perms _ uid _ < <(ls -ldn "$path")
+    [[ ${perms:5:1} != w && ${perms:8:1} != w ]] || { echo "$path: writable by group or others" >&2; return 1; }
+    [[ $uid == 0 || $uid == "$sudo_uid" ]] || { echo "$path: owned by uid $uid" >&2; return 1; }
+  done
+}
+
+trusted_copy() {  # the script, the given files, and every folder above the script
+  local dir=$HERE paths=("$SCRIPT" "$@")
+  while true; do
+    paths+=("$dir")
+    [[ $dir != / ]] || break
+    dir=$(dirname "$dir")
+  done
+  if ! owned_safely "${paths[@]}"; then
+    echo "Stopped: root runs install.sh only from a copy that root or ${SUDO_USER:-root} alone can change. Run" \
+         "deploy/push-install.sh from the Mac (deploy/README.md). Nothing changed." >&2
+    exit 1
+  fi
+}
+trusted_copy
 
 say "The live side must be closed to other users first"
 live_mode=$(stat -c %a "$LIVE")
@@ -118,6 +151,7 @@ if as_staging test -d "$STAGING/.git"; then
   done
 
   say "The staging units (installed, not enabled)"
+  trusted_copy "$HERE/staging" "$HERE/staging/systemd" "$HERE"/staging/systemd/spix-staging-*
   install -m 644 "$HERE"/staging/systemd/spix-staging-* /etc/systemd/system/
   systemctl daemon-reload
   STEP="Units installed. Next: the staging .env, the first rebuild and the start (deploy/README.md, section 9)."
