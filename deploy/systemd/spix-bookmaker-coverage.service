@@ -9,6 +9,7 @@ Wants=network-online.target
 Type=oneshot
 User=spix
 Group=spix
+UMask=0027
 WorkingDirectory=/srv/spix
 Environment=TZ=Europe/Bucharest
 ExecStart=/srv/spix/.venv/bin/python -B -m Scripts.ops.bookmaker_coverage

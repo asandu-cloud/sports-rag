@@ -10,6 +10,7 @@ Wants=network-online.target tailscaled.service
 Type=simple
 User=spix
 Group=spix
+UMask=0027
 WorkingDirectory=/srv/spix
 Environment=TZ=Europe/Bucharest
 ExecStart=/bin/sh -c 'exec /srv/spix/.venv/bin/python -m Scripts.ops.owner_dashboard --host "$$(tailscale ip -4 2>/dev/null | head -n 1)"'

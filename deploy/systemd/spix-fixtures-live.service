@@ -10,6 +10,7 @@ Wants=network-online.target
 Type=simple
 User=spix
 Group=spix
+UMask=0027
 WorkingDirectory=/srv/spix
 Environment=TZ=Europe/Bucharest
 ExecStart=/srv/spix/.venv/bin/python -m Scripts.ops.redacted_log fixtures-live -- /srv/spix/.venv/bin/python -m Scripts.data_platform fixtures-live

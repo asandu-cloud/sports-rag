@@ -127,7 +127,7 @@ CONF
 
 say "User $APP_USER and $APP"
 id -u "$APP_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$APP_USER"
-install -d -o "$APP_USER" -g "$APP_USER" -m 755 "$APP"
+install -d -o "$APP_USER" -g "$APP_USER" -m 750 "$APP"  # closed to other users (D149 task 4)
 HOME_DIR=$(getent passwd "$APP_USER" | cut -d: -f6)
 install -d -o "$APP_USER" -g "$APP_USER" -m 700 "$HOME_DIR/.ssh"
 if [[ ! -f "$HOME_DIR/.ssh/id_ed25519" ]]; then
@@ -191,7 +191,7 @@ if [[ -d "$APP/.git" ]]; then
   fi
 
   say "Log files, owned by $APP_USER (systemd would create missing ones as root)"
-  install -d -o "$APP_USER" -g "$APP_USER" -m 755 Index Index/logs
+  install -d -o "$APP_USER" -g "$APP_USER" -m 750 Index Index/logs
   for unit in deploy/systemd/spix-*.service; do
     job=$(basename "$unit" .service); job=${job#spix-}
     for stream in stdout stderr; do

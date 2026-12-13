@@ -404,3 +404,53 @@ new commit on `main`:
      `git push origin <that commit>:production`.
    - The first run should end with "Already running …".
    - Optional: protect `production` on GitHub, so only the owner can push to it.
+
+## 8. Closing the live side to other users (D149 task 4, before staging)
+
+Until now `/srv/spix`, `Index/`, `Index/backups`, `Index/logs` and `Output/` were 755, `platform.db` and the nightly
+copies 644, `.venv` 775 and `.env` 600. Any other user on the server, such as a future `spix-staging`, could read the
+live database, its journal, the copies and the code. This closes them. Nothing that runs today needs them open: our
+reads go through `sudo -u spix`, the deploy runs as `spix`, logrotate switches to `spix`, the Mac's `dev_copy` reads
+through `sudo -n -u spix` (since D149 task 1), and the owner edits `.env` with `sudo -u spix nano`.
+
+What the code does from this release on:
+- every `spix-*` unit has `UMask=0027`, and `deploy.sh` sets `umask 027`, so new files are closed to other users;
+- `install.sh` makes `/srv/spix`, `Index` and `Index/logs` 750 (it used to reset them to 755 on every run);
+- the nightly copies are made 600 (task 1).
+
+**The one-off, a server change: the owner's OK first.** After the release that carries task 4, outside refresh hours:
+1. Read the modes as they are (metadata only):
+   ```
+   sudo -u spix stat -c '%a %U:%G %n' /srv/spix /srv/spix/Index /srv/spix/Index/backups /srv/spix/Index/logs \
+     /srv/spix/Output /srv/spix/.venv /srv/spix/.env /srv/spix/Index/platform.db
+   sudo -u spix sh -c "stat -c '%a %n' /srv/spix/Index/backups/platform-*"
+   ```
+   Expected: the modes above. If anything differs, stop and write it down before going on.
+2. Close it:
+   ```
+   sudo bash /srv/spix/deploy/install.sh       # the units with UMask=0027; /srv/spix, Index, Index/logs to 750
+   sudo -u spix chmod 640 /srv/spix/Index/platform.db
+   sudo -u spix sh -c 'chmod 600 /srv/spix/Index/backups/platform-*'
+   sudo -u spix chmod 755 /srv/spix/.venv
+   ```
+   `chmod 750 /srv/spix` alone shuts every other user out of everything below it; the rest is a second layer. SQLite
+   gives a new `-journal` the database file's mode, so 640 covers it. The 750s keep the `spix` group, which has no
+   members; `spix-staging` is never added to it. The four long-running services take the new UMask at their next
+   restart (the next release restarts them); no restart is needed now.
+3. Check:
+   ```
+   sudo -u nobody ls /srv/spix                                   # Permission denied
+   sudo -u nobody cat /srv/spix/Index/platform.db > /dev/null    # Permission denied
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/   # 401: the website still answers
+   ```
+   The next morning: `Index/logs/backup.stdout.log` ends with `"status": "ok"`, and the jobs' logs carry on as before.
+
+**Undo** (back to the modes above, run as `spix`):
+```
+sudo -u spix chmod 755 /srv/spix /srv/spix/Index /srv/spix/Index/logs
+sudo -u spix chmod 644 /srv/spix/Index/platform.db
+sudo -u spix sh -c 'chmod 644 /srv/spix/Index/backups/platform-*'
+sudo -u spix chmod 775 /srv/spix/.venv
+```
+To undo the code as well, revert D149 task 4 on `main`, release it, and run `sudo bash /srv/spix/deploy/install.sh`
+to put back the units without `UMask`. Never undo while a `spix-staging` user exists.
