@@ -354,8 +354,10 @@ on it. The Discord bot still runs the old engine until A7.
     workflow tags each release `prod-YYYY-MM-DD-HHMM` UTC; past releases tagged by hand; `deploy/rollback.sh <tag>`),
     task 4 (UMask 0027, 750 folders; the one-off chmod in `deploy/README.md` section 8 needs the owner's OK) and task 3
     (staging `.env` builder and start-up guard, a no-op on production) and task 5 (the no-root nightly staging rebuild:
-    release, export, pull; staging units; `install-staging.sh` via `push-install.sh --staging`; nothing installed).
-    Task 6 (the runbook and the rollback rehearsal) follows.
+    release, export, pull; staging units; `install-staging.sh` via `push-install.sh --staging`; nothing installed) and
+    task 6 (the staging runbook, `deploy/README.md` section 9: setup, the release checklist, the firewall check, the
+    one-command stop and the rollback rehearsal; staging's `.env` is built with no root). Waiting for the owner: the
+    releases (first `dca11d2`, tasks 1 and 7), the task 4 one-off, the first staging setup and the rehearsal, and C.
 - **Install only through `deploy/push-install.sh` from the Mac (D150, cyber, merged 13 Dec).** Root never runs
   `/srv/spix/deploy/install.sh`, which spix can edit: the script refuses any copy spix could change. `push-install.sh`
   archives `deploy/` at `origin/production`, copies it to `~ubuntu/spix-deploy` and runs it with sudo (`--staging` for
