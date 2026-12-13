@@ -5714,3 +5714,19 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   `test_platform_backup.py`; full suite 3,624 passed, 4 skipped. Needs a release only: no restart, no unit change,
   no `.env` line. The unit file's comment still says `.db`; task 4 updates it with the unit changes, so this release
   asks for no `install.sh` run.
+- **Task 7 done (13 Dec): release tags and an emergency way back.** `deploy.yml` gains a `tag` job that runs only
+  after the deploy job succeeds. It alone has `contents: write`, runs no third-party action, and makes an annotated
+  tag `prod-YYYY-MM-DD-HHMM` (UTC) on the deployed commit through GitHub's API with the run's own token. If the
+  repository refuses that, the tag job fails, the deploy stays green, and the orchestrator tags by hand.
+  `deploy/rollback.sh <tag>`, run on `main` in the Mac's main folder, makes one commit with exactly the tag's files and
+  `HEAD` as parent, checks it against the tag, and prints the push commands without pushing. It refuses on another
+  branch, with uncommitted changes, with an unknown or badly named tag, or when `origin/production` has commits
+  `main` lacks. Runbook section 7 gains the tags and both ways back. 8 tests in `test_rollback_script.py` (on a
+  throwaway repo, including the server's fast-forward) and 2 in `test_deploy_files.py`; full suite 3,634 passed,
+  4 skipped. Needs a release only; the first release with it should end with a new `prod-…` tag.
+  - **Fix (13 Dec, orchestrator's review):** the Mac's main folder always carries tracked changes that aren't ours
+    (`Index/normalized_*_2024_25.json`, `Index/referee_profiles.json`, `Index/variable_dictionary.txt`, `README.md`),
+    so "refuse on any uncommitted change" would have stopped every real rollback. It now refuses only when an
+    uncommitted or staged change touches a file the rollback would change, and names those files; other changes stay
+    as they were. 3 more tests (10 in `test_rollback_script.py`), and a dry run on a scratch clone of this repo back
+    to `prod-2026-12-10-2233` with such changes: one commit, the tag's tree, a fast-forward from `production`.
