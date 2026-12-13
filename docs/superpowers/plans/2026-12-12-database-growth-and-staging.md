@@ -1,7 +1,8 @@
 # Database growth and a staging site (D149)
 
 **Status: approved by the owner on 13 Dec for task 1 (A) and the staging tasks 3–6, with task 7 (versions and
-rollback, the owner's request). Task 2 (C) is not approved yet.** Every figure below was read on 12 Dec from the
+rollback, the owner's request). Task 2 (C) approved on 13 Dec evening: code only; the swap window is booked with the
+owner separately.** Every figure below was read on 12 Dec from the
 server, read-only: the two nightly copies opened with `immutable=1` at the lowest disk priority, never the live file.
 
 ## Progress
@@ -19,7 +20,7 @@ alone with `git revert <its done commit>`. The owner is asked, through the orche
 | 3 | Staging `.env` builder and start-up guard | Done | d91164e, 96ec212 | 26 in `test_staging_env.py`; suite 3,672 passed, 4 skipped |
 | 5 | Staging units, install option, deploy settings, second workflow | Done | d720100, 3e53f7f | 11 in `test_staging_refresh.py`, 8 in `test_staging_deploy_files.py`, 1 in `test_deploy_script.py`; suite 3,692 passed, 4 skipped |
 | 6 | Runbook, and one rehearsed rollback on staging | Done (runbook; the rehearsal runs on the server after the first setup) | c4715c8, done in the next commit | 1 in `test_staging_deploy_files.py`; suite 3,724 passed, 5 skipped |
-| 2 | Compressed read JSON (C) | Waiting for the owner | | |
+| 2 | Compressed read JSON (C) | In progress | | |
 
 ## 1. What grows
 
