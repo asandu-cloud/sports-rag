@@ -15,8 +15,8 @@ alone with `git revert <its done commit>`. The owner is asked, through the orche
 |---|---|---|---|---|
 | 1 | Compressed nightly copies (A) | Done | 19f8bcd, e164df7 | 20 in `test_platform_backup.py`; suite 3,624 passed, 4 skipped |
 | 7 | Release tags and `rollback.sh` | Done | 1163c30, 333d393 | 8 in `test_rollback_script.py`, 2 in `test_deploy_files.py`; suite 3,634 passed, 4 skipped |
-| 4 | Close the live side to other users | Done (code; the one-off chmod waits for the owner) | ee9314a start, done in the next commit | 3 in `test_deploy_files.py`; suite 3,646 passed, 4 skipped |
-| 3 | Staging `.env` builder and start-up guard | Not started | | |
+| 4 | Close the live side to other users | Done (code; the one-off chmod waits for the owner) | ee9314a, 463e37b | 3 in `test_deploy_files.py`; suite 3,646 passed, 4 skipped |
+| 3 | Staging `.env` builder and start-up guard | Done | d91164e start, done in the next commit | 26 in `test_staging_env.py`; suite 3,672 passed, 4 skipped |
 | 5 | Staging units, install option, deploy settings, second workflow | Not started | | |
 | 6 | Runbook, and one rehearsed rollback on staging | Not started | | |
 | 2 | Compressed read JSON (C) | Waiting for the owner | | |

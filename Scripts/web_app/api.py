@@ -22,6 +22,10 @@ _RAG_INGEST = os.path.join(_PROJECT_ROOT, "Scripts", "rag_ingest")
 if _RAG_INGEST not in sys.path:
     sys.path.insert(0, _RAG_INGEST)
 
+from Scripts.ops.staging_guard import enforce as _staging_guard
+
+_staging_guard()  # D149: a staging site that isn't sealed off from production stops here; production is untouched
+
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
