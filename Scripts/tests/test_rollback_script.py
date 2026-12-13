@@ -40,7 +40,8 @@ def repo(tmp_path):
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     git(tmp_path, "clone", "-q", str(origin), str(mac))
     git(mac, "checkout", "-q", "-b", "main")
-    released = commit(mac, {"app.py": "v1\n", "old.py": "kept\n"}, "release one")
+    released = commit(mac, {"app.py": "v1\n", "old.py": "kept\n", "notes.txt": "the owner's\n",
+                             "data.json": "{}\n"}, "release one")
     git(mac, "tag", "-a", TAG, "-m", "Production release that ran", released)
     commit(mac, {"app.py": "v2\n", "new.py": "added\n"}, "work after the release", remove=["old.py"])
     git(mac, "push", "-q", "origin", "main", f"{released}:refs/heads/production", "--tags")
@@ -84,8 +85,14 @@ def other_branch(repo):
     return [TAG]
 
 
-def dirty_tree(repo):
+def dirty_file_the_rollback_changes(repo):
     (repo / "app.py").write_text("half done\n")
+    return [TAG]
+
+
+def staged_file_the_rollback_changes(repo):
+    (repo / "new.py").write_text("staged\n")
+    git(repo, "add", "new.py")
     return [TAG]
 
 
@@ -103,7 +110,8 @@ def no_production_ref(repo):
     return [TAG]
 
 
-@pytest.mark.parametrize("setup, code", [(bad_name, 2), (unknown_tag, 1), (other_branch, 1), (dirty_tree, 1),
+@pytest.mark.parametrize("setup, code", [(bad_name, 2), (unknown_tag, 1), (other_branch, 1),
+                                         (dirty_file_the_rollback_changes, 1), (staged_file_the_rollback_changes, 1),
                                          (production_ahead, 1), (no_production_ref, 1)])
 def test_each_refusal_leaves_head_where_it_was(repo, setup, code):
     args = setup(repo)
@@ -111,3 +119,19 @@ def test_each_refusal_leaves_head_where_it_was(repo, setup, code):
     result = rollback(repo, *args)
     assert result.returncode == code and result.stderr.strip()
     assert git(repo, "rev-parse", "HEAD") == before
+    if setup in (dirty_file_the_rollback_changes, staged_file_the_rollback_changes):
+        assert ("app.py" if setup is dirty_file_the_rollback_changes else "new.py") in result.stderr
+
+
+def test_unrelated_uncommitted_changes_let_it_through_and_stay_as_they_were(repo):
+    # The Mac's main folder always carries tracked changes that aren't ours (Index/*.json, README.md, 13 Dec).
+    (repo / "notes.txt").write_text("edited by hand\n")
+    (repo / "data.json").unlink()
+    before = git(repo, "rev-parse", "HEAD")
+    result = rollback(repo, TAG)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD^") == before
+    assert git(repo, "rev-parse", "HEAD^{tree}") == git(repo, "rev-parse", f"{TAG}^{{tree}}")
+    assert (repo / "notes.txt").read_text() == "edited by hand\n" and not (repo / "data.json").exists()
+    assert sorted(line.strip() for line in git(repo, "status", "--porcelain").splitlines()) == ["D data.json",
+                                                                                              "M notes.txt"]

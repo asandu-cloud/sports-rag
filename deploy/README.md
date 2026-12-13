@@ -358,8 +358,9 @@ new commit on `main`:
   ```
   It makes one commit whose files are exactly that release's, checks it against the tag, and prints the two push
   commands. It pushes nothing; the owner's OK comes first. Those files already ran, so no new checks are needed. It
-  refuses (changing nothing) on another branch, with uncommitted changes, with an unknown tag, or when
-  `origin/production` has commits `main` lacks. It also takes `main` back to that version: once the problem is fixed,
+  refuses (changing nothing) on another branch, with an unknown tag, when `origin/production` has commits `main`
+  lacks, or when an uncommitted change touches a file the rollback would change (it names them). Other uncommitted
+  changes, like the main folder's usual `Index/…` and `README.md` ones, are left as they are. It also takes `main` back to that version: once the problem is fixed,
   bring the later work back with `git revert <the rollback commit>`.
 
 **One-time set-up.** The owner handles the secrets; Claude never sees them.

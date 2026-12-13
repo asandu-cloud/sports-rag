@@ -23,8 +23,15 @@ main() {
     echo "Run this on main, in the Mac's main folder. Nothing changed." >&2
     exit 1
   fi
-  if ! git diff --quiet || ! git diff --cached --quiet; then
-    echo "The working tree has uncommitted changes. Commit or set them aside first. Nothing changed." >&2
+  # The main folder always carries tracked changes that aren't ours (13 Dec), so only changes to files the rollback
+  # would change stop it. git merge --ff-only refuses to overwrite local changes anyway.
+  local overlap
+  overlap=$(comm -12 <({ git diff --name-only; git diff --cached --name-only; } | sort -u) \
+                     <(git diff --name-only HEAD "$tag" | sort -u))
+  if [[ -n $overlap ]]; then
+    echo "Uncommitted changes touch files the rollback would change; commit or set them aside first:" >&2
+    printf '  %s\n' $overlap >&2
+    echo "Nothing changed." >&2
     exit 1
   fi
   if ! git rev-parse -q --verify refs/remotes/origin/production >/dev/null; then

@@ -5724,3 +5724,9 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   `main` lacks. Runbook section 7 gains the tags and both ways back. 8 tests in `test_rollback_script.py` (on a
   throwaway repo, including the server's fast-forward) and 2 in `test_deploy_files.py`; full suite 3,634 passed,
   4 skipped. Needs a release only; the first release with it should end with a new `prod-…` tag.
+  - **Fix (13 Dec, orchestrator's review):** the Mac's main folder always carries tracked changes that aren't ours
+    (`Index/normalized_*_2024_25.json`, `Index/referee_profiles.json`, `Index/variable_dictionary.txt`, `README.md`),
+    so "refuse on any uncommitted change" would have stopped every real rollback. It now refuses only when an
+    uncommitted or staged change touches a file the rollback would change, and names those files; other changes stay
+    as they were. 3 more tests (10 in `test_rollback_script.py`), and a dry run on a scratch clone of this repo back
+    to `prod-2026-12-10-2233` with such changes: one commit, the tag's tree, a fast-forward from `production`.
