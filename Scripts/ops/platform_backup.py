@@ -1,20 +1,26 @@
-"""The nightly copy of platform.db on the server (tracker D115, server-move task 4).
+"""The nightly copy of platform.db on the server (tracker D115, server-move task 4; compressed since D149 task 1).
 
     python -m Scripts.ops.platform_backup [--folder Index/backups]
 
 Run by ``spix-backup.timer`` at 04:30 Bucharest time. It copies ``Index/platform.db`` with SQLite's backup API inside
-the data gate (a reader's gate, so the board keeps working), into ``Index/backups/platform-YYYY-MM-DD.db`` through a
-``.partial`` name, checks the copy with ``PRAGMA quick_check``, and keeps the newest two. It stands down while the
+the data gate (a reader's gate, so the board keeps working) into a ``.partial`` file, checks it with
+``PRAGMA quick_check``, compresses it with zstd into ``Index/backups/platform-YYYY-MM-DD.db.zst`` (about 1 GB for
+16 GB), and tests that with ``zstd -t``. Only then does the older copy go: the newest two are kept, plain ``.db``
+copies from before D149 counted with them. Copies are 600, so only spix reads members' rows. It stands down while the
 refresh holds the gate (the timer tries again the next night), and refuses with an alert to the owner's chat when the
-copy would leave under 15 GB free or fails its check. The Mac fetches the newest copy with ``Scripts.ops.dev_copy``.
+copy would leave less free than the larger of 15 GB and the database size plus 2 GB (room to unpack a copy for a
+restore), when either check fails, or when zstd is missing. Restore with ``zstd -d``. The Mac fetches the newest copy
+with ``Scripts.ops.dev_copy``.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -25,8 +31,21 @@ from Scripts.ops.odds_archive import ROOT
 SOURCE = ROOT / "Index" / "platform.db"
 FOLDER = ROOT / "Index" / "backups"
 KEEP = 2
-MIN_FREE = 15 * 1024 ** 3
 GB = 1024 ** 3
+MIN_FREE = 15 * GB
+RESTORE_ROOM = 2 * GB
+COPY = re.compile(r"^platform-\d{4}-\d{2}-\d{2}\.db(\.zst)?$")
+PARTIAL = "platform-????-??-??.db*.partial"
+ZSTD_PLACES = ("/usr/bin", "/opt/homebrew/bin", "/usr/local/bin")  # launchd's PATH lacks Homebrew's
+
+
+def find_zstd() -> str | None:
+    return shutil.which("zstd", path=os.pathsep.join([os.environ.get("PATH", ""), *ZSTD_PLACES]))
+
+
+def min_free(size: int) -> int:
+    """The free space a copy must leave: 15 GB, or enough to unpack a copy of this size for a restore."""
+    return max(MIN_FREE, size + RESTORE_ROOM)
 
 
 def quick_check(path: Path) -> str:
@@ -38,27 +57,38 @@ def quick_check(path: Path) -> str:
 
 
 def _copies(folder: Path):
-    return sorted(folder.glob("platform-????-??-??.db"))
+    return sorted((path for path in folder.iterdir() if COPY.match(path.name)), key=lambda path: path.name)
+
+
+def _private_file(path: Path):
+    return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb")
 
 
 def backup(source: Path, folder: Path, *, today: date, gate, free_bytes: Callable[[Path], int],
-           alert: Callable[[str], object]) -> dict:
+           alert: Callable[[str], object], zstd: str | None) -> dict:
     from Scripts.data_platform.services.refresh_coordination import RefreshBusy
 
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"platform-{today.isoformat()}.db"
-    partial = folder / f"{target.name}.partial"
-    partial.unlink(missing_ok=True)
+    target = folder / f"platform-{today.isoformat()}.db.zst"
+    partial = folder / f"platform-{today.isoformat()}.db.partial"
+    packed = folder / f"{target.name}.partial"
+    for leftover in folder.glob(PARTIAL):
+        leftover.unlink()  # a crashed night's partials
+    if zstd is None:
+        alert("Spix nightly copy refused: zstd is missing on the server. The previous copy is kept.")
+        return {"status": "no_zstd"}
     for old in [path for path in _copies(folder) if path != target][:-(KEEP - 1) or None]:
-        old.unlink()  # room for tonight's copy: the newest older copy stays until it is checked
+        old.unlink()  # room for tonight's copy: the newest older copy stays until tonight's passes both checks
     size = source.stat().st_size
     free = free_bytes(folder)
-    if free - size < MIN_FREE:
+    line = min_free(size)
+    if free - size < line:
         alert(f"Spix nightly copy refused: it would leave {(free - size) / GB:.1f} GB free on the server, under "
-              f"15 GB. Free some space or resize the disk.")
+              f"{line / GB:.0f} GB (room to unpack a copy). Free some space or resize the disk.")
         return {"status": "low_disk", "free_gb": round(free / GB, 1), "size_gb": round(size / GB, 1)}
     try:
         with gate():
+            _private_file(partial).close()  # SQLite keeps the mode of a file that exists; its journal follows it
             src = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
             dst = sqlite3.connect(partial)
             try:
@@ -74,11 +104,21 @@ def backup(source: Path, folder: Path, *, today: date, gate, free_bytes: Callabl
         partial.unlink(missing_ok=True)
         alert(f"Spix nightly copy failed its check ({result.splitlines()[0][:80]}). The previous copy is kept.")
         return {"status": "check_failed", "check": result[:200]}
-    os.replace(partial, target)
+    with _private_file(packed) as out:
+        compressed = subprocess.run([zstd, "-3", "-T2", "-q", "-c", str(partial)], stdout=out,
+                                    stderr=subprocess.PIPE, text=True)
+    tested = compressed.returncode == 0 and subprocess.run(
+        [zstd, "-t", "-q", str(packed)], capture_output=True, text=True).returncode == 0
+    partial.unlink(missing_ok=True)
+    if not tested:
+        packed.unlink(missing_ok=True)
+        alert("Spix nightly copy failed its zstd test. The previous copy is kept.")
+        return {"status": "zstd_test_failed"}
+    os.replace(packed, target)
     for old in _copies(folder)[:-KEEP]:
         old.unlink()
     return {"status": "ok", "path": str(target), "size_gb": round(size / GB, 1),
-            "kept": [path.name for path in _copies(folder)]}
+            "packed_gb": round(target.stat().st_size / GB, 2), "kept": [path.name for path in _copies(folder)]}
 
 
 def main(argv=None) -> int:
@@ -88,7 +128,8 @@ def main(argv=None) -> int:
     from Scripts.data_platform.services import ops_alerts
     from Scripts.data_platform.services.refresh_coordination import data_access
     result = backup(SOURCE, args.folder, today=date.today(), gate=data_access,
-                    free_bytes=lambda path: shutil.disk_usage(path).free, alert=ops_alerts.notify)
+                    free_bytes=lambda path: shutil.disk_usage(path).free, alert=ops_alerts.notify,
+                    zstd=find_zstd())
     print(json.dumps(result), flush=True)
     return 0 if result["status"] in ("ok", "refresh_running") else 1
 

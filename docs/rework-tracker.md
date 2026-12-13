@@ -5697,3 +5697,20 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   falls back to `spix_preview`. Production sets nothing and keeps `spix_preview`, so the live site is unchanged.
   Staging's `.env` builder (backend, task 3) sets its own name, e.g. `SPIX_PREVIEW_COOKIE=spix_preview_staging`.
   8 new tests (a second site keeps its own cookie; bad names fall back). No website restart or `.env` change needed.
+- **Approved (13 Dec, owner, through the orchestrator):** task 1 (A) now, then the staging tasks 3–6. Task 2 (C) is
+  not approved yet. The owner also asked for good version control and a clear way back, so the plan gains section 6
+  ("Versions and rollback") and task 7: a `prod-…`/`staging-…` tag made by the workflow after each successful deploy,
+  and `deploy/rollback.sh <tag>` for an emergency return to a version that already ran. Build order 1, 7, 4, 3, 5, 6,
+  one start and one done commit per task (`D149 task N`). Each release, the one-off chmod and the first staging setup
+  still wait for the owner's OK.
+- **Task 1 done (13 Dec): the nightly copies are compressed.** `platform_backup` makes the plain copy and checks it
+  with `quick_check` as before, then compresses it with `zstd -3 -T2` into `platform-YYYY-MM-DD.db.zst` and tests that
+  with `zstd -t`. Only then does the older copy go; the newest two are kept, the plain copies from before counted with
+  them. Copies are created 600. A crashed night's partials are cleared. The refusal line is now the larger of 15 GB
+  and the database size plus 2 GB (room to unpack a copy for a restore). It also refuses, with an alert, when zstd is
+  missing or `zstd -t` fails, always keeping yesterday's copy. `dev_copy` lists and fetches as `spix` (the copies are
+  600), checks the Mac's room before fetching and again from the `.zst` header before unpacking (status `no_room`,
+  nothing changed), and unpacks with zstd found by full path. The runbook gains the restore and the undo. 20 tests in
+  `test_platform_backup.py`; full suite 3,624 passed, 4 skipped. Needs a release only: no restart, no unit change,
+  no `.env` line. The unit file's comment still says `.db`; task 4 updates it with the unit changes, so this release
+  asks for no `install.sh` run.
