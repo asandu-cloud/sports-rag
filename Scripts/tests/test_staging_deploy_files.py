@@ -172,3 +172,17 @@ def test_nothing_tells_anyone_to_run_the_staging_installer_from_the_live_folder(
     for path in (INSTALL, DEPLOY / "README.md", DEPLOY / "deploy.sh", DEPLOY / "push-install.sh"):
         assert "bash /srv/spix/deploy/install-staging.sh" not in path.read_text(), path.name
     assert "deploy/push-install.sh --staging" in INSTALL.read_text()
+
+
+def test_the_runbook_covers_setup_release_stop_and_the_rehearsal_and_stops_every_staging_unit():
+    text = (DEPLOY / "README.md").read_text()
+    section = text[text.index("## 9. The staging site"):]
+    stop = next(line.strip() for line in section.splitlines() if line.strip().startswith("sudo systemctl disable --now"))
+    named = {name if "." in name else f"{name}.service" for name in stop.split()[4:]}
+    assert named == {path.name for path in STAGING_UNITS.iterdir() if "@" not in path.name}
+    assert not any(name.startswith("spix-") and not name.startswith("spix-staging-") for name in named)
+    for step in ("deploy/push-install.sh --staging", "staging_env export", "staging_env write",
+                 "spix-staging-release.service", "bash deploy/rollback.sh", ":staging", "staging-", "ufw status",
+                 ":8000", ":8001", "SupplementaryGroups", "never open"):
+        assert step in section, step
+    assert "sudo .venv/bin/python" not in section and "sudo bash /srv/spix" not in section  # no root runs spix's code
