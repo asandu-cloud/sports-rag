@@ -5765,3 +5765,23 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
 - **Fix to section 8 (13 Dec):** `bet_tracker.db`, `telegram_bot.db` and `live_feed.db` run in WAL mode on the
   server, and their `-wal` and `-shm` files are 644. SQLite gives those files the database's mode only when it makes
   them, so the one-off and the undo now set `-wal`, `-shm` and `-journal` beside each member file. Docs only.
+
+**D150 — Root never runs or follows what spix controls (13 Dec; cyber, D-number from the orchestrator).**
+Found in the D149 task 5 review. The owner ran `sudo bash /srv/spix/deploy/install.sh`, and `spix` can edit that script,
+the units and the logrotate file root copies into `/etc`, so taking over the website's user meant root at the owner's
+next run (the task 4 one-off is one). As root, install.sh also chowned `known_hosts` and `authorized_keys` and ran
+`install -o` on `.ssh`, `Index`, `Index/logs` and the log files, following any link spix had planted there.
+- `install.sh` stops, changing nothing, unless it, its units, its logrotate file and every folder above it are owned
+  by root or the sudo user, aren't links, and aren't writable by group or others; and never run as `spix`. It takes
+  the units and the logrotate file from its own copy, never from `/srv/spix`.
+- Every step on `spix`'s own files runs as `spix` (`.ssh`, `known_hosts`, `authorized_keys`, `Index`, `Index/logs`,
+  the log files, the requirements hash). Root makes only `/srv/spix` itself, after checking it is a folder, not a
+  link (`/srv` is root's, so it can't be swapped after the check).
+- `deploy/push-install.sh` (on the Mac) fetches `origin/production`, prints its hash, copies `deploy/` at that hash to
+  `~/spix-deploy` on the server (700, no group or world write) and runs it there with sudo. Every runbook command,
+  including the task 4 one-off and its undo, and `deploy.sh`'s unit-change warning now name it. The deploy key now
+  goes to ubuntu's home, not `/tmp`.
+- Tests: links planted at `authorized_keys`, `known_hosts`, `.ssh`, `Index`, `Index/logs` and a log file, each aimed
+  at a stand-in for a root file, leave it unchanged (the old lines fail them); a link for `/srv/spix` stops the run;
+  a group-writable script or unit, a linked logrotate file or a world-writable folder above stops it; a clean run
+  twice still does what it did. D150 must be released before the task 4 one-off runs. No pick, website or `.env` change.

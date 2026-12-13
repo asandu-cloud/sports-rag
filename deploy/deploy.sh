@@ -5,7 +5,7 @@
 # It waits while the daily refresh runs or its gate marker is there (up to 90 minutes), fast-forwards to
 # origin/production (never a merge or a reset), installs requirements.txt only when it changed, restarts the website
 # and the three long-running services if they are running, and prints the commit now running. Timer jobs take the new
-# code at their next run. Changed unit files need `sudo bash deploy/install.sh`, and the run says so.
+# code at their next run. Changed unit files need `deploy/push-install.sh` from the Mac (D150), and the run says so.
 set -euo pipefail
 # Files closed to other users (D149 task 4). As the SSH forced command it runs outside the units' UMask.
 umask 027
@@ -59,7 +59,7 @@ main() {
     echo "$want" > .venv/.requirements.sha256
   fi
   if ! git diff --quiet "$old" "$new" -- deploy/systemd deploy/logrotate deploy/install.sh; then
-    echo "::warning::The server's unit files changed: run sudo bash /srv/spix/deploy/install.sh, then restart what changed."
+    echo "::warning::The server's unit files changed: run deploy/push-install.sh from the Mac (never sudo bash /srv/spix/deploy/install.sh, D150), then restart what changed."
   fi
 
   # try-restart restarts only what runs, so before the switch nothing starts. The sudoers rule allows this one line.
