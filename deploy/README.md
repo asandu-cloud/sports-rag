@@ -341,6 +341,27 @@ git push origin <checked commit on main>:production
 - When unit files change, the run ends with a warning to run `sudo bash /srv/spix/deploy/install.sh`.
 - By hand on the server, the same: `sudo -u spix bash /srv/spix/deploy/deploy.sh`.
 
+**Release tags (D149 task 7).** Once a deploy succeeds, the workflow's `tag` job puts an annotated tag
+`prod-YYYY-MM-DD-HHMM` (UTC) on the deployed commit, so every tag is a version that ran. Only that job may write to
+the repository, and it runs no third-party action. The releases before it were tagged by hand: `prod-2026-12-07-1931`
+(114aad3), `prod-2026-12-07-1957` (11e0067), `prod-2026-12-07-2030` (e84afc0) and `prod-2026-12-10-2233` (f5db43c).
+List them with `git fetch --tags origin && git tag -l 'prod-*'`. If the tag job fails, the deploy itself still ran
+(its own job is green): tag the commit by hand with `git tag -a prod-<UTC time> <hash> -m "…"` and push the tag.
+
+**Going back.** `deploy.sh` only fast-forwards, so pushing an older hash to `production` fails. Going back is always a
+new commit on `main`:
+- **Normal:** `git revert -m 1 <merge>` on `main`, the usual checks, then a release.
+- **Emergency:** in the Mac's main folder, on `main`:
+  ```
+  git fetch --tags origin
+  bash deploy/rollback.sh prod-YYYY-MM-DD-HHMM
+  ```
+  It makes one commit whose files are exactly that release's, checks it against the tag, and prints the two push
+  commands. It pushes nothing; the owner's OK comes first. Those files already ran, so no new checks are needed. It
+  refuses (changing nothing) on another branch, with uncommitted changes, with an unknown tag, or when
+  `origin/production` has commits `main` lacks. It also takes `main` back to that version: once the problem is fixed,
+  bring the later work back with `git revert <the rollback commit>`.
+
 **One-time set-up.** The owner handles the secrets; Claude never sees them.
 1. **Tailscale.**
    - In the admin console's access controls, add a `tag:ci` owned by you. Let it reach only the server's SSH port:

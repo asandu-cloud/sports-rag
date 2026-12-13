@@ -246,6 +246,38 @@ def test_the_workflow_deploys_production_over_tailscale_with_a_checked_host_key(
     assert not re.search(r"echo .*\$(SSH_KEY|KNOWN_HOSTS)", text)  # secrets go to files, never to the log
 
 
+def test_a_release_that_ran_is_tagged_by_a_job_that_alone_may_write():
+    text = (ROOT / ".github" / "workflows" / "deploy.yml").read_text()
+    deploy, tag = text.split("\n  tag:\n")
+    assert "    needs: deploy\n" in tag and "permissions:\n      contents: write" in tag
+    assert "uses:" not in tag  # no third-party code runs with write rights
+    assert "contents: write" not in deploy and "permissions:\n  contents: read" in deploy
+    assert "date -u +prod-%Y-%m-%d-%H%M" in tag and "${{ github.token }}" in tag
+
+
+def test_the_tag_step_makes_an_annotated_tag_on_the_deployed_commit(tmp_path):
+    import yaml
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "deploy.yml").read_text())
+    (step,) = workflow["jobs"]["tag"]["steps"]
+    stubs, log = tmp_path / "stubs", tmp_path / "curl.log"
+    stubs.mkdir()
+    (stubs / "curl").write_text(f"""#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "{log}"
+printf '{{"sha": "1111111111111111111111111111111111111111"}}'
+""")
+    (stubs / "curl").chmod(0o755)
+    sha = "abcdef0123456789abcdef0123456789abcdef01"
+    env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "GH_TOKEN": "t", "REPO": "owner/repo", "SHA": sha}
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    make_tag, make_ref = log.read_text().splitlines()
+    name = re.search(r'"tag":"(prod-\d{4}-\d{2}-\d{2}-\d{4})"', make_tag).group(1)
+    assert "repos/owner/repo/git/tags" in make_tag and f'"object":"{sha}"' in make_tag and '"type":"commit"' in make_tag
+    assert "repos/owner/repo/git/refs" in make_ref and f'"ref":"refs/tags/{name}"' in make_ref
+    assert '"sha":"1111111111111111111111111111111111111111"' in make_ref
+    assert f"Tagged {sha[:7]} as {name}" in result.stdout
+
+
 def test_the_github_key_may_only_run_the_deploy():
     script = (DEPLOY / "install.sh").read_text()
     assert 'KEY_LINE="restrict,command=\\"/usr/bin/bash $APP/deploy/deploy.sh\\" $(head -n 1 "$DEPLOY_KEY")"' in script
