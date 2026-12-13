@@ -647,7 +647,7 @@ def test_push_install_sends_the_released_deploy_folder_and_runs_it_from_there():
 @pytest.mark.parametrize("user", ["spix", "spix-staging"])
 def test_install_refuses_to_run_for_either_app_user(tmp_path, user):
     script = (DEPLOY / "install.sh").read_text()
-    step = re.search(r"^owned_safely\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+    step = re.search(r"^owned_safely\(\) \{[^\n]*\n.*?^\}\n", script, re.M | re.S).group(0)
     result = subprocess.run(["bash", "-c", f"{step}\nowned_safely {tmp_path}"], capture_output=True, text=True,
                             env={"PATH": "/usr/bin:/bin", "SUDO_USER": user})
     assert result.returncode == 1 and f"not as {user}" in result.stderr
