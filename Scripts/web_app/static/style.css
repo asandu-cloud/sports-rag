@@ -208,10 +208,11 @@ button, a, [role="button"], [role="link"] { touch-action: manipulation; }
   position: fixed; top: 0; left: 0; right: 0; z-index: 100;
   height: var(--topbar-h);
   background: var(--tb-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--tb-border);
 }
+/* The cobalt ground is solid, so a blur behind it would show nothing and only cost repaints (D152). The old header's
+   see-through ground keeps it. */
+html[data-logo="old"] .topbar { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 html[data-logo="old"] {
   --tb-bg: var(--header-bg); --tb-border: var(--border); --tb-fg: var(--text); --tb-fg2: var(--text2);
   --tb-hover: var(--hover-wash); --tb-active-fg: var(--accent-l); --tb-active-bg: var(--accent-dim);
@@ -383,7 +384,7 @@ html[data-logo="old"] .logo-word { display: none; }
   body[data-page="app"] .topbar .nav-link.app-nav.active::after { background: var(--accent); }
   /* The name and its cobalt copy (a text shadow one line below) roll up together inside an 18 px window. */
   .nav-roll { display: block; height: 18px; line-height: 18px; overflow: hidden; }
-  .nav-roll > span { display: block; text-shadow: 0 18px 0 var(--accent-l); transition: transform .26s cubic-bezier(.2, .7, .2, 1); }
+  .nav-roll > span { display: block; text-shadow: 0 18px 0 var(--accent-l); transition: transform .15s cubic-bezier(.2, .7, .2, 1); }
   body[data-page="app"] .topbar .nav-link.active .nav-roll > span { text-shadow: 0 18px 0 var(--text); }
   body[data-page="app"] .topbar .nav-link.app-nav:focus-visible { outline: none; }
   body[data-page="app"] .topbar .nav-link.app-nav:focus-visible .nav-roll { outline: 2px solid var(--accent); outline-offset: 4px; }
@@ -1866,7 +1867,8 @@ spix-research { display: block; min-width: 0; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .topbar { background: var(--tb-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .topbar { background: var(--tb-bg); }
+  html[data-logo="old"] .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .auth-backdrop,
   .slip-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

@@ -5935,3 +5935,16 @@ the info pages keep their header.
   rounded box, and a touch turns a name cobalt.
 - Tests: `test_header_web.js` (fails on the old files); `test_bet_tracker_web.js` and `test_loaders_web.js` pin the
   new markup and cache tag. Cache tags `style.css` and `app.js` `hdr-20261213a`.
+
+**D152 — The header's speed: no blur behind a solid header, a quicker roll (14 Dec; frontend, owner through the
+orchestrator, D-number from the orchestrator).** The owner found the D151 header sluggish on hover. Display only;
+nothing on the page looks different.
+- The header no longer blurs what lies behind it. Its grounds are solid (cobalt, and the section row on the surface
+  colour), so the blur showed nothing; it only made the browser repaint the strip under the fixed header on every hover
+  and scroll. Only the `?logo=old` header, whose ground is see-through, keeps it (and still drops it under reduced
+  transparency). Checked in Chrome at 1440 px light and dark, at 390 px and on the home page, scrolled so the page sits
+  under the header: the header's pixels are identical with and without the blur.
+- The section row's roll takes .15 s instead of .26 s, with the same curve. Reduced motion is unchanged (colour only).
+- Tests: `test_header_web.js` checks that the header's grounds are solid, that only the old header blurs, and the
+  .15 s roll; it fails on the D151 files. Cache tag `style.css` `hdr-20261214a`, now on the four info pages too (they
+  were still on `back-20261124a`). `app.js` stays at `hdr-20261213a`.

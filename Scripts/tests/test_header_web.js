@@ -27,7 +27,7 @@ for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant
 }
 assert.doesNotMatch(html, /app-home/);
 assert.match(html, /id="slipToggle"[^>]*>\s*<span class="slip-toggle-label">Bet slip<\/span>\s*<span class="slip-toggle-count" id="slipToggleCount">0<\/span>/);
-assert.match(html, /\/static\/style\.css\?v=hdr-\d{8}[a-z]/);
+assert.match(html, /\/static\/style\.css\?v=hdr-20261214a/);
 assert.match(html, /\/static\/app\.js\?v=hdr-\d{8}[a-z]/);
 console.log('header markup: ok');
 
@@ -44,6 +44,22 @@ assert.doesNotMatch(wide, /#[0-9a-fA-F]{3,8}\b|rgb/);
 assert.match(media('(min-width: 820px) and (hover: hover)'), /\.nav-link\.app-nav:hover \.nav-roll > span \{ transform: translateY\(-18px\); \}/);
 assert.match(media('(min-width: 820px) and (hover: hover) and (prefers-reduced-motion: reduce)'), /\.nav-roll > span \{ transform: none; \}/);
 console.log('header from 820 px: ok');
+
+// Speed (D152, owner 14 Dec): the header's grounds are solid, so a blur behind it shows nothing and only costs repaints
+// on hover and scroll. Only the ?logo=old header, whose ground is see-through, keeps one. The roll is quick.
+const values = name => [...flat.matchAll(new RegExp(`${name}: ([^;]+);`, 'g'))].map(m => m[1].trim());
+for (const v of [...values('--tb-bg').filter(v => v !== 'var(--header-bg)'), ...values('--surface')]) {
+  assert.match(v, /^#[0-9a-fA-F]{6}$/, `${v} is solid`);
+}
+assert.ok(values('--header-bg').every(v => /^rgba\(.*, 0\.\d+\)$/.test(v)), 'the old header is see-through');
+const blurred = [...flat.matchAll(/([^{}]+)\{[^{}]*backdrop-filter: blur/g)]
+  .flatMap(m => m[1].split(',').map(s => s.trim()))
+  .filter(s => /\.topbar$/.test(s));
+assert.deepEqual(blurred, ['html[data-logo="old"] .topbar']);
+assert.match(media('(prefers-reduced-transparency: reduce), (prefers-contrast: more)'),
+  /html\[data-logo="old"\] \.topbar \{[^}]*backdrop-filter: none;/);
+assert.match(wide, /\.nav-roll > span \{[^}]*transition: transform \.15s /);
+console.log('header speed: ok');
 
 // Below 820 px: the row and the slip button step aside for the menu, whose open section has no filled box.
 const narrow = media('(max-width: 819px)');
