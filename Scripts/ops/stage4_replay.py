@@ -37,7 +37,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from Scripts.data_platform import disagreement as dis, oddspapi
+from Scripts.data_platform import disagreement as dis, oddspapi, read_json_codec
 from Scripts.data_platform.calibration_data import _time, fixture_outcomes, grade as grade_selection, latest_read_rows
 from Scripts.data_platform.m1_gate import read_fit
 from Scripts.data_platform.reference_price import norm
@@ -336,7 +336,7 @@ def load(db_path, backfill_dir, since, until):
         reads = []
         for row in latest_read_rows(db_path):
             if since <= str(row["kickoff"])[:10] < until:
-                data = json.loads(row["read_json"]) if isinstance(row["read_json"], str) else row["read_json"]
+                data = read_json_codec.loads(row["read_json"])
                 reads.append({"fixture_id": str(row["fixture_api_id"]), "stage": row["stage"],
                               "kickoff": str(row["kickoff"]), "evaluated_at": str(row["evaluated_at"]),
                               "data": _compact(data)})

@@ -21,6 +21,8 @@ import subprocess
 import sys
 import tempfile
 
+from Scripts.data_platform import read_json_codec
+
 ROOT=Path(__file__).resolve().parents[2]
 BUNDLE=ROOT/'Research/phase6-shadow-2026-10-06'
 LEAGUES=('EPL','LaLiga','SerieA','Bundesliga','Ligue1')
@@ -169,7 +171,7 @@ def capture(root,store,cutoff,release):
                 row['capture_rejection']='no_pre_cutoff_canonical_forecast';continue
             if utc(source['created_at'],database=True)>cutoff or utc(source['evaluated_at'],database=True)>cutoff:
                 row['capture_rejection']='source_observed_after_cutoff';continue
-            forecast=json.loads(source['read_json'])
+            forecast=read_json_codec.loads(source['read_json'])
             row['forecast']=forecast;row['forecast_sha256']=store.put(encoded(forecast));row['source_read_key']=source['read_key']
             if cutoff-utc(source['evaluated_at'],database=True)>timedelta(seconds=86400):
                 row['capture_rejection']='canonical_forecast_older_than_24_hours';continue

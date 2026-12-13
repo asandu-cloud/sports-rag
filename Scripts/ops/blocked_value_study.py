@@ -32,6 +32,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from Scripts.data_platform import read_json_codec
 from Scripts.data_platform.reference_price import norm
 from Scripts.data_platform.services.home_wins import grade
 from Scripts.data_platform.services.true_close import SIDES, true_close
@@ -56,7 +57,7 @@ def _utc(value):
 
 def _checked(read_json):
     """{key: result} of the read's picks that went through the price check; key = (market, side, line)."""
-    data = read_json if isinstance(read_json, dict) else json.loads(read_json)
+    data = read_json_codec.loads(read_json)
     out = {}
     for result in data.get("canonical_results") or ():
         check = (result.get("context") or {}).get("price_confirmation")

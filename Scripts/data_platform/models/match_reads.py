@@ -15,7 +15,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, Integer, Numeric, String, Te
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, TimestampMixin
-from .json_type import JSONB
+from .json_type import JSONB, ReadJSON
 
 
 class MatchRead(Base, TimestampMixin):
@@ -55,7 +55,7 @@ class MatchRead(Base, TimestampMixin):
     pipeline_version: Mapped[str] = mapped_column(String(128), nullable=False)
     model_version: Mapped[Optional[str]] = mapped_column(String(128))
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    read_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    read_json: Mapped[dict] = mapped_column(ReadJSON, nullable=False)
 
 
 class MatchReadSelection(Base, TimestampMixin):

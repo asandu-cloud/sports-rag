@@ -1,7 +1,8 @@
 # Database growth and a staging site (D149)
 
 **Status: approved by the owner on 13 Dec for task 1 (A) and the staging tasks 3–6, with task 7 (versions and
-rollback, the owner's request). Task 2 (C) is not approved yet.** Every figure below was read on 12 Dec from the
+rollback, the owner's request). Task 2 (C) approved on 13 Dec evening: code only; built 13 Dec. Its release, the
+rehearsal and the swap window (deploy/README.md, section 10) are booked with the owner separately.** Every figure below was read on 12 Dec from the
 server, read-only: the two nightly copies opened with `immutable=1` at the lowest disk priority, never the live file.
 
 ## Progress
@@ -19,7 +20,7 @@ alone with `git revert <its done commit>`. The owner is asked, through the orche
 | 3 | Staging `.env` builder and start-up guard | Done | d91164e, 96ec212 | 26 in `test_staging_env.py`; suite 3,672 passed, 4 skipped |
 | 5 | Staging units, install option, deploy settings, second workflow | Done | d720100, 3e53f7f | 11 in `test_staging_refresh.py`, 8 in `test_staging_deploy_files.py`, 1 in `test_deploy_script.py`; suite 3,692 passed, 4 skipped |
 | 6 | Runbook, and one rehearsed rollback on staging | Done (runbook; the rehearsal runs on the server after the first setup) | c4715c8, done in the next commit | 1 in `test_staging_deploy_files.py`; suite 3,724 passed, 5 skipped |
-| 2 | Compressed read JSON (C) | Waiting for the owner | | |
+| 2 | Compressed read JSON (C) | Done (code; release, rehearsal and window wait for the owner) | 000c89d, done in the next commit | 7 in `test_read_json_codec.py`, 7 in `test_compress_reads.py`; suite 3,739 passed, 5 skipped; golden unchanged across 54 fixtures |
 
 ## 1. What grows
 
@@ -253,6 +254,18 @@ Each task gets a start commit and a done commit, and each is approved on its own
      file with `VACUUM INTO`.
    - The swap happens in a window the owner picks: jobs paused, website restart.
    - WAL mode, the fix for "database is locked", could be switched in the same window if the owner wants it.
+   - **As built (13 Dec):**
+     - Writing packed reads sits behind `SPIX_READ_JSON_STORE=zlib`, off by default. The release only teaches the
+       readers both forms, so it can be reverted until the window. The window turns the switch on. Staging copies it.
+     - The column type `ReadJSON` lives in `models/json_type.py`. On PostgreSQL it stays JSONB, untouched. The codec is
+       standard library only. `latest_read_rows` hands on JSON text, so its five callers need no change.
+     - `compress_reads` packs (or `--unpack`s) a copy and checks every row before naming the slim file.
+       `--newest N` shows the form of the newest reads, inside the refresh gate.
+     - On 300 synthetic reads the ratio was 11.7×, at about 11 seconds a GB on the Mac.
+     - The runbook is `deploy/README.md` section 10: release, rehearsal on last night's copy, the window, and going
+       back. The pre-swap file is kept until the owner confirms. Going back after the jobs have run means
+       unpacking, not swapping.
+     - WAL: recommended in a window of its own, at least a day later, so each change can be judged alone (section 10).
 3. **The staging `.env` builder and the start-up guard**, including the `app_users` check. It needs cyber's
    `SPIX_PREVIEW_COOKIE` merged first.
 4. **First, close the live side to other users (agreed with cyber, 13 Dec).** Today `/srv/spix`, `Index/`,

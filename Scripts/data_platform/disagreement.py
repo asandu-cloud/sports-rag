@@ -25,6 +25,7 @@ import sqlite3
 
 import numpy as np
 
+from . import read_json_codec
 from .calibration_data import _label, latest_read_rows
 from .reference_price import audit_books, consensus_spread, devig_consensus, norm
 from .scorecard import outcome_weight
@@ -72,7 +73,7 @@ def _consensus(books, market, side, point):
 
 def read_lines(row, *, all_sides=False):
     """Every evaluated line in one read, on the side Spix prefers to the market (or every side)."""
-    data = json.loads(row["read_json"]) if isinstance(row["read_json"], str) else row["read_json"]
+    data = read_json_codec.loads(row["read_json"])
     out = []
     for res in data.get("canonical_results", []):
         market = (res.get("market") or {}).get("group")

@@ -27,6 +27,8 @@ import tarfile
 import time
 from unittest.mock import patch
 
+from Scripts.data_platform import read_json_codec
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "prediction-baseline.v1"
@@ -177,7 +179,7 @@ def capture_replay(db: Path, compiler_source: bytes) -> tuple[list[dict], dict]:
     with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         rows = conn.execute("SELECT id, read_json FROM match_reads ORDER BY id").fetchall()
         for read_id, raw in rows:
-            payload = json.loads(raw)
+            payload = read_json_codec.loads(raw)
             try:
                 draft = compiler(payload["canonical_results"], stage=payload["stage"])
             except (ValueError, KeyError, TypeError) as exc:

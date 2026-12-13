@@ -13,11 +13,11 @@ construction.
 """
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 import sys
 
+from . import read_json_codec
 from .calibration_data import _label, fixture_outcomes, latest_read_rows
 from .disagreement import read_lines
 from .reference_price import norm
@@ -91,7 +91,7 @@ def build(db_path):
         outcome = outcomes.get(str(read["fixture_api_id"]))
         if not outcome:
             continue
-        data = json.loads(read["read_json"]) if isinstance(read["read_json"], str) else read["read_json"]
+        data = read_json_codec.loads(read["read_json"])
         lines = [l for l in read_lines(read) if l["market"] in MARKETS
                  and not (l["market"] == "goals" and l["point"] is not None and abs(float(l["point"]) - ANCHORED_TOTAL) < 1e-9)]
         if not lines:
