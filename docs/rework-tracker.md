@@ -5831,6 +5831,13 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
   links and are not writable by group or others. It never runs as spix or spix-staging, and it checks the units again
   just before it installs them. It runs through `deploy/push-install.sh --staging` from the Mac, never from
   `/srv/spix`; `deploy.sh`'s staging warning says so. Task 5 is complete with this fix.
+- **Fix to task 3 (13 Dec): staging's `.env` is built with no root (D150's rule).** The first version ran as root
+  from `/srv/spix`'s venv, which spix can edit. It now has two halves joined by a pipe:
+  - `staging_env export`, as spix, reads its own `.env` and prints only the allow-listed switches;
+  - `staging_env write`, as spix-staging, keeps only those names again (anything else that arrives is dropped,
+    tested), then writes its own `.env` (600) and keeps its sign-in secret and preview password.
+  - Both refuse to run as root and print names only. The `--owner` chown is gone. 3 tests replace 1; 30 in
+    `test_staging_env.py`.
 
 **D150 — Root never runs or follows what spix controls (13 Dec; cyber, D-number from the orchestrator).**
 Found in the D149 task 5 review. The owner ran `sudo bash /srv/spix/deploy/install.sh`, and `spix` can edit that script,

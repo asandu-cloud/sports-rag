@@ -1,23 +1,23 @@
 """Build the staging site's .env from production's, by allow-list (tracker D149, task 3).
 
-    sudo /srv/spix-staging/.venv/bin/python -I -m Scripts.ops.staging_env \
-        --production /srv/spix/.env --out /srv/spix-staging/.env --owner spix-staging
+    sudo -u spix sh -c 'cd /srv/spix && exec .venv/bin/python -B -m Scripts.ops.staging_env export' \
+      | sudo -u spix-staging sh -c 'cd /srv/spix-staging && exec .venv/bin/python -B -m Scripts.ops.staging_env write'
 
-Run as root, since production's .env is 600 and owned by spix. It copies only the switches named in ``COPIED``, and
-only when production sets them, then sets staging's own values: ``SPIX_ROLE=staging``, its own database, its own
-preview cookie name, line-ups and live status off (they would spend production's API-Football budget). The sign-in
-secret and the preview password are staging's own: made (the password is asked for, not echoed) the first time and
-kept on every rebuild after, so nobody is signed out. Everything else, every key, token and password among it, is
-left out. It prints names only, never a value.
+No root (D150): spix reads its own .env and passes on only the switches named in ``COPIED``, and only those production
+sets. spix-staging takes them, keeps only those names again, and writes its own .env (600), with staging's own values:
+``SPIX_ROLE=staging``, its own database, its own preview cookie name, line-ups and live status off (they would spend
+production's API-Football budget). The sign-in secret and the preview password are staging's own: made (the password is
+asked for, not echoed) the first time and kept on every rebuild after, so nobody is signed out. Everything else, every
+key, token and password among it, is left out. Both halves print names only, never a value.
 """
 from __future__ import annotations
 
 import argparse
 import getpass
+import io
 import os
 import re
 import secrets
-import shutil
 import sys
 from pathlib import Path
 from typing import Callable, Mapping
@@ -72,14 +72,12 @@ def _line(name: str, value: str) -> str:
     return '{}="{}"\n'.format(name, value.replace("\\", "\\\\").replace('"', '\\"'))
 
 
-def write(path: Path, values: Mapping[str, str], owner: str | None = None) -> None:
+def write(path: Path, values: Mapping[str, str]) -> None:
     partial = path.with_name(path.name + ".partial")
     partial.unlink(missing_ok=True)
     with os.fdopen(os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
         handle.write("# Built by Scripts.ops.staging_env from production's .env (D149). Rebuild rather than edit.\n")
         handle.writelines(_line(name, value) for name, value in values.items())
-    if owner:
-        shutil.chown(partial, owner, owner)
     os.replace(partial, path)
 
 
@@ -95,16 +93,28 @@ def main(argv=None) -> int:
     from dotenv import dotenv_values
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--production", type=Path, default=Path("/srv/spix/.env"))
-    parser.add_argument("--out", type=Path, default=STAGING_ROOT / ".env")
-    parser.add_argument("--owner", help="the user that owns the file, e.g. spix-staging (needs root)")
+    steps = parser.add_subparsers(dest="step", required=True)
+    export = steps.add_parser("export", help="as spix: print production's allowed switches")
+    export.add_argument("--production", type=Path, default=Path("/srv/spix/.env"))
+    take = steps.add_parser("write", help="as spix-staging: write staging's .env from the export on stdin")
+    take.add_argument("--out", type=Path, default=STAGING_ROOT / ".env")
     args = parser.parse_args(argv)
+    if os.geteuid() == 0:
+        print("Never as root (D150): export as spix, write as spix-staging.", file=sys.stderr)
+        return 1
+    if args.step == "export":
+        production = dotenv_values(args.production)
+        allowed = {name: production[name] for name in COPIED if production.get(name)}
+        sys.stdout.writelines(_line(name, value) for name, value in allowed.items())
+        print(f"Passed on: {', '.join(allowed) or 'none'}", file=sys.stderr)
+        return 0
+    given = dotenv_values(stream=io.StringIO(sys.stdin.read()))
+    production = {name: given[name] for name in COPIED if given.get(name)}  # only allowed names, whatever came in
     existing = dotenv_values(args.out) if args.out.exists() else {}
-    values, report = build(dotenv_values(args.production), existing, ask_password=_ask_password)
-    write(args.out, values, args.owner)
-    print(f"Wrote {args.out} (600{', owned by ' + args.owner if args.owner else ''}).")
-    for title, key in (("Copied from production", "copied"), ("Staging's own", "staging_own"),
-                       ("Left out", "left_out")):
+    values, report = build(production, existing, ask_password=_ask_password)
+    write(args.out, values)
+    print(f"Wrote {args.out} (600).")
+    for title, key in (("Copied from production", "copied"), ("Staging's own", "staging_own")):
         print(f"{title}: {', '.join(report[key]) or 'none'}")
     return 0
 

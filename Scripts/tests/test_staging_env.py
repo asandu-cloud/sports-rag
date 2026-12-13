@@ -62,17 +62,45 @@ def test_a_rebuild_keeps_stagings_own_secrets_so_nobody_is_signed_out():
     assert again["SPIX_PREVIEW_PASSWORD"] == first["SPIX_PREVIEW_PASSWORD"] and asked == []
 
 
-def test_the_file_is_600_reads_back_the_same_and_the_run_prints_names_only(tmp_path, capsys, monkeypatch):
-    production, out = tmp_path / "production.env", tmp_path / "staging.env"
+def _export(tmp_path, capsys):
+    production = tmp_path / "production.env"
     production.write_text("".join(f"{name}={value}\n" for name, value in PRODUCTION.items()))
+    assert staging_env.main(["export", "--production", str(production)]) == 0
+    return capsys.readouterr()
+
+
+def test_spix_exports_only_the_allowed_switches(tmp_path, capsys):
+    # D150's rule: no root. spix reads its own .env and passes on the allowed switches only.
+    printed = _export(tmp_path, capsys)
+    exported = dotenv_values(stream=__import__("io").StringIO(printed.out))
+    assert set(exported) <= set(staging_env.COPIED) and exported["SPIX_MARKET_ANCHOR"] == "full"
+    assert "SPIX_LINEUPS" not in exported  # staging sets its own (off)
+    for value in SECRET_VALUES:
+        assert value not in printed.out + printed.err
+    assert "DATABASE_URL" not in exported and "JWT_SECRET" not in exported
+
+
+def test_staging_writes_its_own_600_file_from_the_export_and_prints_names_only(tmp_path, capsys, monkeypatch):
+    printed = _export(tmp_path, capsys)
+    out = tmp_path / "staging.env"
+    smuggled = printed.out + "OPENAI_API_KEY=sk-smuggled\nDATABASE_URL=sqlite:////srv/spix/Index/platform.db\n"
+    monkeypatch.setattr(staging_env.sys, "stdin", __import__("io").StringIO(smuggled))
     monkeypatch.setattr(staging_env.getpass, "getpass", lambda prompt="": "pa ss\"word\\x")
-    assert staging_env.main(["--production", str(production), "--out", str(out)]) == 0
+    assert staging_env.main(["write", "--out", str(out)]) == 0
     assert stat.S_IMODE(out.stat().st_mode) == 0o600
     written = dotenv_values(out)
     assert written["SPIX_PREVIEW_PASSWORD"] == "pa ss\"word\\x" and written["SPIX_MARKET_ANCHOR"] == "full"
+    assert written["SPIX_LINEUPS"] == "off" and "OPENAI_API_KEY" not in written  # only allowed names come in
+    assert written["DATABASE_URL"] == "sqlite:////srv/spix-staging/Index/platform.db"
     printed = capsys.readouterr()
-    for value in [*SECRET_VALUES, written["JWT_SECRET"], written["SPIX_PREVIEW_PASSWORD"]]:
+    for value in [*SECRET_VALUES, "sk-smuggled", written["JWT_SECRET"], written["SPIX_PREVIEW_PASSWORD"]]:
         assert value not in printed.out + printed.err
+
+
+@pytest.mark.parametrize("argv", [["export", "--production", "x.env"], ["write", "--out", "x.env"]])
+def test_neither_half_runs_as_root(monkeypatch, argv):
+    monkeypatch.setattr(staging_env.os, "geteuid", lambda: 0)
+    assert staging_env.main(argv) == 1
 
 
 def test_every_spix_name_in_the_code_has_a_decision_and_every_engine_switch_is_copied():
