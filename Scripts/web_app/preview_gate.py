@@ -32,7 +32,8 @@ from urllib.parse import parse_qs
 
 logger = logging.getLogger("web_app.preview_gate")
 
-COOKIE = "spix_preview"  # SPIX_PREVIEW_COOKIE renames it: cookies are per host, not per port, so staging on 8001
+# SPIX_PREVIEW_COOKIE renames it: cookies are per host, not per port, so staging on 8001 needs its own name.
+COOKIE = "spix_preview"
 COOKIE_DAYS = 30
 FORM_PATH = "/preview-gate"
 EXEMPT = {("POST", "/webhooks/stripe")}  # Stripe calls it server to server; it checks its own signature
