@@ -2,7 +2,8 @@
 # Set up the Spix server (tracker D115): Ubuntu 24.04, run as root. Safe to run more than once.
 #
 #   sudo bash install.sh                      first run: the system, the spix user and its GitHub deploy key
-#   sudo bash /srv/spix/deploy/install.sh     after the clone: the Python venv, the log files, logrotate, the units
+#   deploy/push-install.sh                    after the clone, from the owner's Mac: the venv, the log files, logrotate,
+#                                             the units (D150: root never runs the copy in /srv/spix, which spix can edit)
 #   ... --close-public-ssh                    once you are connected over Tailscale: SSH on tailscale0 only
 #   ... --deploy-key FILE.pub                 the GitHub Action's public key, allowed to run deploy/deploy.sh only;
 #                                             given alone, it adds the key and the deploy's sudo rule and stops
@@ -10,6 +11,9 @@
 #                                             without --close-public-ssh, it does only that (and --deploy-key) and stops
 #
 # A rerun never reopens public SSH once --close-public-ssh has closed it.
+#
+# Root never follows a path spix controls (D150). It runs only from a copy that root or the sudo user owns, takes the
+# units and logrotate file from that copy, and does every step on spix's own files as spix.
 #
 # Releases after that come through deploy/deploy.sh (push-to-deploy from the production branch, deploy/README.md).
 #
@@ -39,11 +43,43 @@ if [[ -n $DEPLOY_KEY ]]; then
 fi
 KEY_ONLY=no
 if [[ -n $DEPLOY_KEY && $CLOSE_PUBLIC_SSH == no ]]; then KEY_ONLY=yes; fi
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+SCRIPT="$HERE/$(basename "${BASH_SOURCE[0]}")"
 # Commands run as spix inherit this folder; uv reads uv.toml from it, and the caller's home is closed to spix.
 cd /
 
 say() { printf '\n== %s\n' "$*"; }
 [[ $EUID -eq 0 ]] || { echo "Run it with sudo." >&2; exit 1; }
+
+# Steps on spix's own files run as spix, so a link spix planted leads nowhere spix couldn't already reach (D150).
+as_app() { sudo -u "$APP_USER" -- "$@"; }
+
+owned_safely() {  # each path: no link, owned by root or the sudo user, not writable by group or others
+  local path perms uid sudo_uid
+  [[ ${SUDO_USER:-root} != "$APP_USER" ]] || { echo "Run it as the owner, not as $APP_USER." >&2; return 1; }
+  sudo_uid=$(id -u "${SUDO_USER:-root}")
+  for path in "$@"; do
+    [[ -e $path && ! -L $path ]] || { echo "$path: missing or a link" >&2; return 1; }
+    read -r perms _ uid _ < <(ls -ldn "$path")
+    [[ ${perms:5:1} != w && ${perms:8:1} != w ]] || { echo "$path: writable by group or others" >&2; return 1; }
+    [[ $uid == 0 || $uid == "$sudo_uid" ]] || { echo "$path: owned by uid $uid" >&2; return 1; }
+  done
+}
+
+trusted_copy() {  # the script, the given files, and every folder above the script
+  local dir=$HERE paths=("$SCRIPT" "$@")
+  while true; do
+    paths+=("$dir")
+    [[ $dir != / ]] || break
+    dir=$(dirname "$dir")
+  done
+  if ! owned_safely "${paths[@]}"; then
+    echo "Stopped: root runs install.sh only from a copy that root or ${SUDO_USER:-root} alone can change. Run" \
+         "deploy/push-install.sh from the Mac (deploy/README.md). Nothing changed." >&2
+    exit 1
+  fi
+}
+trusted_copy
 
 deploy_access() {
   local home
@@ -53,9 +89,8 @@ deploy_access() {
     # The push-to-deploy key (task 10) may run deploy.sh and nothing else: no shell, no forwarding.
     KEY_LINE="restrict,command=\"/usr/bin/bash $APP/deploy/deploy.sh\" $(head -n 1 "$DEPLOY_KEY")"
     AUTH="$home/.ssh/authorized_keys"
-    grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || echo "$KEY_LINE" >> "$AUTH"
-    chown "$APP_USER:$APP_USER" "$AUTH"
-    chmod 600 "$AUTH"
+    as_app grep -qxF "$KEY_LINE" "$AUTH" 2>/dev/null || printf '%s\n' "$KEY_LINE" | as_app tee -a "$AUTH" >/dev/null
+    as_app chmod 600 "$AUTH"
   fi
 
   say "sudo for the deploy (task 10): $APP_USER may restart the four long-running services, and nothing else"
@@ -127,17 +162,18 @@ CONF
 
 say "User $APP_USER and $APP"
 id -u "$APP_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$APP_USER"
+# /srv is root's, so spix can't swap $APP for a link after this check.
+if [[ -L $APP || ( -e $APP && ! -d $APP ) ]]; then echo "Stopped: $APP is not a folder." >&2; exit 1; fi
 install -d -o "$APP_USER" -g "$APP_USER" -m 750 "$APP"  # closed to other users (D149 task 4)
 HOME_DIR=$(getent passwd "$APP_USER" | cut -d: -f6)
-install -d -o "$APP_USER" -g "$APP_USER" -m 700 "$HOME_DIR/.ssh"
+as_app install -d -m 700 "$HOME_DIR/.ssh"
 if [[ ! -f "$HOME_DIR/.ssh/id_ed25519" ]]; then
   sudo -u "$APP_USER" ssh-keygen -q -t ed25519 -N "" -C "spix-server-deploy" -f "$HOME_DIR/.ssh/id_ed25519"
 fi
 # GitHub's published host key (docs.github.com, "GitHub's SSH key fingerprints"): no trust-on-first-use.
 KNOWN="$HOME_DIR/.ssh/known_hosts"
 GITHUB_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
-grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || echo "$GITHUB_KEY" >> "$KNOWN"
-chown "$APP_USER:$APP_USER" "$KNOWN"
+as_app grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || printf '%s\n' "$GITHUB_KEY" | as_app tee -a "$KNOWN" >/dev/null
 deploy_access
 
 say "uv $UV_VERSION and Python $PYTHON_VERSION"
@@ -184,30 +220,31 @@ if [[ -d "$APP/.git" ]]; then
   cd "$APP"
   say "Python venv from requirements.txt"
   [[ -x .venv/bin/python ]] || sudo -u "$APP_USER" -H uv venv --python "$PYTHON_VERSION" .venv
-  WANT=$(sha256sum requirements.txt | cut -d' ' -f1)
-  if [[ "$(cat .venv/.requirements.sha256 2>/dev/null)" != "$WANT" ]]; then
+  WANT=$(as_app sha256sum requirements.txt | cut -d' ' -f1)
+  if [[ "$(as_app cat .venv/.requirements.sha256 2>/dev/null)" != "$WANT" ]]; then
     sudo -u "$APP_USER" -H uv pip install --python .venv/bin/python -r requirements.txt
     echo "$WANT" | sudo -u "$APP_USER" tee .venv/.requirements.sha256 >/dev/null
   fi
 
   say "Log files, owned by $APP_USER (systemd would create missing ones as root)"
-  install -d -o "$APP_USER" -g "$APP_USER" -m 750 Index Index/logs
-  for unit in deploy/systemd/spix-*.service; do
+  as_app install -d -m 750 Index Index/logs
+  for unit in "$HERE"/systemd/spix-*.service; do
     job=$(basename "$unit" .service); job=${job#spix-}
     for stream in stdout stderr; do
       log="Index/logs/$job.$stream.log"
-      [[ -e "$log" ]] || install -o "$APP_USER" -g "$APP_USER" -m 640 /dev/null "$log"
+      [[ -e $log || -L $log ]] || as_app install -m 640 /dev/null "$log"
     done
   done
 
-  say "logrotate and the systemd units (installed, not enabled)"
-  install -m 644 deploy/logrotate/spix /etc/logrotate.d/spix
-  install -m 644 deploy/systemd/spix-*.service deploy/systemd/spix-*.timer /etc/systemd/system/
+  say "logrotate and the systemd units from this copy (installed, not enabled), never from $APP"
+  trusted_copy "$HERE/systemd" "$HERE/logrotate" "$HERE/logrotate/spix" "$HERE"/systemd/spix-*
+  install -m 644 "$HERE/logrotate/spix" /etc/logrotate.d/spix
+  install -m 644 "$HERE"/systemd/spix-*.service "$HERE"/systemd/spix-*.timer /etc/systemd/system/
   systemctl daemon-reload
   STEP="Units installed. Nothing is enabled: see deploy/README.md for seeding and the switch."
 else
   STEP="Next: add this deploy key on GitHub (read only), then clone into $APP and run this script again:
-$(cat "$HOME_DIR/.ssh/id_ed25519.pub")"
+$(as_app cat "$HOME_DIR/.ssh/id_ed25519.pub")"
 fi
 
 say "Done"
