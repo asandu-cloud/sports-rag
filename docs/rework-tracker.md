@@ -5765,3 +5765,29 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
 - **Fix to section 8 (13 Dec):** `bet_tracker.db`, `telegram_bot.db` and `live_feed.db` run in WAL mode on the
   server, and their `-wal` and `-shm` files are 644. SQLite gives those files the database's mode only when it makes
   them, so the one-off and the undo now set `-wal`, `-shm` and `-journal` beside each member file. Docs only.
+- **Task 5 done (13 Dec): the staging site's units, nightly rebuild, installer and workflow.** Nothing is installed
+  or started; the first setup waits for the owner (task 6's runbook).
+  - `Scripts.ops.staging_refresh`, the 04:20 rebuild, runs as root from production's code in `/srv/spix`, never the
+    staging branch's. It stops the staging website and saves its own accounts to `staging_accounts.json` (600; from
+    the saved file when a failed night left no copy). It deletes the old staging copy before the 04:30 nightly copy,
+    waits up to 90 minutes for tonight's copy (else the newest), unpacks it in root's 700 folder and checks it. It
+    scrubs with `secure_delete` on (the six member tables emptied, only staging's accounts put back), checks the
+    six tables, and only then hands the file to spix-staging. It copies the website's other data by allow-list
+    (never the member files or production's own) and starts the site. Any failure leaves staging down, empties the
+    work folder and alerts. It logs counts only. The tests check that no deleted member's bytes remain in the file.
+  - `deploy/staging/systemd/`: `spix-staging-website` (spix-staging, port 8001, `SPIX_ROLE=staging`, the guard as
+    `ExecStartPre`, `InaccessiblePaths=/srv/spix`, `NoNewPrivileges`, no restart loop after a refusal),
+    `spix-staging-refresh.service` (root, oneshot) and `.timer` (04:20). `install.sh` never installs them.
+  - `deploy/install-staging.sh` (a ruling: its own script, so production's installer is untouched) stops unless
+    `/srv/spix` is closed to others. It makes the spix-staging user (never in the spix group), `/srv/spix-staging`
+    750, root's work folder 700, its GitHub key, ufw 8001 on `tailscale0`, a sudo rule for restarting the staging
+    website only, and, with `--deploy-key`, a forced command running staging's `deploy.sh` with staging's settings.
+    After the clone it adds the venv, the log files and the units (not enabled).
+  - `deploy.sh` takes `SPIX_BRANCH`, `SPIX_SERVICES`, `SPIX_WEBSITE` and `SPIX_PORT` (production's values by
+    default); only production waits for the daily refresh.
+  - `.github/workflows/deploy-staging.yml`: a push to `staging` deploys as spix-staging and tags `staging-…`.
+  - 20 new tests; full suite 3,692 passed, 4 skipped. Production is unchanged apart from `deploy.sh` reading its
+    defaults; the deploy tests pass as before.
+  - Disk: as the plan says, the staging copy is gone during the 04:30 peak, so with A the nightly copy still refuses
+    around 5–10 Jan. During the day it takes another copy's worth (about 17 GB today). C is still needed by early
+    January.

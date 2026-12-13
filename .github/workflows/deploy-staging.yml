@@ -1,0 +1,66 @@
+# Push-to-deploy for the staging site (tracker D149, task 5). A push to `staging`, which moves only on the owner's OK,
+# brings the staging site (/srv/spix-staging, port 8001, Tailscale only) to that commit. The same runner, key and
+# secrets as production's deploy.yml, but it connects as spix-staging, whose key may only run staging's deploy.sh with
+# staging's settings. Once the deploy succeeds, the tag job marks the commit staging-YYYY-MM-DD-HHMM (UTC).
+# Release order: the checked hash to staging first, then the same hash to production.
+name: Deploy to the Spix staging site
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - name: Join the tailnet
+        uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade  # v3.3.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+      - name: Deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=60 \
+            "spix-staging@$HOST" "$GITHUB_SHA"
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy
+
+  tag:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the release that ran
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          name=$(date -u +staging-%Y-%m-%d-%H%M)
+          api() {
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO/git/$1" -d "$2"
+          }
+          made=$(api tags "$(printf '{"tag":"%s","message":"Staging release that ran: %s","object":"%s","type":"commit"}' "$name" "$SHA" "$SHA")")
+          object=$(printf '%s' "$made" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])')
+          api refs "$(printf '{"ref":"refs/tags/%s","sha":"%s"}' "$name" "$object")" > /dev/null
+          echo "Tagged ${SHA:0:7} as $name"
