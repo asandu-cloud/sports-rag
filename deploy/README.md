@@ -29,7 +29,7 @@ name is `spix-server`, and its `hostname -s`, the value the runner-host marker t
 | `install.sh` | Sets up Ubuntu 24.04. Safe to run more than once, and never enables a unit. |
 | `systemd/spix-website.service` | The website on port 8000. Restarts always. |
 | `systemd/spix-<job>.service` and `.timer` | The 9 scheduled jobs, at the Mac's Bucharest times. |
-| `systemd/spix-backup.service` and `.timer` | The nightly copy of `platform.db` at 04:30, into `Index/backups/`, the newest two kept. |
+| `systemd/spix-backup.service` and `.timer` | The nightly copy of `platform.db` at 04:30, into `Index/backups/`, compressed with zstd (`.db.zst`, 600), the newest two kept. |
 | `systemd/spix-fixtures-live.service` | The Fixtures tab's live poller. It also runs the bet tracker. Restarts on failure. |
 | `systemd/spix-telegram-bot.service` | The SpixTracker bot. Restarts on failure. |
 | `systemd/spix-owner-dashboard.service` | The owner dashboard on the server's Tailscale address, port 8300. Restarts on failure. |
@@ -291,12 +291,36 @@ it from the server's newest nightly copy:
 ```
 cd ~/Desktop/Betting_RAG && PYTHONPATH=. .venv/bin/python -m Scripts.ops.dev_copy --from ubuntu@<server>
 ```
-- **How it works.** It clones the current file (APFS, no extra space), lets `rsync` send only the changed blocks,
-  checks the result with `quick_check`, and renames it into place in one step, inside the gate.
+- **How it works.** Since D149 the nightly copies are compressed (`platform-YYYY-MM-DD.db.zst`, about 1 GB) and 600,
+  so it lists and fetches them as `spix` (`sudo -n -u spix`, which the ubuntu user may run). It unpacks the copy
+  beside the old one with zstd (`/opt/homebrew/bin/zstd`; found even when launchd's PATH lacks it), checks the
+  result with `quick_check`, and renames it into place in one step, inside the gate. A plain `.db` copy from before
+  D149 is fetched as before: a clone of the current file, with `rsync` sending only the changed blocks.
+- **Room.** Before fetching, it checks the Mac has room for the `.zst`, the unpacked copy and 5 GB to spare (about
+  24 GB free in mid-December, growing about 0.35 GB a day until the reads are compressed). Short of room it stops
+  with `{"status": "no_room", ...}` and changes nothing.
 - **What can go wrong.** A failed check, or a writer mid-transaction (`platform.db-journal`), leaves the old copy as
   it was. Expected: `{"status": "ok", ...}`.
-- **On the server,** read the nightly copy's log at `Index/logs/backup.stdout.log`. If the disk would fall under
-  15 GB, or a copy fails its check, an alert goes to the owner's chat.
+- **On the server,** read the nightly copy's log at `Index/logs/backup.stdout.log`. An alert goes to the owner's chat
+  when the copy would leave less free than the larger of 15 GB and the database size plus 2 GB (the room to unpack a
+  copy), when it fails `quick_check` or `zstd -t`, or when zstd is missing. In each case the previous copy is kept.
+
+### Restoring from a nightly copy, and undoing the compression
+
+- **Restore.** Unpack the copy to a new name, check it, then put it in place with every `spix-*` unit stopped
+  (section 5's step 1):
+  ```
+  cd /srv/spix/Index
+  sudo -u spix zstd -d backups/platform-YYYY-MM-DD.db.zst -o platform.restored.db
+  sudo -u spix sqlite3 -readonly platform.restored.db "PRAGMA quick_check"
+  ```
+  Expected: `ok`, in 1–2 minutes. The alert line keeps the database size plus 2 GB free, so there is room to unpack.
+- **The older copy goes only after tonight's passed both checks** (`quick_check` on the plain copy, then `zstd -t` on
+  the compressed one), so a failed night always leaves yesterday's copy.
+- **Undo.** Revert D149 task 1 on `main` and release it. The old code makes plain copies again, but it doesn't see
+  `.zst` files, so delete those by hand once a plain copy exists:
+  `sudo -u spix rm /srv/spix/Index/backups/platform-*.db.zst` (about 1 GB each). Watch the disk: two plain copies
+  bring back the refusal around New Year (D149).
 
 ## 7. Push-to-deploy (task 10)
 
