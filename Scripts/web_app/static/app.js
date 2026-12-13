@@ -1680,6 +1680,7 @@ const slip = {
       const el = document.getElementById(id);
       if (el) el.textContent = n;
     });
+    document.getElementById('slipToggle')?.classList.toggle('has-legs', n > 0); // D151: the header's slip fills in
     const combined = this._totalPrice();
     const oddsStr = combined === null ? '--' : combined.toFixed(2);
     // Without a total price a stake has nothing to multiply, so the stake area steps aside.
@@ -1717,10 +1718,10 @@ const slip = {
   }
 };
 
-// ----- Mobile section menu (phones only; the toggle is hidden on wider screens) -----
+// ----- Mobile section menu (below 820 px, D151; the section row takes over on wider screens) -----
 const mobileMenu = {
   open: false,
-  phone: window.matchMedia('(max-width: 640px)'),
+  phone: window.matchMedia('(max-width: 819px)'),
 
   set(open) {
     if (this.open === open) return;
