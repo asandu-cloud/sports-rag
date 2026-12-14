@@ -364,8 +364,9 @@ on it. The Discord bot still runs the old engine until A7.
   `/srv/spix/deploy/install.sh`, which spix can edit: the script refuses any copy spix could change. `push-install.sh`
   archives `deploy/` at `origin/production`, copies it to `~ubuntu/spix-deploy` and runs it with sudo (`--staging` for
   `install-staging.sh`). Release D150 before anyone runs install again.
-- **Header speed (D152, frontend, merged 14 Dec at f519dfc, not released).** No blur behind the solid cobalt header (only
-  `?logo=old` keeps it) and a .15 s tab roll; style.css at `hdr-20261214a`. Display only; goes live with the next release.
+- **Header speed live 14 Dec 12:44 EET (D152, frontend; released at 7c85b74, tag `prod-2026-12-14-1045`, owner).** No blur
+  behind the solid cobalt header (only `?logo=old` keeps it) and a .15 s tab roll; style.css at `hdr-20261214a`. The
+  release also carried D149 task 2's code, off (`SPIX_READ_JSON_STORE` not set on the server).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
