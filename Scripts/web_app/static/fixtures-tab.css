@@ -1,6 +1,5 @@
 /* The Fixtures tab (D144): league heads and match rows in every state, as in the owner's approved mockup (option A).
    Colours are style.css tokens only, so both themes follow. */
-html:not([data-fixtures="on"]) [data-view="scores"] { display: none !important; }
 
 /* The day strip: 7 days back, today, 7 ahead, as timetable.css's weeks (D145); it scrolls sideways on its own, never
    the page. */
