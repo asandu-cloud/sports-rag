@@ -212,3 +212,51 @@ def test_the_job_runs_the_poller_then_the_tracker(monkeypatch, tmp_path):
     assert live_feed.run(once=True, feed=feed, clock=lambda: KICKOFF) == 0
     assert order == ["poller", "tracker"]
     feed.close()
+
+
+LOOP = timedelta(seconds=30.7)  # the job sleeps 30 s after each loop, and a loop takes a little time
+
+
+def test_overlapping_kickoffs_are_asked_in_one_request_a_minute(tmp_path):
+    """D154: matches that first landed on alternate loops used to cost a request each a minute."""
+    from data_platform.services.live_feed import Feed, Poller
+
+    late = KICKOFF + 31 * LOOP - timedelta(seconds=5)  # first asked on an odd loop, the early match on even ones
+    games = [{"event_id": "100", "kickoff": KICKOFF.isoformat(), "status": "NS"},
+             {"event_id": "200", "kickoff": late.isoformat(), "status": "NS"}]
+    feed, fetch = Feed(tmp_path / "live.db"), Feedback()
+    feed.save([answer("200", "NS", None, lineups=True)], KICKOFF - timedelta(minutes=30))  # nothing more until kickoff
+    fetch.rows = {"100": answer("100", "1H", 20), "200": answer("200", "1H", 5)}
+    poller = Poller(feed, schedule=lambda now: games, fetch=fetch, alert=lambda m: None)
+    asked = []
+    for k in range(121):
+        before = len(fetch.calls)
+        poller.cycle(KICKOFF + k * LOOP)
+        asked += [(k, ids) for ids in fetch.calls[before:]]
+    window = [(k, ids) for k, ids in asked if 40 <= k < 100]  # 60 loops, about 31 minutes, both matches live
+    assert len(window) == 30 and all(sorted(ids) == ["100", "200"] for _, ids in window)
+    feed.close()
+
+
+def test_a_match_still_not_started_half_an_hour_after_kickoff_is_asked_every_five_minutes(tmp_path):
+    """D154: a delayed or quietly postponed match was asked every minute for six hours."""
+    from data_platform.services.live_feed import Feed, Poller
+
+    games = [{"event_id": "100", "kickoff": KICKOFF.isoformat(), "status": "NS"},
+             {"event_id": "300", "kickoff": KICKOFF.isoformat(), "status": "NS"}]
+    feed, fetch = Feed(tmp_path / "live.db"), Feedback()
+    fetch.rows = {"100": answer("100", "1H", 20), "300": answer("300", "NS", None)}
+    poller = Poller(feed, schedule=lambda now: games, fetch=fetch, alert=lambda m: None)
+    stalled, live = [], 0
+    for k in range(118):  # 15:00 to 16:00
+        before, now = len(fetch.calls), KICKOFF + k * LOOP
+        poller.cycle(now)
+        for ids in fetch.calls[before:]:
+            live += "100" in ids
+            if "300" in ids:
+                stalled.append(now)
+    assert len([at for at in stalled if at < KICKOFF + timedelta(minutes=30)]) >= 29  # a late start is still caught
+    later = [at for at in stalled if at >= KICKOFF + timedelta(minutes=31)]
+    assert 5 <= len(later) <= 6 and all(b - a >= timedelta(minutes=5) for a, b in zip(later, later[1:]))
+    assert live >= 58  # the live match beside it is still asked every minute
+    feed.close()

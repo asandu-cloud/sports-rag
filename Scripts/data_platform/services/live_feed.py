@@ -2,7 +2,9 @@
 
 Behind ``SPIX_FIXTURES_TAB`` the ``fixtures-live`` job asks API-Football's ``/fixtures?ids=`` for the public leagues'
 matches: from an hour before kickoff every five minutes until both elevens are named, from kickoff every minute until a
-final status, never after six hours. Twenty matches share one request, and at most ``SPIX_FIXTURES_LIVE_DAILY_CAP``
+final status, never after six hours. A match still not started half an hour after kickoff goes back to every five
+minutes. When any match is due, every live match asked a loop or more ago rides in the same request, so overlapping
+kickoffs share one request a minute instead of settling on alternate loops (D154). Twenty matches share one request, and at most ``SPIX_FIXTURES_LIVE_DAILY_CAP``
 (default 1,000) go out a UTC day, with an alert to the owner at 80% and at the cap.
 
 Answers are trimmed (no player ratings) and kept in their own file, ``Index/live_feed.db``, never ``platform.db``. The
@@ -33,6 +35,8 @@ BATCH = 20
 LEAD = timedelta(minutes=60)
 BEFORE_KICKOFF_EVERY = timedelta(minutes=5)
 LIVE_EVERY = timedelta(seconds=60)
+RIDE_AFTER = timedelta(seconds=25)  # asked on an earlier loop (the job sleeps 30 s), not this one
+STALLED = timedelta(minutes=30)  # still NS this long after kickoff: asked like a match before kickoff
 GIVE_UP = timedelta(hours=6)
 FRESH = timedelta(seconds=55)  # an answer the tracker takes instead of asking
 KEEP = timedelta(days=10)
@@ -206,9 +210,12 @@ class Poller:
         return self._games
 
     def due(self, now: datetime) -> List[str]:
+        """The matches to ask for now: those due, then live ones asked a loop or more ago, oldest first, in the room
+        left in the last request (D154). A rider never costs a request of its own."""
         games = [game for game in self.games(now) if str(game.get("status") or "").upper() not in FINAL]
         kept = self.feed.latest([str(game["event_id"]) for game in games])
         due: List[str] = []
+        riders: List[tuple] = []
         for game in games:
             event_id, kickoff = str(game["event_id"]), _utc(game.get("kickoff"))
             if kickoff is None or event_id in due or not kickoff - LEAD <= now <= kickoff + GIVE_UP:
@@ -220,9 +227,17 @@ class Poller:
             if now < kickoff:
                 if answer.get("lineups_confirmed") or (asked is not None and now - asked < BEFORE_KICKOFF_EVERY):
                     continue
+            elif short_status(answer) == "NS" and now - kickoff >= STALLED:
+                if asked is not None and now - asked < BEFORE_KICKOFF_EVERY:
+                    continue
             elif asked is not None and now - asked < LIVE_EVERY:
+                if now - asked >= RIDE_AFTER:
+                    riders.append((asked, event_id))
                 continue
             due.append(event_id)
+        if due:
+            room = -len(due) % BATCH
+            due += [event_id for _, event_id in sorted(riders)[:room]]
         return due
 
     def cycle(self, now: datetime) -> Dict[str, int]:
