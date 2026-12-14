@@ -198,3 +198,12 @@ const usedByApp = [...mine].filter(c => new RegExp(`(?<![\\w-])${c}(?![\\w-])`).
 assert.deepEqual(usedByApp, [], 'fx- classes the board (app.js) also uses');
 assert.ok(others.some(([f, set]) => f === 'style.css' && set.has('fx-search') && set.has('fx-row')), 'the check sees Matchday\'s own names');
 console.log('fixtures tab rows: ok');
+
+// A permanent tab (owner, 14 Dec): it shows from the first paint. Nothing hides it while the day route is asked, and a
+// failed request never takes it away or sends the reader to Matchday; a failed day shows the tab's own error instead.
+assert.doesNotMatch(css, /data-fixtures/);
+assert.doesNotMatch(source, /dataset\.fixtures|probe\(|switchTab\('fixtures'\)/);
+const html = fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8');
+assert.match(html, /\/static\/fixtures-tab\.css\?v=fx-20261214a/);
+assert.match(html, /\/static\/fixtures-tab\.js\?v=fx-20261214a/);
+console.log('fixtures tab always there: ok');

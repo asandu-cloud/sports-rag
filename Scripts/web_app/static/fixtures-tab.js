@@ -1,7 +1,7 @@
 /* The Fixtures tab (D144, owner 3 Dec): every match in Spix's leagues by day, like Flashscore or Sofascore, with
    Spix's layer on top (the read, picks won, the result prices). The rows come from /api/fixtures/day/{date} and
-   the panel from /api/fixtures/match/{event_id} (backend, behind its own switch; the tab stays hidden while the day
-   route answers 404). The helpers below are pure and tested in node (test_fixtures_tab_web.js). */
+   the panel from /api/fixtures/match/{event_id} (backend). The tab is a permanent part of the site (D153, owner
+   14 Dec): it shows from the first paint and never hides; a failed day shows its own error. The helpers below are pure and tested in node (test_fixtures_tab_web.js). */
 // The reader's own time zone, as Matchday and the match page show kickoffs (undefined: the browser's zone).
 const FX_TZ = undefined;
 // The board's league order (app.js, appModule.LEAGUES), with each league's name and country for the group heads.
@@ -505,7 +505,6 @@ function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = 
 
 // The tab: fetches a day, draws the strip, the leagues and the rows, and asks again while matches are on.
 const fixturesTab = {
-  enabled: null,
   date: null,
   days: {},          // date -> {matches, generated_at, stale, failed}
   league: 'all',
@@ -519,20 +518,6 @@ const fixturesTab = {
 
   todayISO() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: FX_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  },
-
-  // The tab shows only while the backend's day route answers (404 while SPIX_FIXTURES_TAB is off).
-  async probe() {
-    const today = this.todayISO();
-    let enabled = false;
-    try {
-      const response = await fetch(`/api/fixtures-tab/day/${today}`);
-      enabled = response.status !== 404;
-      if (response.ok) this._store(today, await response.json());
-    } catch (e) { /* stays hidden */ }
-    this.enabled = enabled;
-    document.documentElement.dataset.fixtures = enabled ? 'on' : 'off';
-    return enabled;
   },
 
   _store(date, body) {
@@ -569,8 +554,6 @@ const fixturesTab = {
 
   async show() {
     await Promise.resolve(); // let the router finish switching before anything here switches again
-    if (this.enabled === null) await this.probe();
-    if (!this.enabled) { app.switchTab('fixtures'); return; }
     this._wire();
     // Back and forward on a phone: the history entry says whether the sheet is open.
     const want = history.state?.fxPanel;
@@ -801,5 +784,7 @@ const fixturesTab = {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.spixFixtures = fixturesTab;
-  fixturesTab.probe().then(() => { if (typeof appModule !== 'undefined' && appModule.currentTab === 'scores') fixturesTab.show(); });
+  // A permanent tab (owner, 14 Dec): no asking first. The router ran before this file loaded, so a page opened on
+  // #fixtures starts the tab here.
+  if (typeof appModule !== 'undefined' && appModule.currentTab === 'scores') fixturesTab.show();
 }

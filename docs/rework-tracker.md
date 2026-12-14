@@ -5948,3 +5948,17 @@ nothing on the page looks different.
 - Tests: `test_header_web.js` checks that the header's grounds are solid, that only the old header blurs, and the
   .15 s roll; it fails on the D151 files. Cache tag `style.css` `hdr-20261214a`, now on the four info pages too (they
   were still on `back-20261124a`). `app.js` stays at `hdr-20261213a`.
+
+**D153 — The Fixtures tab is a permanent part of the site (14 Dec; owner; frontend half, the backend logs its own).**
+The tab started hidden on every page load and appeared only once `/api/fixtures-tab/day` answered, a leftover from
+its launch behind `SPIX_FIXTURES_TAB` (D144). That request was asked once: if it failed (a network blip, the website
+restarting for a release) the tab stayed hidden until the next refresh and a reader on `#fixtures` was sent to
+Matchday; while it was slow (about 1 s cold on the Mac) the tab was missing. The live log held 358 answers to the
+route, all 200, so the switch itself never hid it. Owner, 14 Dec: the tab becomes permanent; the `fixtures-live` job
+keeps its off switch, one place to pause the live API spending (live minutes, tracked bets settling, the board's live
+status).
+- Frontend: the tab shows from the first paint. No asking first, no `data-fixtures` hiding rule, no sending the reader
+  away; a failed day shows the tab's own error. Checked in Chrome at 1440 px (the row) and 390 px (the menu), 250 ms
+  after load. Works with today's backend while the switch is on, so the two halves can be released in either order.
+- Tests: `test_fixtures_tab_web.js` checks there is no hiding rule, no probe and no redirect (fails on the D144
+  files). Cache tags `fixtures-tab.js` and `.css` `fx-20261214a`.
