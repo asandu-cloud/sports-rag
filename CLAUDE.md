@@ -371,6 +371,10 @@ on it. The Discord bot still runs the old engine until A7.
   routes always answer (read_gate/503 kept). `SPIX_FIXTURES_TAB` keeps its name but only pauses the `fixtures-live` job:
   live minutes, tracked bets settling and the board's live answers. Staging sets it off. No `.env` change; the website
   restarts with the release.
+- **Live job in one group (D154, backend, merged 14 Dec, not released; to go out with D153).** When any match is due,
+  every live match asked a loop ago rides in the same request; a match still NS 30 minutes after kickoff is asked every
+  5 minutes. The 12–13 Dec weekend replays at 720 and 740 requests a day (was about 1,100 and 1,320 against the 1,000
+  cap). Only `spix-fixtures-live` needs a restart.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
