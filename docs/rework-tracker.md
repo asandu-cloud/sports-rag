@@ -5979,3 +5979,8 @@ status).
   after load. Works with today's backend while the switch is on, so the two halves can be released in either order.
 - Tests: `test_fixtures_tab_web.js` checks there is no hiding rule, no probe and no redirect (fails on the D144
   files). Cache tags `fixtures-tab.js` and `.css` `fx-20261214a`.
+
+**D154 — The live job asks for its live matches together (14 Dec; backend, orchestrator from the D153 cap check;
+D-number from the orchestrator).** The `fixtures-live` job reached its 1,000-request daily cap on 12 Dec (about 21:30
+UTC) and 13 Dec (20:46 UTC), so 10 evening matches had no live minutes and their tracked bets settled only at 00:00 UTC.
+- Backend: in progress.
