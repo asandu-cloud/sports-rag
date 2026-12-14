@@ -5948,3 +5948,10 @@ nothing on the page looks different.
 - Tests: `test_header_web.js` checks that the header's grounds are solid, that only the old header blurs, and the
   .15 s roll; it fails on the D151 files. Cache tag `style.css` `hdr-20261214a`, now on the four info pages too (they
   were still on `back-20261124a`). `app.js` stays at `hdr-20261213a`.
+
+**D153 — The Fixtures tab is always part of the site; `SPIX_FIXTURES_TAB` pauses only the live job (14 Dec; backend
+and frontend, owner through the frontend, to be confirmed by the orchestrator before release; D-number from the
+orchestrator).** The page hid the tab until `/api/fixtures-tab/day` answered and never asked again after a failed
+fetch, so after a refresh the tab could vanish for the rest of the visit. The frontend shows the tab from the first
+paint; the backend's routes answer whatever the switch says.
+- Backend: in progress.
