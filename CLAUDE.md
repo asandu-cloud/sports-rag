@@ -367,11 +367,11 @@ on it. The Discord bot still runs the old engine until A7.
 - **Header speed live 14 Dec 12:44 EET (D152, frontend; released at 7c85b74, tag `prod-2026-12-14-1045`, owner).** No blur
   behind the solid cobalt header (only `?logo=old` keeps it) and a .15 s tab roll; style.css at `hdr-20261214a`. The
   release also carried D149 task 2's code, off (`SPIX_READ_JSON_STORE` not set on the server).
-- **Fixtures tab permanent (D153, owner 14 Dec; merged 14 Dec, not released).** The tab shows from the first paint and its
+- **Fixtures tab permanent (D153, owner 14 Dec; live 14 Dec 13:18 EET at 4f85910, tag `prod-2026-12-14-1119`).** The tab shows from the first paint and its
   routes always answer (read_gate/503 kept). `SPIX_FIXTURES_TAB` keeps its name but only pauses the `fixtures-live` job:
   live minutes, tracked bets settling and the board's live answers. Staging sets it off. No `.env` change; the website
   restarts with the release.
-- **Live job in one group (D154, backend, merged 14 Dec, not released; to go out with D153).** When any match is due,
+- **Live job in one group (D154, backend; live 14 Dec 13:18 EET with D153; owner set `SPIX_FIXTURES_LIVE_DAILY_CAP=1500`).** When any match is due,
   every live match asked a loop ago rides in the same request; a match still NS 30 minutes after kickoff is asked every
   5 minutes. The 12–13 Dec weekend replays at 720 and 740 requests a day (was about 1,100 and 1,320 against the 1,000
   cap). Only `spix-fixtures-live` needs a restart.
