@@ -31,7 +31,7 @@ name is `spix-server`, and its `hostname -s`, the value the runner-host marker t
 | `systemd/spix-website.service` | The website on port 8000. Restarts always. |
 | `systemd/spix-<job>.service` and `.timer` | The 9 scheduled jobs, at the Mac's Bucharest times. |
 | `systemd/spix-backup.service` and `.timer` | The nightly copy of `platform.db` at 04:30, into `Index/backups/`, compressed with zstd (`.db.zst`, 600), the newest two kept. |
-| `systemd/spix-fixtures-live.service` | The Fixtures tab's live poller. It also runs the bet tracker. Restarts on failure. |
+| `systemd/spix-fixtures-live.service` | The Fixtures tab's live poller. It also runs the bet tracker. Restarts on failure. It works only while `.env` has `SPIX_FIXTURES_TAB=on`: that one switch pauses all live API-Football spending (live minutes, tracked bets settling, the board's live answers); the Fixtures tab itself answers either way (D153). |
 | `systemd/spix-telegram-bot.service` | The SpixTracker bot. Restarts on failure. |
 | `systemd/spix-owner-dashboard.service` | The owner dashboard on the server's Tailscale address, port 8300. Restarts on failure. |
 | `logrotate/spix` | Rotates `Index/logs/*.log` weekly and keeps 8 weeks. |

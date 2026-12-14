@@ -29,7 +29,7 @@ COPIED = (
     *SWITCHES,  # the nine engine switches and DOCUMENT_STORE: staging reads matches exactly as production does
     "PLATFORM_ENABLED",  # accounts go through platform.db, scrubbed each night (D149)
     "SPIX_RECOMMENDATIONS", "SPIX_BEFORE_KICKOFF", "SPIX_PICK_EVIDENCE", "SPIX_PICK_NOTES", "SPIX_VOTE_MARKETS",
-    "SPIX_1X2", "SPIX_FIXTURES_TAB", "SPIX_STATS_QUESTIONS", "SPIX_STATS_STORE", "SPIX_BET_TRACKER",
+    "SPIX_1X2", "SPIX_STATS_QUESTIONS", "SPIX_STATS_STORE", "SPIX_BET_TRACKER",
     "SPIX_TELEGRAM_BOT", "SPIX_TELEGRAM_BOT_USERNAME",
     "SPIX_READ_JSON_STORE",  # staging writes reads in the form production does (D149 task 2)
 )
@@ -39,6 +39,7 @@ STAGING_SETS = {
     "SPIX_PREVIEW_COOKIE": "spix_preview_staging",  # cookies ignore ports: 8000 and 8001 would sign each other out
     "SPIX_LINEUPS": "off",
     "SPIX_LIVE_STATUS": "off",
+    "SPIX_FIXTURES_TAB": "off",  # the live job's switch (D153): staging runs no poller; its tab answers from stored data
 }
 STAGING_SECRETS = ("JWT_SECRET", "SPIX_PREVIEW_PASSWORD")
 NEVER = {

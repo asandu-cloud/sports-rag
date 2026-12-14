@@ -41,10 +41,11 @@ def build(existing=None, password="owner's \"staging\" pass"):
 def test_only_named_switches_are_copied_and_staging_sets_its_own():
     values, report, asked = build()
     for name in ("SPIX_MARKET_ANCHOR", "SPIX_SELECTION_POLICY", "DOCUMENT_STORE", "SPIX_CARDS_REFERENCE",
-                 "PLATFORM_ENABLED", "SPIX_RECOMMENDATIONS", "SPIX_FIXTURES_TAB"):
+                 "PLATFORM_ENABLED", "SPIX_RECOMMENDATIONS"):
         assert values[name] == PRODUCTION[name]
     assert values["SPIX_ROLE"] == "staging" and values["SPIX_PREVIEW_COOKIE"] == "spix_preview_staging"
     assert values["SPIX_LINEUPS"] == "off" and values["SPIX_LIVE_STATUS"] == "off"  # no API-Football from staging
+    assert values["SPIX_FIXTURES_TAB"] == "off"  # the live job's switch (D153); staging's tab answers from stored data
     assert values["DATABASE_URL"] == "sqlite:////srv/spix-staging/Index/platform.db"
     assert values["JWT_SECRET"] not in (PRODUCTION["JWT_SECRET"], "") and len(values["JWT_SECRET"]) >= 40
     assert values["SPIX_PREVIEW_PASSWORD"] == "owner's \"staging\" pass" and asked == [True]
