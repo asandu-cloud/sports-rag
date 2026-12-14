@@ -1,4 +1,5 @@
-"""The Fixtures tab's routes (tracker D144), behind ``SPIX_FIXTURES_TAB`` (404 while off). Public.
+"""The Fixtures tab's routes (tracker D144). Public, and always on since D153: ``SPIX_FIXTURES_TAB`` pauses only the
+live job; while it is off the tab shows the stored matches and the poller's last answers.
 
 ``/day/{date}`` lists every match of the public leagues on a UTC day, 7 days back to 7 days ahead: the stored match,
 the live poller's answer (``live_feed``), whether its read is out, the prices before kickoff from the odds archive and
@@ -31,12 +32,6 @@ _ARCHIVE = None
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
-
-
-def _enabled():
-    from data_platform.services import live_feed
-    if not live_feed.enabled():
-        raise HTTPException(status_code=404, detail="Not Found")
 
 
 def _parse_day(value: str, now: datetime) -> date:
@@ -184,7 +179,6 @@ def day(target_date: str, live: bool = False) -> Dict[str, Any]:
     """Every match of the public leagues on a UTC day (``fixtures-tab.v1``)."""
     from data_platform.services.fixtures_tab import VERSION, is_live, live_only
 
-    _enabled()
     now = _now()
     matchday = _parse_day(target_date, now)
     entries, stale = day_entries(matchday, now)
@@ -250,7 +244,6 @@ def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, An
                                                      read_summary, stats_from_answer, stats_from_rows)
     from data_platform.services.refresh_coordination import RefreshBusy
 
-    _enabled()
     now = _now()
     try:
         base, reads = _read_match(event_id)

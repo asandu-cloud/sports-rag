@@ -53,8 +53,9 @@ Entry points
 
 ``fixtures-live [--once]``
     The Fixtures tab's live poller (tracker D144): the public leagues' matches every minute while live, and the bet
-    tracker from the same answers when ``SPIX_BET_TRACKER=on``. Off unless ``SPIX_FIXTURES_TAB=on``; while it runs,
-    run it instead of ``bet-tracker``.
+    tracker from the same answers when ``SPIX_BET_TRACKER=on``. Off unless ``SPIX_FIXTURES_TAB=on``, the one switch
+    for all live API-Football spending here: live minutes, tracked bets settling and the board's live answers (D153;
+    the tab itself always answers). While it runs, run it instead of ``bet-tracker``.
 
 ``migrate-users [--sqlite-path ...] [--dry-run]``
     Copy users / subscription_events / referrals from

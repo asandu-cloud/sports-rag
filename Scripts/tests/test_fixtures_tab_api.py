@@ -1,5 +1,5 @@
-"""The Fixtures tab's routes (tracker D144), behind ``SPIX_FIXTURES_TAB``. The stored day, the reads, the archive and
-the live feed are stood in for; nothing reads platform.db or asks API-Football."""
+"""The Fixtures tab's routes (tracker D144), always on since D153: ``SPIX_FIXTURES_TAB`` pauses only the live job. The
+stored day, the reads, the archive and the live feed are stood in for; nothing reads platform.db or asks API-Football."""
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -25,7 +25,7 @@ PICKS = [{"market": "corners", "side": "under", "line": 11.5, "label": "Under 11
 
 @pytest.fixture()
 def site(monkeypatch):
-    monkeypatch.setenv("SPIX_FIXTURES_TAB", "on")
+    monkeypatch.setenv("SPIX_FIXTURES_TAB", "")  # the routes answer whatever the live job's switch says (D153)
     fixtures_tab._CACHE.clear()
     fixtures_tab._TALLIES.clear()
     days = {date(2026, 12, 2): [CHELSEA], date(2026, 12, 3): [SPURS], date(2026, 12, 5): [SATURDAY]}
@@ -53,9 +53,17 @@ def site(monkeypatch):
     return client
 
 
-def test_off_means_not_found(site, monkeypatch):
-    monkeypatch.setenv("SPIX_FIXTURES_TAB", "")
-    assert site.get("/api/fixtures-tab/day/2026-12-03").status_code == 404
+@pytest.mark.parametrize("switch", ["", "off", "on"])
+def test_the_day_answers_whatever_the_live_jobs_switch_says(site, monkeypatch, switch):
+    monkeypatch.setenv("SPIX_FIXTURES_TAB", switch)
+    response = site.get("/api/fixtures-tab/day/2026-12-03")
+    assert response.status_code == 200 and [row["event_id"] for row in response.json()["matches"]] == ["1557496"]
+
+
+def test_with_the_switch_off_the_day_still_waits_out_the_refresh(site):
+    site.state["busy"] = True
+    response = site.get("/api/fixtures-tab/day/2026-12-03")
+    assert response.status_code == 503 and response.headers["Retry-After"]
 
 
 def test_yesterday_has_the_score_the_frozen_prices_and_the_picks_tally(site):
@@ -170,6 +178,8 @@ def test_the_panel_waits_out_the_refresh(panel, monkeypatch):
     assert panel.get("/api/fixtures-tab/match/1557490").status_code == 503
 
 
-def test_the_match_route_is_off_with_the_switch(panel, monkeypatch):
-    monkeypatch.setenv("SPIX_FIXTURES_TAB", "")
-    assert panel.get("/api/fixtures-tab/match/1557490").status_code == 404
+@pytest.mark.parametrize("switch", ["", "on"])
+def test_the_match_route_answers_whatever_the_live_jobs_switch_says(panel, monkeypatch, switch):
+    monkeypatch.setenv("SPIX_FIXTURES_TAB", switch)
+    response = panel.get("/api/fixtures-tab/match/1557490")
+    assert response.status_code == 200 and response.json()["event_id"] == "1557490"

@@ -9,6 +9,10 @@ Answers are trimmed (no player ratings) and kept in their own file, ``Index/live
 Fixtures tab reads them, so a final score survives a website restart until the next morning's refresh stores it. The bet
 tracker, run by the same job, takes a match's answer from here when it is fresh and asks only for the rest; the board's
 live status (D70) does the same. With the switch off nothing here runs and both behave as before.
+
+``SPIX_FIXTURES_TAB`` keeps its name so ``.env`` needn't change, but since D153 it is only this job's switch: off pauses
+all of its API-Football spending (live minutes, tracked bets settling, the board's live answers). The Fixtures tab's
+routes answer either way, from stored data while it is off.
 """
 from __future__ import annotations
 
@@ -44,6 +48,7 @@ CREATE TABLE IF NOT EXISTS request_days (day TEXT PRIMARY KEY, requests INTEGER 
 
 
 def enabled() -> bool:
+    """The live job's switch (D153): the poller, and the board taking its answers. Not the tab's routes."""
     return os.environ.get("SPIX_FIXTURES_TAB", "").strip().lower() == "on"
 
 

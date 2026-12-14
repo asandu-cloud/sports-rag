@@ -5954,4 +5954,15 @@ and frontend, owner through the frontend, to be confirmed by the orchestrator be
 orchestrator).** The page hid the tab until `/api/fixtures-tab/day` answered and never asked again after a failed
 fetch, so after a refresh the tab could vanish for the rest of the visit. The frontend shows the tab from the first
 paint; the backend's routes answer whatever the switch says.
-- Backend: in progress.
+- Backend: `/api/fixtures-tab/day/{date}` and `/api/fixtures-tab/match/{event_id}` no longer check the switch. The
+  `read_gate()` holds, the minute's cache, the stale day while the refresh writes and the 503 are unchanged.
+- `SPIX_FIXTURES_TAB` keeps its name, so `.env` needn't change, but is now only the live job's switch (owner): off
+  pauses all live API-Football spending, i.e. the `fixtures-live` poller's live minutes, the tracked bets it settles and
+  the board taking its answers (`board_feed`). While it is off the tab shows the stored matches and the poller's last
+  answers. The docstrings, the `api.py` comment, the `cli.py` help and `deploy/README.md`'s unit table say so.
+- Staging: the builder used to copy production's value (on). It now sets `SPIX_FIXTURES_TAB=off` on staging, beside
+  `SPIX_LINEUPS` and `SPIX_LIVE_STATUS`, so staging can never spend live requests; it runs no poller, and its tab
+  answers from stored data.
+- Tests: the day route answers with the switch unset, off and on; it still gives 503 under the gate with the switch
+  off; the match route answers with it unset and on; the staging builder sets it off; the job still exits while off
+  (`test_switch_and_job`, unchanged). No pick, migration or `.env` change. The website needs a restart after the release.
