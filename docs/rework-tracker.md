@@ -5983,4 +5983,18 @@ status).
 **D154 — The live job asks for its live matches together (14 Dec; backend, orchestrator from the D153 cap check;
 D-number from the orchestrator).** The `fixtures-live` job reached its 1,000-request daily cap on 12 Dec (about 21:30
 UTC) and 13 Dec (20:46 UTC), so 10 evening matches had no live minutes and their tracked bets settled only at 00:00 UTC.
-- Backend: in progress.
+- The cause (read-only check of the server's `live_feed.db`, through a copy): the job loops about every 30.7 s and
+  asks a live match again after 60 s, so every second loop. Which loop a match first lands on depends on its kickoff,
+  so overlapping kickoffs settled on alternate loops and each group cost its own request a minute. Weekends have about
+  15 kickoff times from 10:30 to 20:30 UTC, so this doubled most of the day. One match (1552257, 13 Dec 16:00) still
+  answered NS at 20:46 and was asked every minute.
+- The fix, in `live_feed.Poller.due`: when any match is due, every live match asked a loop or more ago (25 s) rides in
+  the same request, oldest first, but only in the room left in the last batch of 20, so a rider never costs a request.
+  A match still NS 30 minutes after kickoff is asked every 5 minutes, as before kickoff, and never rides.
+- Replay of the real poller, before and after, on the kept matches' real kickoffs and end times (30.7 s loops, no cap;
+  real counts in brackets): 8 Dec 263 → 261 (275), 9 Dec 264 → 257 (303), 10 Dec 366 → 362 (372), 11 Dec 421 → 291
+  (394), 12 Dec 1,107 → 720 (1,000, capped), 13 Dec 1,322 → 740 (1,000, capped).
+- Tests: overlapping kickoffs, the second first asked on an odd loop, give one request a minute with both matches in it
+  (60 before); a match still NS half an hour after kickoff is asked 5–6 times in the next half hour (28 before) while
+  the live match beside it stays at every minute. The cap (`SPIX_FIXTURES_LIVE_DAILY_CAP`, default 1,000) is the
+  owner's call; `.env` is unchanged. No pick change; only `spix-fixtures-live` needs a restart after the release.
