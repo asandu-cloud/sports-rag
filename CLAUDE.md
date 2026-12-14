@@ -292,7 +292,7 @@ on it. The Discord bot still runs the old engine until A7.
   - Plans: `docs/superpowers/plans/2026-12-02-bet-tracker-{backend,bot,frontend}.md`.
 - **Fixtures tab (D144, owner approved 3 Dec).** Every match from 7 days back to 7 ahead, a live minute every
   minute, free accounts see everything. Backend merged 3 Dec (5b29d2b): `/api/fixtures-tab/day/{date}` and
-  `/api/fixtures-tab/match/{event_id}` (404 while `SPIX_FIXTURES_TAB` is off), prices from the odds archive, and one
+  `/api/fixtures-tab/match/{event_id}` (always answering since D153; `SPIX_FIXTURES_TAB` is now only the live job's switch), prices from the odds archive, and one
   poller (`python -m Scripts.data_platform fixtures-live`, its own `Index/live_feed.db`) that also runs the bet tracker
   and feeds the board's live status. Cap `SPIX_FIXTURES_LIVE_DAILY_CAP` (default 1,000); simulated 273–726 requests a
   match day. While it runs it replaces `bet-tracker` (stop the tracker first: two on one file send duplicates). No
@@ -367,6 +367,10 @@ on it. The Discord bot still runs the old engine until A7.
 - **Header speed live 14 Dec 12:44 EET (D152, frontend; released at 7c85b74, tag `prod-2026-12-14-1045`, owner).** No blur
   behind the solid cobalt header (only `?logo=old` keeps it) and a .15 s tab roll; style.css at `hdr-20261214a`. The
   release also carried D149 task 2's code, off (`SPIX_READ_JSON_STORE` not set on the server).
+- **Fixtures tab permanent (D153, owner 14 Dec; merged 14 Dec, not released).** The tab shows from the first paint and its
+  routes always answer (read_gate/503 kept). `SPIX_FIXTURES_TAB` keeps its name but only pauses the `fixtures-live` job:
+  live minutes, tracked bets settling and the board's live answers. Staging sets it off. No `.env` change; the website
+  restarts with the release.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
