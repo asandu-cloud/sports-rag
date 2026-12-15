@@ -358,7 +358,8 @@ on it. The Discord bot still runs the old engine until A7.
     task 6 (the staging runbook, `deploy/README.md` section 9: setup, the release checklist, the firewall check, the
     one-command stop and the rollback rehearsal; staging's `.env` is built with no root). **Released 13 Dec 22:33 EET at
     bf8b1a6** (owner), with D150 and D151; the workflow tagged it `prod-2026-12-13-2033`. Owner approved C (task 2)
-    the same day, code only. Still waiting: the first compressed 04:30 copy check, the task 4 one-off, the first
+    the same day, code only. The compressed 04:30 copies work: 14 Dec 0.92 GB (status ok, zstd -t ok); restore test 15 Dec on that night's
+    copy unpacked in 17 s, `integrity_check` ok in 253 s, spare deleted; 64 GB free. Still waiting: the task 4 one-off, the first
     staging setup and the rehearsal, and C's swap window.
 - **Install only through `deploy/push-install.sh` from the Mac (D150, cyber, merged 13 Dec).** Root never runs
   `/srv/spix/deploy/install.sh`, which spix can edit: the script refuses any copy spix could change. `push-install.sh`
