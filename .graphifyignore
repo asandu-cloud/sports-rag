@@ -1,0 +1,25 @@
+# graphify maps code only (owner, 15 Dec). Data, outputs, archives and tool folders stay out.
+Index/
+Output/
+Research/
+JSON_Files/
+data/
+brag-output/
+founder/
+.venv/
+.agents/
+.claude/
+.codex/
+.impeccable/
+.superpowers/
+.taste-skill/
+.pytest_cache/
+graphify-out/
+*.json
+*.csv
+*.parquet
+*.db
+*.sqlite3
+*.joblib
+*.pkl
+*.zst
