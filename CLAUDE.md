@@ -360,7 +360,10 @@ on it. The Discord bot still runs the old engine until A7.
     bf8b1a6** (owner), with D150 and D151; the workflow tagged it `prod-2026-12-13-2033`. Owner approved C (task 2)
     the same day, code only. The compressed 04:30 copies work: 14 Dec 0.92 GB (status ok, zstd -t ok); restore test 15 Dec on that night's
     copy unpacked in 17 s, `integrity_check` ok in 253 s, spare deleted; 64 GB free. C rehearsal 15 Dec 11:18 on that night's copy: status ok, 11,826 of 11,826 reads checked, read JSON 8.73 to 0.78 GB,
-    database 15.75 to 8.26 GB, rewrite 10.7 minutes at low priority; files removed. Still waiting: the C window, the task 4 one-off, the first
+    database 15.75 to 8.26 GB, rewrite 10.7 minutes at low priority; files removed. **C done 15 Dec** (owner): jobs and website stopped 11:34 EET, `compress_reads` ok (11,850 of 11,850 reads, 10.6 minutes),
+    swapped (platform.db 15.77 to 8.27 GB, 640; quick_check ok), owner added `SPIX_READ_JSON_STORE=zlib`, everything
+    started 14:07 (the wait was for the `.env` line). New reads are stored packed. `Index/platform.db.pre-compress`
+    (16.9 GB) is kept until the owner confirms, at the earliest after a good 04:30 copy. Still waiting: the task 4 one-off, the first
     staging setup and the rehearsal, and C's swap window.
 - **Install only through `deploy/push-install.sh` from the Mac (D150, cyber, merged 13 Dec).** Root never runs
   `/srv/spix/deploy/install.sh`, which spix can edit: the script refuses any copy spix could change. `push-install.sh`
