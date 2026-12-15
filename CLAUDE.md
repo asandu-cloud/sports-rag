@@ -334,7 +334,8 @@ on it. The Discord bot still runs the old engine until A7.
     after 90 days: renew it by early March 2027. An install.sh rerun reopened public SSH twice on 7 Dec (closed both
     times); fixed since the e84afc0 release (7 Dec 22:34), which also made a release behind the preview password
     go green. SSH is key only since 7 Dec 23:30 (`install.sh --ssh-keys-only`, cyber): no passwords, no root login;
-    `sudo` still asks for the ubuntu password, and OVH's web console is the way in if the Mac's key is lost.
+    `sudo` for ubuntu is passwordless (cloud-init's `/etc/sudoers.d/90-cloud-init-users`, found 15 Dec; the ubuntu
+    password exists but nothing asks for it; cyber proposes root ask for it, owner to decide), and OVH's web console is the way in if the Mac's key is lost.
   - Still to do: the domain and public HTTPS after the security review.
 - **Board load fix live 10 Dec at 23:33 CET (D148, backend; released at f5db43c, owner).** The board unpacked every stored version of
   every read (about 13 a match, 0.9 MB each) to show one or two; it now loads only the versions it can show. Same
