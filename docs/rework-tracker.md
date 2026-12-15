@@ -6013,3 +6013,27 @@ UTC) and 13 Dec (20:46 UTC), so 10 evening matches had no live minutes and their
   (60 before); a match still NS half an hour after kickoff is asked 5–6 times in the next half hour (28 before) while
   the live match beside it stays at every minute. The cap (`SPIX_FIXTURES_LIVE_DAILY_CAP`, default 1,000) is the
   owner's call; `.env` is unchanged. No pick change; only `spix-fixtures-live` needs a restart after the release.
+
+**D155 — The ubuntu user can become root with no password (15 Dec; cyber, found by the orchestrator; D-number from
+the orchestrator).** On spix-server, `sudo -n -l` as ubuntu shows `(ALL) NOPASSWD: ALL`. The 7 Dec note said sudo still
+asked for the password; it never did (CLAUDE.md corrected in 4b0a75f). Read-only checks only; nothing on the server
+changed.
+- The source: `/etc/sudoers.d/90-cloud-init-users` (`ubuntu ALL=(ALL) NOPASSWD:ALL`, dated 1 Aug, the image's build),
+  written by cloud-init from the `default_user` `sudo:` line in `/etc/cloud/cloud.cfg`. cloud-init writes it once per
+  instance, so a reboot does not bring it back; a rebuilt instance or reinstalled image would.
+- It is ubuntu's only sudo rule: ubuntu is not in the `sudo` group. Removing the file alone leaves no sudo at all, and
+  only OVH's console gets back in. It must be replaced, never just deleted.
+- ubuntu has a password (set 6 Dec); nothing has needed it so far.
+- Push-to-deploy does not use ubuntu: the workflows log in as `spix` and `spix-staging` with forced commands, and the
+  only root step is the narrow `spix-deploy` rule (`systemctl try-restart` of four services). It stays as it is.
+- Recommended (cyber), waiting for the owner: root asks for ubuntu's password, while running as spix stays
+  passwordless, in a new `/etc/sudoers.d/91-ubuntu` that replaces the cloud-init file:
+  `ubuntu ALL=(ALL:ALL) ALL` then `ubuntu ALL=(spix) NOPASSWD: ALL` (the last matching rule wins).
+  `deploy/push-install.sh` already asks for the password (`ssh -t`). `dev_copy` and read-only checks keep working
+  through `sudo -n -u spix`. Window steps that run as root (`systemctl stop/start`, moving `platform.db`) become
+  owner-typed (`ssh -t ... 'sudo -v && ...'`). Add `spix-staging` to the second rule once that user exists.
+- Before the change, the owner confirms they know ubuntu's password. Apply it from a temp file checked with
+  `visudo -cf`, with a second SSH session left open. Then check: `sudo -k; sudo -n true` fails, and
+  `sudo -n -u spix true` works.
+- After the owner approves: `install.sh` writes the 91-ubuntu rule, so a reinstall reproduces it. No pick, website or
+  `.env` change.
