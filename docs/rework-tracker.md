@@ -5895,6 +5895,21 @@ Read-only on the server: the nightly copies opened with `immutable=1`, at the lo
     golden unchanged across 54 fixtures.
   - Needs a release (no restart beyond the deploy's own, no `.env` line yet). The rehearsal and the window are server
     changes and wait for the owner.
+- **Task 2's window ran 15 Dec (owner); runbook fixed the same day (backend, docs only).**
+  - How it went: stopped 11:34 EET; `compress_reads` ok, 11,850 of 11,850 reads in 10.6 minutes, 15.77 → 8.27 GB;
+    swapped 11:47, `quick_check` ok; the owner added `SPIX_READ_JSON_STORE=zlib` and everything started at 14:07.
+    The newest 50 reads are packed and decode, with no website errors. `platform.db.pre-compress` (16.9 GB) stays
+    until the owner confirms after a good 04:30 copy. The rehearsal on the 15 Dec copy took 10.7 minutes at nice 19.
+  - The problem: the runbook put the owner's `.env` line after the swap, so the site stayed stopped about 2 h 20 min
+    for a 13-minute job.
+  - The fix, `deploy/README.md` section 10:
+    - the owner adds the line while the rewrite runs (step 3), and step 5 checks it with the dotenv set/not-set
+      command before anything starts. Safe because nothing runs while stopped, `packing()` reads the environment on
+      each call, and every reader takes both forms; the line only decides how new reads are written;
+    - if the rewrite fails, the owner may remove the line before the start (optional, it keeps things plain);
+    - a general rule for every window with an owner step (the WAL window next): do it inside the longest step, never
+      after it, and list the owner's steps at the top of the window;
+    - the real timings.
 
 **D150 — Root never runs or follows what spix controls (13 Dec; cyber, D-number from the orchestrator).**
 Found in the D149 task 5 review. The owner ran `sudo bash /srv/spix/deploy/install.sh`, and `spix` can edit that script,

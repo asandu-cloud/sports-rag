@@ -614,8 +614,8 @@ line nothing changes on release: new reads are written plain, as today. That is 
 **The order.**
 1. **Release** the code that reads both forms. Nothing on the site changes. Watch it for a day.
 2. **Rehearse** the rewrite on last night's copy (below). The live site keeps running. This gives the window's length.
-3. **The window** (15–30 minutes, booked with the owner): jobs and website stopped, the rewrite, the swap, the `.env`
-   line, start everything.
+3. **The window** (about 15 minutes, booked with the owner): jobs and website stopped, the rewrite (the owner adds the
+   `.env` line while it runs), the swap, a check of the line, start everything.
 4. **Keep `platform.db.pre-compress`** until the owner confirms, at the earliest after a day of running and a good
    04:30 copy.
 
@@ -642,16 +642,30 @@ cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.ops.compre
 ```
 - **Expected:** one JSON line with `"status": "ok"`, `rows` equal to the number of reads, `changed` the same, and
   `out_gb` about half of `source_gb` (the other tables stay as they are).
-- `minutes` is how long the window's step 3 takes. On the Mac it ran at about 11 seconds a GB; the server's disk is
-  slower.
+- `minutes` is how long the window's step 3 takes. On the Mac it ran at about 11 seconds a GB. On the server (15 Dec,
+  16.9 GB copy, 11,850 reads) it took 10.7 minutes at `nice -n 19`; the real run in the window took 10.6.
 - Then remove both files: `sudo -u spix rm Index/rehearsal.db Index/rehearsal.packed.db`.
 - A `mismatch` stops everything: send the `problems` lines to the backend. They name rowids, never content.
+
+### The rule for every window with an owner step
+
+A step only the owner can do (a `.env` line, a password, a choice) goes **inside the longest step, never after it**.
+- List the owner's steps at the top of the window, so they are in front of the owner for its whole length.
+- Ask for each one as soon as it is safe, usually right after everything is stopped, and check it (without opening
+  `.env`) just before anything starts.
+- Why: on 15 Dec this window's `.env` line came after the swap, so the site stayed stopped about 2 h 20 min waiting for
+  it, for a 13-minute job. The WAL window below follows the same rule.
 
 ### The window
 
 **When:** as for the switch (section 4): no refresh running, no covered match kicking off within 3 hours, and away
 from 04:20–05:00 (the staging rebuild and the nightly copy). Mid-week, late morning after the daily refresh has
 finished, fits.
+
+**The owner's steps** (have them ready before step 1):
+- step 2, the stops (sudo);
+- step 3, while the rewrite runs: add `SPIX_READ_JSON_STORE=zlib` to the server's `.env`;
+- step 6, the starts (sudo).
 1. **Check that nothing is writing.**
    - `ps aux | grep "[d]ata_platform refresh-season"` prints nothing.
    - `ls /srv/spix/Index/platform.db.refresh-incomplete` finds no file.
@@ -666,13 +680,20 @@ finished, fits.
    ```
    - Expected: nothing listed. A oneshot job still running shows here: wait for it to finish, and don't kill it.
    - `ls /srv/spix/Index/platform.db-journal` finds no file (no hot journal).
-3. **The rewrite**, as spix:
+3. **The rewrite**, as spix (about 11 minutes):
    ```
    cd /srv/spix && sudo -u spix PYTHONPATH=. .venv/bin/python -m Scripts.ops.compress_reads \
      --source Index/platform.db --out Index/platform.db.compressed
    ```
-   Expected: `"status": "ok"`, as in the rehearsal. Anything else: skip to step 6 with nothing changed. The site
-   comes back exactly as it was.
+   **While it runs, the owner adds the switch line** `SPIX_READ_JSON_STORE=zlib` to the server's `.env`:
+   `ssh -t ubuntu@spix-server 'sudo -u spix nano /srv/spix/.env'`. Claude never reads `.env`.
+   - This is safe now: nothing is running, and the line only decides how *new* reads are written. `packing()` reads
+     the environment on each call, and every reader takes both forms, so a packed or a plain read works either way.
+     The rewrite itself never looks at the line.
+
+   Expected: `"status": "ok"`, as in the rehearsal. Anything else: skip to step 6 with nothing changed (the site comes
+   back exactly as it was). The owner may remove the line first; that is optional, since the code reads both forms,
+   but it keeps the database plain as before.
 4. **The swap.** It keeps the old file:
    ```
    cd /srv/spix/Index
@@ -681,11 +702,9 @@ finished, fits.
    sudo -u spix stat -c '%a %U:%G %s %n' platform.db platform.db.pre-compress
    ```
    Expected: both spix:spix. The new file is 640 and about half the size.
-5. **The switch line.** The owner adds `SPIX_READ_JSON_STORE=zlib` to the server's `.env`:
-   `ssh -t ubuntu@spix-server 'sudo -u spix nano /srv/spix/.env'`. Claude never reads `.env`.
-   To check the line without opening the file:
+5. **Check the switch line** (added in step 3) before anything starts, without opening the file:
    `cd /srv/spix && sudo -u spix .venv/bin/python -c "from dotenv import dotenv_values; print(dotenv_values('.env').get('SPIX_READ_JSON_STORE'))"`.
-   It prints `zlib`.
+   It prints `zlib`. `None` means the line is missing: add it now, then check again.
 6. **Start everything**, as section 4's step 3 (the four services and the ten timers), then
    `systemctl --failed` lists nothing.
 7. **Check.**
@@ -729,6 +748,7 @@ fixture-schedule (D148). **I recommend it in a separate window**, at least a day
     that needs checking line by line);
   - the nightly copy and the staging export (WAL adds a `-wal` file next to the database).
   Each needs its own check before the window.
-- **Its window is short**, about 2 minutes: steps 1–2 above, one `PRAGMA journal_mode=WAL` as spix, then step 6.
+- **Its window is short**, about 2 minutes: steps 1–2 above, one `PRAGMA journal_mode=WAL` as spix, then step 6. Any
+  owner step goes at the top of it, by the rule above.
 - **Going back** is one `PRAGMA journal_mode=DELETE` with everything stopped. A plan for it can follow once C has run
   clean for a day.
