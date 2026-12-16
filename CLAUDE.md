@@ -336,7 +336,7 @@ on it. The Discord bot still runs the old engine until A7.
     go green. SSH is key only since 7 Dec 23:30 (`install.sh --ssh-keys-only`, cyber): no passwords, no root login;
     `sudo` to root asks for the ubuntu password since 15 Dec (D155, owner; `/etc/sudoers.d/91-ubuntu` replaced
     cloud-init's passwordless `90-cloud-init-users`); `sudo -n -u spix` stays passwordless, so releases and checks run
-    as spix, and root steps (service stops, the journal) need the owner. OVH's web console is the way in if the Mac's key is lost.
+    as spix, and root steps (service stops, `/etc` edits) need the owner; ubuntu reads the journal without sudo (in `systemd-journal` since 15 Dec). A full `push-install.sh` run keeps this set-up (cyber, merged 16 Dec). OVH's web console is the way in if the Mac's key is lost.
   - Still to do: the domain and public HTTPS after the security review.
 - **Board load fix live 10 Dec at 23:33 CET (D148, backend; released at f5db43c, owner).** The board unpacked every stored version of
   every read (about 13 a match, 0.9 MB each) to show one or two; it now loads only the versions it can show. Same
