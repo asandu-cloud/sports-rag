@@ -6158,3 +6158,18 @@ line yet.
   90 MB, 45,828 rows) although a card reaches back only to its window; it now keeps 12,075, and the real card is
   unchanged. Left for later: about 9 ms a card on each board build, and a 2 s reload once a day. 1 test; suite
   3,799 passed, 5 skipped.
+
+**D157 — Plain wording for chances and past-match verdicts (17 Dec; owner; frontend, D-number from the
+orchestrator).** Members said they don't understand chances written as fractions ("about 3 in 4") or the verdicts
+about "groups" ("Only one group clearly agrees"). The owner chose from the "Plain Wording" mockup
+(https://claude.ai/artifact/GYUm3ewYT9atEcbRPB821q, real Priced like this cards):
+- **Chances** read "64% chance" everywhere the fraction is shown today. On the match page's Most likely and Value
+  cards, an "i" explains where the chance comes from: "This is the bookmakers' view, with their margin taken out.
+  Out of 100 matches like this one, about 64 would go this way."
+- **Verdicts** say what past matches did ("Past matches back this bet.", "Past matches point both ways."), and rows
+  are named for their matches ("Brighton's past matches", "Similar Premier League matches"). The frontend maps the
+  backend's sentences, so the backend and the payloads are unchanged. The Priced like this (v2) wording is agreed with
+  the backend before its display is built.
+
+Design: `docs/superpowers/specs/2026-12-17-plain-wording-design.md`. Display only: no pick, number or `.env`
+change. Docs only so far; the plan follows the owner's approval of the design.
