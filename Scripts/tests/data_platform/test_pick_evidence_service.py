@@ -4,6 +4,8 @@ import copy
 from datetime import datetime, timedelta, timezone
 import sqlite3
 
+import pytest
+
 from Scripts.tests.data_platform.test_pick_evidence import FIGURES, block, pick
 
 NOW = datetime(2026, 11, 21, 12, tzinfo=timezone.utc)
@@ -248,3 +250,104 @@ def test_the_read_gate_refuses_at_once_while_a_refresh_is_incomplete_and_sends_n
         with read_gate():
             pass
     assert observed == []
+
+
+# ---- Priced like this (D156): SPIX_PICK_EVIDENCE=priced ---------------------------------------------------------------
+
+def priced_file(path, *, n_team=14, n_league=45):
+    """A past-prices file built with the real builder: H's and A's matches and the league's, with goal means."""
+    from data_platform.services import priced_history_store as store
+    from Scripts.tests.data_platform.test_priced_history_store import FD_SCHEMA
+
+    fd = path.with_name("fd-priced.sqlite3")
+    if not fd.exists():
+        with sqlite3.connect(fd) as db:
+            db.executescript(FD_SCHEMA)
+    rows, key = [], 0
+
+    def add(day, home_id, away_id, hg, ag, hm, am):
+        nonlocal key
+        key += 1
+        rows.append({"source": "platform", "match_key": f"af:{key}", "date": day, "season": "2025/26",
+                     "competition": "EPL", "home_id": home_id, "away_id": away_id, "home": f"T{home_id}",
+                     "away": f"T{away_id}", "home_goals": hg, "away_goals": ag, "corners": 10, "home_mean": hm,
+                     "away_mean": am, "fit_error": 0.0, "corners_over": {}})
+    for i in range(n_team):
+        add(f"2025-10-{1 + i:02d}", H, 1000 + i, 2, 1, 1.6 + i / 50, 1.1)
+        add(f"2025-11-{1 + i:02d}", 2000 + i, A, 1, 1, 1.4, 1.0 + i / 50)
+    for i in range(n_league):
+        add(f"2026-0{1 + i % 5}-{1 + i % 27:02d}", 3000 + i, 4000 + i, i % 4, 1, 1.5, 1.2)
+    store.build(path, football_data=fd, fresh_rows=rows)
+    return path
+
+
+def priced_service(path, platform=None):
+    from data_platform.services.pick_evidence_service import History, PricedHistory, PricedPickEvidence
+
+    return PricedPickEvidence(PricedHistory(path), teams=History(football_data=path.with_name("none.sqlite3"),
+                                                                 platform=platform or Platform()))
+
+
+def test_mode_values(monkeypatch):
+    from data_platform.services import pick_evidence_service as s
+
+    for raw, expected in (("priced", "priced"), (" Priced ", "priced"), ("on", "on"), ("", "off"), ("yes", "off")):
+        monkeypatch.setenv("SPIX_PICK_EVIDENCE", raw)
+        assert s.mode() == expected and s.enabled() == (expected != "off")
+    monkeypatch.delenv("SPIX_PICK_EVIDENCE")
+    assert s.mode() == "off"
+
+
+def test_priced_mode_attaches_v2(tmp_path):
+    from data_platform import priced_groups
+
+    target = card()
+    before = copy.deepcopy(target)
+    priced_service(priced_file(tmp_path / "ph.sqlite3")).attach(target, CORNERS, now=NOW)
+    block = target["recommendations"]
+    assert block["evidence"]["version"] == priced_groups.VERSION and block["evidence"]["alpha"] == priced_groups.ALPHA
+    found = block["most_likely"][0]["evidence"]
+    assert found["verdict"] in priced_groups.VERDICTS and {g["key"] for g in found["groups"]} == {"home", "away",
+                                                                                                 "league"}
+    for group in found["groups"]:
+        assert group["of"] == len(group["matches"]) and group["expected"] == pytest.approx(
+            sum(m["chance"] for m in group["matches"]), abs=0.06)
+    assert block["story"]
+    for item in block["most_likely"]:
+        item.pop("evidence", None)
+    block.pop("story"), block.pop("evidence")
+    assert target == before
+
+
+def test_priced_mode_without_file_keeps_card(tmp_path):
+    target = card()
+    before = copy.deepcopy(target)
+    priced_service(tmp_path / "missing.sqlite3").attach(target, CORNERS, now=NOW)
+    block = target["recommendations"]
+    assert block.pop("story") and "evidence" not in block
+    assert all("evidence" not in item for item in block["most_likely"])
+    assert target == before
+
+
+def test_priced_history_reloads_on_mtime_change(tmp_path, monkeypatch):
+    import os
+    from data_platform.services import priced_history_store as store
+    from data_platform.services.pick_evidence_service import PricedHistory
+
+    path = priced_file(tmp_path / "ph.sqlite3", n_league=20)
+    reads = []
+    real = store.read
+    monkeypatch.setattr(store, "read", lambda p: reads.append(p) or real(p))
+    history = PricedHistory(path)
+    first = len(history.subset(NOW, "EPL", (H, A)))
+    history.subset(NOW + timedelta(minutes=1), "EPL", (H, A))
+    assert len(reads) == 1  # checked at most once per KEEP
+    priced_file(path, n_league=30)
+    os.utime(path, (NOW.timestamp() + 99, NOW.timestamp() + 99))
+    second = len(history.subset(NOW + timedelta(hours=2), "EPL", (H, A)))
+    assert len(reads) == 2 and second == first + 10
+    history.subset(NOW + timedelta(hours=4), "EPL", (H, A))
+    assert len(reads) == 2  # unchanged file: not read again
+    monkeypatch.setattr(store, "read", lambda p: (_ for _ in ()).throw(sqlite3.DatabaseError("bad")))
+    os.utime(path, (NOW.timestamp() + 999, NOW.timestamp() + 999))
+    assert len(history.subset(NOW + timedelta(hours=6), "EPL", (H, A))) == second  # keeps the last good rows

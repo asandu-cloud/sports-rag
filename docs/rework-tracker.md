@@ -6134,3 +6134,10 @@ line yet.
   snapshots only start in October and November lost days to sleep and the refresh blocks (every stored snapshot
   fitted); 9,723 corners lines from 9 Oct; built in 12 s. The groups still fill: the window reaches back to August
   2024. 6 tests; suite 3,792 passed, 5 skipped.
+- Task 6 done: `SPIX_PICK_EVIDENCE=priced` puts Priced like this (`pick-evidence.v2`) on the board and the match
+  page; `on` keeps D82's groups, and anything else is off. The website reads only the past-prices file, again when
+  it changes (checked at most once an hour), and keeps its last good rows if a reload fails; with no file the card
+  keeps its story and shows no groups. Team ids still come through the gate. Real card, Tottenham v Arsenal (6 Dec,
+  the Mac's copy): Under 3.5 goals "Only one group clearly agrees." (league 33 of 40, priced for 28.6), Under 11.5
+  corners the same (league 31 of 40, 28.0), both teams to score "In line with the price.". Off by default; no `.env`
+  change. 5 tests; suite 3,797 passed, 5 skipped; golden unchanged.

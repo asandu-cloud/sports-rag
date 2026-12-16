@@ -73,7 +73,7 @@
 | 3 | History file: football-data seasons, and the CLI | Done | 4c6fba0, done in the next commit | 6 in `test_priced_history_store.py`; suite 3,778 passed, 5 skipped; real build 44,456 matches, 44,331 fitted, 125 left out (0.3%), 3 min 51 s |
 | 4 | The study on goal bets (tuning, then locked) | Done (locked run: failed) | 8c79f4c, done in the next commit | 8 in `test_priced_groups_study.py`; suite 3,786 passed, 5 skipped; tuning 184,227 bets, alpha 0.20; locked 62,917 bets, agreeing verdicts +0.1 pts over all bets (−0.6 to +0.8): failed |
 | 5 | History file: this season and corners, and the refresh stage | Done | e45fb7c, done in the next commit | 6 new (repository 2, archive 1, refresh 1, store 2); suite 3,792 passed, 5 skipped; Mac copy: 1,372 matches this season, 416 with goal means (final snapshots start in October), 9,723 corners lines from 9 Oct |
-| 6 | The website: `SPIX_PICK_EVIDENCE=priced` | In progress | | |
+| 6 | The website: `SPIX_PICK_EVIDENCE=priced` | Done | c5353ba, done in the next commit | 5 new (service 4, API 1); suite 3,797 passed, 5 skipped; golden no changes across 54 fixtures; real card Tottenham v Arsenal (6 Dec) checked by hand |
 | 7 | Real cards for the mockup, the fresh-season check, handover | Not started | | |
 
 Order: 1, 2, 3, 4, 5, 6, 7. Task 4 runs before the live wiring, so the owner sees whether the groups mean anything before any switch exists to flip. Ledger: `.superpowers/sdd/2026-12-16-priced-like-this/progress.md`.

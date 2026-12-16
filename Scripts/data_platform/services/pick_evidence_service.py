@@ -7,6 +7,11 @@ from the platform database, refreshed once every ``KEEP``; a match's final pre-k
 database read goes through the refresh gate without waiting (``refresh_coordination.read_gate``), so nothing is read
 while the daily refresh writes. After a failed read the next try waits ``RETRY``; meanwhile the last good history is
 kept, or the picks show no evidence if there is none yet. Nothing that was on the card changes.
+
+``SPIX_PICK_EVIDENCE=priced`` shows Priced like this instead (D156, ``priced_groups.build_v2``): each pick's own
+groups of past matches where the same bet was priced like tonight, from the past-prices file the daily refresh
+builds (``priced_history_store``). The website only reads that file, reloading it when it changes; the teams'
+ids still come from the platform database through the gate.
 """
 from __future__ import annotations
 
@@ -29,8 +34,14 @@ FOOTBALL_DATA = Path(__file__).resolve().parents[3] / "Index/football_data.sqlit
 PRICE = ("1x2", "Market average", 0)  # football-data's average of the bookmakers' pre-closing 1X2 prices
 
 
+def mode() -> str:
+    """``"priced"`` (Priced like this, D156), ``"on"`` (D82's groups) or ``"off"``."""
+    value = os.environ.get("SPIX_PICK_EVIDENCE", "").strip().lower()
+    return value if value in ("priced", "on") else "off"
+
+
 def enabled() -> bool:
-    return os.environ.get("SPIX_PICK_EVIDENCE", "").strip().lower() == "on"
+    return mode() != "off"
 
 
 class HistoryUnavailable(RuntimeError):
@@ -193,6 +204,96 @@ class PickEvidence:
             built = pick_evidence.build(block, fixture, history=history, team_ids=teams, figures=figures)
         except Exception as exc:
             logger.warning("Pick evidence skipped for %s (%s)", fixture.get("event_id"), type(exc).__name__)
+            return
+        if built["story"]:
+            block["story"] = built["story"]
+        if built["evidence"]:
+            block["evidence"] = built["evidence"]
+        for index, evidence in built["picks"].items():
+            block["most_likely"][index]["evidence"] = evidence
+
+
+class PricedHistory:
+    """Priced like this's past-prices file in memory: its modification time is checked at most once per ``keep``,
+    and the file is read again only when it changed. A failed or empty reload keeps the last good rows."""
+
+    def __init__(self, path: Optional[Path] = None, *, keep: timedelta = KEEP):
+        from . import priced_history_store
+
+        self._path = Path(path) if path is not None else priced_history_store.DEFAULT_PATH
+        self._keep = keep
+        self._checked_at = None
+        self._mtime = None
+        self._index: tuple = ({}, {})  # (by_team, by_league)
+        self._lock = threading.Lock()
+
+    def _refresh(self, now) -> None:
+        from . import priced_history_store
+
+        if self._checked_at is not None and now - self._checked_at < self._keep:
+            return
+        self._checked_at = now
+        try:
+            mtime = self._path.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self._mtime:
+            return
+        try:
+            rows = priced_history_store.read(self._path)
+        except Exception as exc:
+            logger.warning("Priced like this keeps its last past-prices rows (%s)", type(exc).__name__)
+            return
+        if not rows and any(self._index):
+            return
+        by_team: Dict[int, list] = {}
+        by_league: Dict[str, list] = {}
+        for row in rows:
+            by_team.setdefault(row["home_id"], []).append(row)
+            by_team.setdefault(row["away_id"], []).append(row)
+            by_league.setdefault(row["competition"], []).append(row)
+        self._index, self._mtime = (by_team, by_league), mtime
+
+    def subset(self, now, league: str, team_ids: Sequence[int]) -> List[dict]:
+        """The matches either team played or tonight's league had, each once."""
+        with self._lock:
+            self._refresh(now)
+            by_team, by_league = self._index
+        chosen = {id(r): r for r in by_league.get(league, [])}
+        for team in team_ids:
+            chosen.update((id(r), r) for r in by_team.get(team, []))
+        return list(chosen.values())
+
+
+class PricedPickEvidence:
+    def __init__(self, history: Optional[PricedHistory] = None, *, teams: Optional[History] = None):
+        """``teams`` answers each fixture's team ids (``History.teams``: gated and cached); it reads no history."""
+        self._history = history or PricedHistory()
+        self._teams = teams or History()
+
+    def attach(self, card: MutableMapping[str, Any], canonical_results, *, now) -> None:
+        """As ``PickEvidence.attach``, with Priced like this (``pick-evidence.v2``)."""
+        from .. import priced_groups
+
+        block = card.get("recommendations")
+        if not isinstance(block, MutableMapping):
+            return
+        fixture, metrics = card.get("fixture") or {}, card.get("metrics") or {}
+        figures = {"result_chances": metrics.get("result_probabilities"), "goals_expected": metrics.get("team_goals"),
+                   "corners_expected": _corners(canonical_results)}
+        history, teams = [], None
+        if fixture.get("league") in pick_evidence.DOMESTIC and block.get("most_likely"):
+            try:
+                teams = self._teams.teams(str(fixture.get("event_id") or ""), now)
+                history = self._history.subset(now, fixture["league"], teams) if teams else []
+            except Exception as exc:  # the card must never fail for its evidence
+                logger.warning("Priced like this history unavailable for %s (%s)", fixture.get("event_id"),
+                               type(exc).__name__)
+                history, teams = [], None
+        try:
+            built = priced_groups.build_v2(block, fixture, history=history, team_ids=teams, figures=figures)
+        except Exception as exc:
+            logger.warning("Priced like this skipped for %s (%s)", fixture.get("event_id"), type(exc).__name__)
             return
         if built["story"]:
             block["story"] = built["story"]
