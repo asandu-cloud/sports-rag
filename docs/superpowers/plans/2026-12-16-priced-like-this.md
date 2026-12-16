@@ -69,7 +69,7 @@
 | Task | What | Status | Commits | Tests |
 |---|---|---|---|---|
 | 1 | Past chances for a bet | Done | 76ec660, done in the next commit | 6 in `test_priced_history.py`; suite 3,758 passed, 5 skipped |
-| 2 | Groups, the tail test, verdicts, the v2 payload | Not started | | |
+| 2 | Groups, the tail test, verdicts, the v2 payload | In progress | | |
 | 3 | History file: football-data seasons, and the CLI | Not started | | |
 | 4 | The study on goal bets (tuning, then locked) | Not started | | |
 | 5 | History file: this season and corners, and the refresh stage | Not started | | |
