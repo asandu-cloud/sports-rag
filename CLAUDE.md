@@ -386,7 +386,10 @@ on it. The Discord bot still runs the old engine until A7.
   `prod-2026-12-16-2039`).** Phase 0 started (owner lifted D128's no-new-markets rule; plan
   `docs/superpowers/plans/2026-12-16-spix-picks-phase-0.md`, revert table inside). Task 1 live with the release:
   fixtures-live keeps every named line-up in `Index/lineups.sqlite3` (no new requests; `SPIX_LINEUPS_ARCHIVE=off`
-  stops it). The plan that replaces
+  stops it). Tasks 2–6 released 16 Dec 23:21 EET at ffd057b (tag `prod-2026-12-16-2121`): four best-effort refresh
+  steps, each in its own file under `Index/`, shown nowhere, no API requests (`price_table_file`,
+  `market_results_file`, `match_before_kickoff_file`, `shadow_picks_file`; first run about 2 minutes, about
+  2–2.5 GB a year, which D149's disk plan should count), and `Scripts/ops/picks_test.py` run by hand. The plan that replaces
   game-read phase 3: 2–3 picks a match, and D82's groups grown into "Priced like this" (past matches where the same
   bet was priced like tonight). Built behind `SPIX_PICK_EVIDENCE=priced` (live stays `on`, unchanged); the study
   failed on 2023–2025 and this season, and the owner chose to build it anyway. A best-effort refresh step writes
