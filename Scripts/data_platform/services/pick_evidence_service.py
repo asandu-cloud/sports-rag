@@ -213,9 +213,13 @@ class PickEvidence:
             block["most_likely"][index]["evidence"] = evidence
 
 
+REACH = timedelta(days=366)  # a card can be up to a year old (a past match's page); its window starts before that
+
+
 class PricedHistory:
     """Priced like this's past-prices file in memory: its modification time is checked at most once per ``keep``,
-    and the file is read again only when it changed. A failed or empty reload keeps the last good rows."""
+    and the file is read again only when it changed. A failed or empty reload keeps the last good rows. Only the
+    matches a card can reach are kept (from the window of a match ``REACH`` old), not the file's 14 seasons."""
 
     def __init__(self, path: Optional[Path] = None, *, keep: timedelta = KEEP):
         from . import priced_history_store
@@ -244,6 +248,10 @@ class PricedHistory:
         except Exception as exc:
             logger.warning("Priced like this keeps its last past-prices rows (%s)", type(exc).__name__)
             return
+        from .. import priced_groups
+
+        since = priced_groups.window_start((now - REACH).date().isoformat())
+        rows = [row for row in rows if row["date"] >= since]
         if not rows and any(self._index):
             return
         by_team: Dict[int, list] = {}

@@ -351,3 +351,20 @@ def test_priced_history_reloads_on_mtime_change(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "read", lambda p: (_ for _ in ()).throw(sqlite3.DatabaseError("bad")))
     os.utime(path, (NOW.timestamp() + 999, NOW.timestamp() + 999))
     assert len(history.subset(NOW + timedelta(hours=6), "EPL", (H, A))) == second  # keeps the last good rows
+
+
+def test_priced_history_keeps_only_matches_a_card_can_reach(tmp_path):
+    """The file holds 14 seasons; a card reads from 1 August two seasons back, so the website keeps matches from the
+    window of a match up to a year old and drops the rest (memory on the server)."""
+    from data_platform.services import priced_history_store as store
+    from data_platform.services.pick_evidence_service import PricedHistory
+
+    path = priced_file(tmp_path / "ph.sqlite3", n_league=20)
+    old = [{"source": "platform", "match_key": f"af:old{i}", "date": f"2019-10-{1 + i:02d}", "season": "2019/20",
+            "competition": "EPL", "home_id": H, "away_id": 9000 + i, "home": "T", "away": "U", "home_goals": 1,
+            "away_goals": 0, "corners": 9, "home_mean": 1.5, "away_mean": 1.1, "fit_error": 0.0, "corners_over": {}}
+           for i in range(5)]
+    kept = store.read(path)
+    store.build(path, football_data=path.with_name("fd-priced.sqlite3"), fresh_rows=kept + old)
+    dates = [r["date"] for r in PricedHistory(path).subset(NOW, "EPL", (H, A))]
+    assert len(dates) == len(kept) and min(dates) >= "2023-08-01"
