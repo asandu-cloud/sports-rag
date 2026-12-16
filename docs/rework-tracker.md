@@ -6163,3 +6163,9 @@ line yet.
   (February); phase 0 collects and grades them only. The owner asked to deliver fast, start phase 0 now, and
   document progress and outcomes so anything can be reverted. Plan: `docs/superpowers/plans/2026-12-16-spix-picks-phase-0.md`
   (6 tasks; each writes only its own new file, never `platform.db`; a revert table in the plan).
+- Phase 0 task 1 done: the live job (`fixtures-live`) keeps every named line-up in `Index/lineups.sqlite3`
+  (`lineup_archive`): a version each time both elevens are named and differ from the last (starters, bench,
+  formation, coach), with when it was seen and the match status. No extra API-Football request: the job already
+  asks every public-league match from an hour before kickoff. A failure there never stops the poller or the bet
+  tracker. Starts after a release and a restart of `spix-fixtures-live`; `SPIX_LINEUPS_ARCHIVE=off` stops it
+  without a release. 8 tests; suite 3,807 passed, 5 skipped.

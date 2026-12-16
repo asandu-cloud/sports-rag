@@ -7,7 +7,9 @@ minutes. When any match is due, every live match asked a loop or more ago rides 
 kickoffs share one request a minute instead of settling on alternate loops (D154). Twenty matches share one request, and at most ``SPIX_FIXTURES_LIVE_DAILY_CAP``
 (default 1,000) go out a UTC day, with an alert to the owner at 80% and at the cap.
 
-Answers are trimmed (no player ratings) and kept in their own file, ``Index/live_feed.db``, never ``platform.db``. The
+Answers are trimmed (no player ratings) and kept in their own file, ``Index/live_feed.db``, never ``platform.db``.
+Before trimming, the job's feed hands each answer to the line-up archive (``lineup_archive``, Spix's picks phase 0),
+which keeps every named line-up in a file of its own; a failure there never stops the poller. The
 Fixtures tab reads them, so a final score survives a website restart until the next morning's refresh stores it. The bet
 tracker, run by the same job, takes a match's answer from here when it is fresh and asks only for the rest; the board's
 live status (D70) does the same. With the switch off nothing here runs and both behave as before.
@@ -90,8 +92,10 @@ def short_status(row: Mapping[str, Any]) -> str:
 
 
 class Feed:
-    def __init__(self, path: Optional[Path] = None) -> None:
+    def __init__(self, path: Optional[Path] = None, *, archive=None) -> None:
+        """``archive`` (the job's line-up archive) gets every answer before it is trimmed; the website passes none."""
         self.path = Path(path) if path is not None else default_path()
+        self.archive = archive
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(self.path), timeout=10, isolation_level=None, check_same_thread=False)
         self.conn.execute("PRAGMA journal_mode=WAL")
@@ -102,6 +106,7 @@ class Feed:
         self.conn.close()
 
     def save(self, rows: Iterable[Mapping[str, Any]], now: datetime) -> None:
+        rows = list(rows)
         stamp = now.astimezone(timezone.utc).isoformat()
         with self._lock, self.conn:
             for row in rows:
@@ -110,6 +115,11 @@ class Feed:
                     self.conn.execute("INSERT INTO answers VALUES (?, ?, ?) ON CONFLICT (event_id) DO UPDATE SET "
                                       "polled_at = excluded.polled_at, row_json = excluded.row_json",
                                       (event_id, stamp, json.dumps(trim(row))))
+        if self.archive is not None:
+            try:
+                self.archive.record(rows, now)
+            except Exception as exc:  # the type only; the poller and the tracker carry on
+                logger.warning("Line-up archive skipped an answer: %s", type(exc).__name__)
 
     def latest(self, event_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
         ids = [str(event_id) for event_id in event_ids]
@@ -142,6 +152,13 @@ class Feed:
             self.conn.execute("INSERT INTO request_days (day, requests) VALUES (?, 1) "
                               "ON CONFLICT (day) DO UPDATE SET requests = requests + 1", (day,))
         return self.requests_on(day)
+
+
+def job_feed() -> Feed:
+    """The live job's feed: with the line-up archive unless ``SPIX_LINEUPS_ARCHIVE`` is ``off``."""
+    from . import lineup_archive
+
+    return Feed(archive=lineup_archive.LineupArchive() if lineup_archive.enabled() else None)
 
 
 def fetch_fixtures(ids: List[str]) -> List[Dict[str, Any]]:
@@ -304,7 +321,7 @@ def run(*, once: bool = False, sleep: float = 30.0, feed: Optional[Feed] = None,
     from .bet_tracker_store import Store
 
     owned = feed is None
-    feed = feed or Feed()
+    feed = feed or job_feed()
     poller = Poller(feed)
     shared = SharedFetch(feed)
     store = Store() if bet_tracker.enabled() else None

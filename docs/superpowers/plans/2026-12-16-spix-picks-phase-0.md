@@ -36,7 +36,7 @@ not saved loses when they were named and how they changed before kickoff.
 
 | Task | What | Status | Commits | Tests and outcome |
 |---|---|---|---|---|
-| 1 | Line-ups saved as they are named | In progress | | |
+| 1 | Line-ups saved as they are named | Done | 5a69b53, done in the next commit | 8 in `test_lineup_archive.py`; suite 3,807 passed, 5 skipped; starts saving after a release and a restart of `spix-fixtures-live` |
 | 2 | The price table from the archive | Not started | | |
 | 3 | Results for every market | Not started | | |
 | 4 | Each match as it stood before kickoff | Not started | | |
