@@ -104,3 +104,78 @@ def test_cli_priced_history_prints_counts(football_data, tmp_path, monkeypatch, 
     assert cli.main(["priced-history", "--football-data-only", "--out", str(out)]) == 0
     printed = capsys.readouterr().out
     assert "[priced-history]" in printed and "4 football-data matches" in printed and out.exists()
+
+
+
+def _api_book(name, home, draw, away, over, under, ah_home, ah_away):
+    return {"id": hash(name) % 1000, "name": name, "bets": [
+        {"id": 1, "name": "Match Winner", "values": [{"value": "Home", "odd": str(home)},
+                                                     {"value": "Draw", "odd": str(draw)},
+                                                     {"value": "Away", "odd": str(away)}]},
+        {"id": 5, "name": "Goals Over/Under", "values": [{"value": "Over 2.5", "odd": str(over)},
+                                                         {"value": "Under 2.5", "odd": str(under)}]},
+        {"id": 4, "name": "Asian Handicap", "values": [{"value": "Home -0.5", "odd": str(ah_home)},
+                                                       {"value": "Away -0.5", "odd": str(ah_away)}]}]}
+
+
+class FakeRepository:
+    def __init__(self, gate_state=None):
+        self.gate_state = gate_state
+
+    def _check(self):
+        assert self.gate_state is None or self.gate_state["inside"], "read outside the refresh gate"
+
+    def finished(self, *, after_season, competitions, with_kickoff=False):
+        self._check()
+        assert after_season == 2025 and with_kickoff
+        return [{"event_id": "1001", "date": "2026-10-10", "kickoff": "2026-10-10T15:00:00+00:00",
+                 "season": "2026/27", "competition": "EPL", "home_id": 40, "away_id": 52, "home": "Liverpool",
+                 "away": "Crystal Palace", "home_goals": 2, "away_goals": 1, "corners": 10},
+                {"event_id": "1002", "date": "2026-10-11", "kickoff": "2026-10-11T15:00:00+00:00",
+                 "season": "2026/27", "competition": "EPL", "home_id": 52, "away_id": 65, "home": "Crystal Palace",
+                 "away": "Nottingham Forest", "home_goals": 0, "away_goals": 0, "corners": None}]
+
+    def final_payloads(self, event_ids):
+        self._check()
+        books = [_api_book("A", 1.50, 4.30, 6.20, 1.80, 2.00, 1.55, 2.45),
+                 _api_book("B", 1.52, 4.20, 6.00, 1.83, 1.97, 1.57, 2.40)]
+        return {"1001": {"response": [{"fixture": {"id": 1001}, "bookmakers": books}]}}
+
+
+class FakeArchive:
+    def last_books_before(self, event_id, kickoff):
+        assert kickoff == {1001: "2026-10-10T15:00:00+00:00", 1002: "2026-10-11T15:00:00+00:00"}[event_id]
+        if event_id != 1001:
+            return []
+        return [{"corners": {"8.5": {"over": 1.36, "under": 3.10}, "9.5": {"over": 1.70, "under": 2.10}}},
+                {"corners": {"8.5": {"over": 1.38, "under": 3.00}}}]
+
+
+def test_platform_rows_fit_from_snapshot_and_corners_lines():
+    rows = {r["match_key"]: r for r in store.platform_rows(repository=FakeRepository(), archive=FakeArchive(),
+                                                            after_season=2025)}
+    played = rows["af:1001"]
+    assert played["source"] == "platform" and played["home_mean"] > played["away_mean"] > 0
+    assert played["fit_error"] <= priced_history.MAX_FIT_ERROR
+    assert set(played["corners_over"]) == {8.5}  # 9.5 has one book only
+    assert played["corners_over"][8.5] == pytest.approx(priced_history.corners_over_chance(
+        FakeArchive().last_books_before(1001, "2026-10-10T15:00:00+00:00"), 8.5))
+    unpriced = rows["af:1002"]
+    assert unpriced["home_mean"] is None and unpriced["corners_over"] == {} and unpriced["corners"] is None
+
+
+def test_platform_rows_read_inside_gate():
+    from contextlib import contextmanager
+
+    state = {"inside": False}
+
+    @contextmanager
+    def gate():
+        state["inside"] = True
+        try:
+            yield
+        finally:
+            state["inside"] = False
+
+    rows = store.platform_rows(repository=FakeRepository(state), archive=FakeArchive(), after_season=2025, gate=gate)
+    assert len(rows) == 2 and not state["inside"]

@@ -9,13 +9,14 @@ sees half of one. The website only reads it.
 """
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
 import sqlite3
-from typing import Any, Dict, Iterable, Iterator, List, Optional
+import sys
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional
 
 from .. import pick_evidence, priced_history
 
@@ -81,6 +82,64 @@ def football_data_rows(path: Path) -> Iterator[Dict[str, Any]]:
                "away_id": away_id, "home": home, "away": away, "home_goals": hg, "away_goals": ag, "corners": corners,
                "home_mean": found["home"] if found else None, "away_mean": found["away"] if found else None,
                "fit_error": found["error"] if found else None}
+
+
+def _engine():
+    """The engine's own odds reading and goal model, imported the way the Match Read worker loads them."""
+    rag_ingest = str(ROOT / "Scripts" / "rag_ingest")
+    if rag_ingest not in sys.path:
+        sys.path.insert(0, rag_ingest)
+    import odds_provider
+    from core import market_goal_model, odds_extraction
+    return odds_provider, odds_extraction, market_goal_model
+
+
+def snapshot_fit(payload: Mapping[str, Any], home: str, away: str) -> Optional[dict]:
+    """M1 fitted from one final pre-kickoff snapshot exactly as the engine fits a read's prices, or None when the
+    prices can't be fitted or reproduce badly."""
+    odds_provider, extraction, goal_model = _engine()
+    books = [b for item in (payload or {}).get("response") or [] for b in (item or {}).get("bookmakers") or []]
+    if not books:
+        return None
+    event = {"home_team": home, "away_team": away,
+             "bookmakers": odds_provider._transform_apifootball_odds(books, home, away)}
+    found = goal_model.solve(extraction.extract_moneyline_odds(event),
+                             extraction.extract_total_line_options(event, "goals"),
+                             extraction.extract_spread_line_options(event), home, away)
+    if not found or found["error"] > priced_history.MAX_FIT_ERROR:
+        return None
+    return found
+
+
+def platform_rows(*, repository, archive, after_season: int, gate: Callable = nullcontext) -> List[Dict[str, Any]]:
+    """This season's finished domestic matches with their result, corners, the goal means fitted from each final
+    pre-kickoff snapshot, and each corners line's over chance from the price archive up to kickoff. The platform
+    database is read inside ``gate`` (the refresh gate when run for real); the archive is a file of its own."""
+    with gate():
+        finished = repository.finished(after_season=after_season, competitions=pick_evidence.DOMESTIC,
+                                       with_kickoff=True)
+        payloads = repository.final_payloads([r["event_id"] for r in finished])
+    rows = []
+    for match in finished:
+        found = snapshot_fit(payloads.get(match["event_id"]), match["home"], match["away"])
+        books = archive.last_books_before(int(match["event_id"]), match["kickoff"])
+        lines = {}
+        for line in sorted({float(k) for book in books for k in (book.get("corners") or {})}):
+            chance = priced_history.corners_over_chance(books, line)
+            if chance is not None:
+                lines[line] = chance
+        rows.append({"source": "platform", "match_key": f"af:{match['event_id']}", "date": match["date"],
+                     "season": match["season"], "competition": match["competition"], "home_id": match["home_id"],
+                     "away_id": match["away_id"], "home": match["home"], "away": match["away"],
+                     "home_goals": match["home_goals"], "away_goals": match["away_goals"], "corners": match["corners"],
+                     "home_mean": found["home"] if found else None, "away_mean": found["away"] if found else None,
+                     "fit_error": found["error"] if found else None, "corners_over": lines})
+    return rows
+
+
+def last_football_data_season(path: Path) -> int:
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)) as db:
+        return int(db.execute("select max(season) from matches").fetchone()[0])
 
 
 def _meta(db: sqlite3.Connection) -> Dict[str, str]:

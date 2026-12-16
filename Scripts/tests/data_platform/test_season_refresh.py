@@ -286,3 +286,17 @@ def test_old_skip_embedding_flag_is_still_accepted_and_still_skips():
     assert "chroma_embed" not in stages
     stages = _dry_run_stages("--embed", "--skip-embedding")
     assert "chroma_embed" not in stages
+
+
+def test_the_priced_history_file_is_rebuilt_while_pick_evidence_is_on(monkeypatch):
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    names = [stage.name for stage in build_refresh_plan(season=2026, competitions=resolve_competitions(None))]
+    assert "priced_history_file" not in names
+    for mode in ("on", "priced"):
+        monkeypatch.setenv("SPIX_PICK_EVIDENCE", mode)
+        plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
+        assert [stage.name for stage in plan][-2:] == ["priced_history_file", "platform_health"]
+        stage = plan[-2]
+        assert stage.command[1:] == ("-m", "Scripts.data_platform", "priced-history")
+        assert stage.accepted_exit_codes == (0, 1)  # best effort: the website keeps yesterday's file

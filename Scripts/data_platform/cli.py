@@ -153,8 +153,17 @@ def cmd_priced_history(args) -> int:
     from .services import priced_history_store
 
     try:
+        fresh = []
+        if not args.football_data_only:
+            from .repositories.pick_evidence import PickEvidenceRepository
+            from .services.fixture_prices import Archive
+            from .services.refresh_coordination import read_gate
+
+            fresh = priced_history_store.platform_rows(
+                repository=PickEvidenceRepository(), archive=Archive(), gate=read_gate,
+                after_season=priced_history_store.last_football_data_season(priced_history_store.FOOTBALL_DATA))
         counts = priced_history_store.build(args.out or priced_history_store.DEFAULT_PATH,
-                                            football_data=priced_history_store.FOOTBALL_DATA)
+                                            football_data=priced_history_store.FOOTBALL_DATA, fresh_rows=fresh)
     except Exception as exc:  # a failure is a warning: the website keeps the last file
         print(f"[priced-history] Not rebuilt ({type(exc).__name__}); the website keeps the last file.")
         return 1

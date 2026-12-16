@@ -285,6 +285,17 @@ def build_refresh_plan(
             accepted_exit_codes=(0, 1),
         ))
 
+    if os.environ.get("SPIX_PICK_EVIDENCE", "").strip().lower() in ("on", "priced"):
+        # Priced like this's past-prices file (D156): this season's matches added from the refreshed data, so the
+        # file is ready before the owner switches to "priced". It writes only its own file; a failure is a warning
+        # and the website keeps yesterday's.
+        plan.append(RefreshStage(
+            name="priced_history_file",
+            description="Best effort: rebuild Priced like this's past-prices file.",
+            command=(py, "-m", "Scripts.data_platform", "priced-history"),
+            accepted_exit_codes=(0, 1),
+        ))
+
     # A health warning (exit 1) is significant and recorded, but an old
     # watermark outside the selected competition must not disguise a successful
     # refresh.  Exit 2 is a real health error and stops the run.

@@ -6125,3 +6125,12 @@ line yet.
     price already says. Under the design (section 5.5) the owner decides whether the card shows Priced like this
     anyway; it gets no say in the picker. Corners are untested (prices only since 6 Oct). Report:
     `Research/priced-groups-2026-12-16/report.md`. 8 tests; suite 3,786 passed, 5 skipped.
+  - Owner, 16 Dec, after the locked run: build Priced like this as planned, verdicts included.
+- Task 5 done: `priced-history` adds this season from `platform.db` (read inside `read_gate()`): each finished
+  domestic match, M1 fitted from its final pre-kickoff snapshot exactly as the engine fits a read, and each corners
+  line's over chance from the price archive up to kickoff. The daily refresh rebuilds the file (best effort,
+  `priced_history_file`, before `platform_health`) while `SPIX_PICK_EVIDENCE` is `on` or `priced`, so it is ready
+  before the switch. On the Mac's copy (to 7 Dec): 1,372 matches this season, 416 with goal means, because the final
+  snapshots only start in October and November lost days to sleep and the refresh blocks (every stored snapshot
+  fitted); 9,723 corners lines from 9 Oct; built in 12 s. The groups still fill: the window reaches back to August
+  2024. 6 tests; suite 3,792 passed, 5 skipped.

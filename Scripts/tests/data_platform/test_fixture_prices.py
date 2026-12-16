@@ -91,3 +91,10 @@ def test_history_keeps_ten_evenly_spaced_points(tmp_path):
     from data_platform.services.fixture_prices import spaced
     assert spaced(list(range(40)), 10) == [0, 4, 9, 13, 17, 22, 26, 30, 35, 39]
     assert spaced([1, 2], 10) == [1, 2]
+
+
+def test_last_books_before_kickoff_ignores_in_play_updates(archive):
+    books = archive.last_books_before(99, KICKOFF)
+    assert len(books) == 3 and books[0]["corners"] == {"9.5": {"over": 1.70, "under": 2.10},
+                                                       "10.5": {"over": 1.95, "under": 1.85}}
+    assert archive.last_books_before(12345, KICKOFF) == []
