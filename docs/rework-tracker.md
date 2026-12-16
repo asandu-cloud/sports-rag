@@ -6153,3 +6153,8 @@ line yet.
   - Ready to merge: no migration, no `.env` line, no restart while `SPIX_PICK_EVIDENCE` stays `on`. The frontend
     builds the mockup and display from `pick-evidence.v2` (spec 5.6); the switch to `priced` waits for the owner,
     after the frontend ships. 1 test; suite 3,798 passed, 5 skipped.
+- Final review (a self-review; no subagents): the card and the study agree on 1,710 checked groups; the refresh
+  step passes the gate through the refresh's own lock. Fixed: the website kept all 14 seasons of the file (about
+  90 MB, 45,828 rows) although a card reaches back only to its window; it now keeps 12,075, and the real card is
+  unchanged. Left for later: about 9 ms a card on each board build, and a 2 s reload once a day. 1 test; suite
+  3,799 passed, 5 skipped.
