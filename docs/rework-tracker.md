@@ -6141,3 +6141,15 @@ line yet.
   the Mac's copy): Under 3.5 goals "Only one group clearly agrees." (league 33 of 40, priced for 28.6), Under 11.5
   corners the same (league 31 of 40, 28.0), both teams to score "In line with the price.". Off by default; no `.env`
   change. 5 tests; suite 3,797 passed, 5 skipped; golden unchanged.
+- Task 7 done: `python -m Scripts.ops.priced_groups_study cards` writes real cards with today's evidence (D82) and
+  Priced like this side by side. Seven from the Mac's copy, for the mockup: Brighton v Brentford (8 Nov), Brentford v
+  Arsenal (2 Dec; Brentford v Newcastle is not on the copy), Tottenham v Arsenal, Juventus v Udinese, Tottenham v
+  Ipswich, Dortmund v Leverkusen and Villarreal v Getafe, in `Research/priced-groups-cards-2026-12-16/`. Today's
+  card often says "All three groups agree." where Priced like this says "In line with the price."; corners picks
+  before mid-November have no groups yet (prices from 9 Oct).
+  - **Fresh season (2026/27 so far, 2,437 bets, alpha 0.20): failed, the same way as the locked seasons.** Agreeing
+    group verdicts −0.2 points over all bets (−3.4 to +2.7), leaning against −1.2 (−4.9 to +2.6). Only 416 of this
+    season's matches have goal means on the copy, so this check is thin.
+  - Ready to merge: no migration, no `.env` line, no restart while `SPIX_PICK_EVIDENCE` stays `on`. The frontend
+    builds the mockup and display from `pick-evidence.v2` (spec 5.6); the switch to `priced` waits for the owner,
+    after the frontend ships. 1 test; suite 3,798 passed, 5 skipped.

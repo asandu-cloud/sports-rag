@@ -121,3 +121,35 @@ def test_a_lean_shared_by_every_bet_does_not_pass():
 
 
 KEYS_ = ("home", "away", "league")
+
+
+def test_cards_writes_v1_and_v2_side_by_side(tmp_path):
+    from datetime import datetime, timezone
+
+    def card(event_id):
+        return {"fixture": {"event_id": event_id, "league": "EPL", "home_team": "Brighton", "away_team": "Brentford",
+                            "kickoff": "2026-11-08T14:00:00+00:00"},
+                "recommendations": {"most_likely": [{"label": "Over 1.5 goals", "chance": 0.74, "market": "goals"}]}}
+
+    class Marker:
+        def __init__(self, version):
+            self.version, self.seen = version, []
+
+        def attach(self, target, canonical_results, *, now):
+            self.seen.append((target["fixture"]["event_id"], canonical_results))
+            target["recommendations"]["evidence"] = {"version": self.version}
+            target["recommendations"]["most_likely"][0]["evidence"] = {"verdict": self.version}
+
+    reader = lambda ids: {e: (card(e), [{"marker": e}]) for e in ids if e != "404"}
+    v1, v2 = Marker("pick-evidence.v1"), Marker(pg.VERSION)
+    written = study.write_cards(["1001", "1002", "404"], reader=reader, v1=v1, v2=v2, out=tmp_path,
+                                now=datetime(2026, 12, 16, tzinfo=timezone.utc))
+    assert written == ["1001", "1002"]
+    found = json.loads((tmp_path / "card-1001.json").read_text())
+    assert found["fixture"]["home_team"] == "Brighton"
+    assert found["v1"]["evidence"] == {"version": "pick-evidence.v1"}
+    assert found["v2"]["evidence"] == {"version": pg.VERSION}
+    assert found["v1"]["most_likely"][0] == {"label": "Over 1.5 goals", "chance": 0.74,
+                                             "evidence": {"verdict": "pick-evidence.v1"}}
+    assert found["v2"]["most_likely"][0]["evidence"] == {"verdict": pg.VERSION}
+    assert v1.seen == v2.seen == [("1001", [{"marker": "1001"}]), ("1002", [{"marker": "1002"}])]

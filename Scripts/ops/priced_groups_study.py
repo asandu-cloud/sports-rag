@@ -12,6 +12,10 @@ Seasons are split as on the game-read bench (D77): tuning 2013–2022 (2012 is o
 
     python -m Scripts.ops.priced_groups_study run --block tuning --history PATH --out Research/priced-groups-<date>
     python -m Scripts.ops.priced_groups_study run --block locked --alpha 0.10 --history PATH --out ...
+    python -m Scripts.ops.priced_groups_study cards --events 1001,1002 --history PATH --out Research/priced-groups-cards-<date>
+
+``cards`` writes real cards for the mockup: each event's last public card, read the way the website reads it, with
+today's evidence (D82) and Priced like this side by side.
 """
 from __future__ import annotations
 
@@ -306,6 +310,75 @@ def cmd_run(args) -> int:
     return 0
 
 
+def _picks(block: Mapping[str, Any]) -> dict:
+    return {"story": block.get("story"), "evidence": block.get("evidence"),
+            "most_likely": [{"label": p.get("label"), "chance": p.get("chance"), "evidence": p.get("evidence")}
+                            for p in block.get("most_likely") or []]}
+
+
+def write_cards(event_ids: Sequence[str], *, reader, v1, v2, out: Path, now) -> List[str]:
+    """One ``card-<event>.json`` per event ``reader`` finds: the fixture, then each service's evidence."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    found = reader(list(event_ids))
+    written = []
+    for event_id in event_ids:
+        if event_id not in found:
+            continue
+        card, canonical = found[event_id]
+        sides = {}
+        for name, service in (("v1", v1), ("v2", v2)):
+            copy = json.loads(json.dumps(card, default=str))
+            service.attach(copy, canonical, now=now)
+            sides[name] = _picks(copy.get("recommendations") or {})
+        (out / f"card-{event_id}.json").write_text(json.dumps({"event_id": event_id, "fixture": card.get("fixture"),
+                                                               **sides}, indent=1, default=str))
+        written.append(event_id)
+    return written
+
+
+def _website_cards(event_ids: Sequence[str]) -> Dict[str, tuple]:
+    """Each event's last public website card through the router's own adapter, with evidence switched off so both
+    sides start from the card as it was; read inside ``data_access()``."""
+    import os
+
+    scripts = str(Path(__file__).resolve().parents[1])
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    os.environ.pop("SPIX_PICK_EVIDENCE", None)
+    from data_platform.services.match_reads import MatchReadService
+    from data_platform.services.refresh_coordination import data_access
+    from web_app.routers import match_reads
+
+    service, found = MatchReadService(), {}
+    with data_access():
+        for event_id in event_ids:
+            reads = service.list_delivered_for_fixture(str(event_id), surface="website")
+            if reads:
+                read = max(reads, key=lambda r: r["id"])
+                found[event_id] = (match_reads._card_from_read(read),
+                                   (read.get("data") or {}).get("canonical_results"))
+    return found
+
+
+def cmd_cards(args) -> int:
+    from datetime import datetime, timezone
+
+    scripts = str(Path(__file__).resolve().parents[1])
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    from data_platform.services.pick_evidence_service import PickEvidence, PricedHistory, PricedPickEvidence
+
+    events = [e.strip() for e in args.events.split(",") if e.strip()]
+    written = write_cards(events, reader=_website_cards, v1=PickEvidence(),
+                          v2=PricedPickEvidence(PricedHistory(Path(args.history))), out=Path(args.out),
+                          now=datetime.now(timezone.utc))
+    missing = sorted(set(events) - set(written))
+    print(f"[priced-groups-study] {len(written)} cards -> {args.out}" + (f"; no card for {', '.join(missing)}"
+                                                                          if missing else ""))
+    return 0 if written else 1
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -315,6 +388,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--history", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_run)
+    c = sub.add_parser("cards", help="Write real cards with both kinds of evidence, for the mockup")
+    c.add_argument("--events", required=True, help="comma-separated API-Football fixture ids")
+    c.add_argument("--history", required=True)
+    c.add_argument("--out", required=True)
+    c.set_defaults(func=cmd_cards)
     args = parser.parse_args(argv)
     return args.func(args)
 
