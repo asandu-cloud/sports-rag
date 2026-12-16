@@ -39,7 +39,7 @@ not saved loses when they were named and how they changed before kickoff.
 | 1 | Line-ups saved as they are named | Done | 5a69b53, 2f21264, fix in the next commit | 8 in `test_lineup_archive.py`; the done commit's suite had 1 failure (staging's list of settings), fixed; suite 3,807 passed, 5 skipped; starts saving after a release and a restart of `spix-fixtures-live` |
 | 2 | The price table from the archive | Done | 6a778cb, a974017, fix in the next commit (a flaky test helper) | 6 new (table 5, refresh 1); suite 3,813 passed, 5 skipped; Mac copy: 1,165 matches, 4,303,707 prices, 182 bets, 10 bookmakers, 246 MB, 10 s |
 | 3 | Results for every market | Done | e50756a, done in the next commit | 13 new (grader 10, refresh 1, order lists 2 updated); suite 3,824 passed, 5 skipped; Mac copy: 1,002 matches, 2.27 million results, 70% of non-player rows and about 60% of player rows graded; 144,891 overlapping grades agree with the reel's, 0 differ |
-| 4 | Each match as it stood before kickoff | Not started | | |
+| 4 | Each match as it stood before kickoff | In progress | | |
 | 5 | Shadow recording | Not started | | |
 | 6 | The picks test, with Most likely and the fairest rule as baselines | Not started | | |
 
