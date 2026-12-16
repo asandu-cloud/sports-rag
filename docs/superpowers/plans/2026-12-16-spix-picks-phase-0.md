@@ -41,7 +41,7 @@ not saved loses when they were named and how they changed before kickoff.
 | 3 | Results for every market | Done | e50756a, done in the next commit | 13 new (grader 10, refresh 1, order lists 2 updated); suite 3,824 passed, 5 skipped; Mac copy: 1,002 matches, 2.27 million results, 70% of non-player rows and about 60% of player rows graded; 144,891 overlapping grades agree with the reel's, 0 differ |
 | 4 | Each match as it stood before kickoff | Done | 66a55fd, done in the next commit | 7 new (builder 6, refresh 1); suite 3,831 passed, 5 skipped; Mac copy: 1,165 matches, 589 with the read shown at kickoff (domestic 38% Oct, 58% Nov: the Mac's sleeps), 38 s |
 | 5 | Shadow recording | Done | bc02acb, done in the next commit | 5 new (shadow 4, refresh 1); suite 3,836 passed, 5 skipped; scratch copy: 589 reads, 3,513 picks, 0.3 s; the shadow's likeliest equals the Most likely shown on 589 of 589 reads |
-| 6 | The picks test, with Most likely and the fairest rule as baselines | In progress | | |
+| 6 | The picks test, with Most likely and the fairest rule as baselines | Done | 40d3317, done in the next commit | 5 new; suite 3,841 passed, 5 skipped; tuning (35,503): both rules hit 57.5% vs 57.4% said, return −3.8%; locked (10,711, likeliest v1): hit 58.0% vs 57.8%, −4.0%; fresh waits for the server's data |
 
 ## Global Constraints
 

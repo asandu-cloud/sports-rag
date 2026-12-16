@@ -6198,3 +6198,17 @@ line yet.
   refresh step `shadow_picks_file` follows `match_before_kickoff_file`. Scratch copy: 589 reads, 3,513 picks in
   0.3 s; the shadow's `likeliest` equals the Most likely the board showed on 589 of 589 reads. 5 tests; suite
   3,836 passed, 5 skipped.
+- Phase 0 task 6 done: `python -m Scripts.ops.picks_test run --rule <name> --block tuning|locked|fresh --out
+  Research/picks-test-<date>` scores a Most likely rule with `likeliest` and `fairest` beside it. It reports picks
+  per match, hit against the chance it said, what the bookmaker keeps and the return at one unit, with matchday
+  intervals. Locked and fresh run once per rule version. Past seasons offer only football-data's pre-kickoff
+  result, goals 2.5 and main half-line handicap, so the two rules nearly coincide there. This season offers the
+  read shown at kickoff's own options.
+  - Tuning (35,503 matches): both rules hit 57.5% against 57.4% said; the bookmaker keeps 4.0%; return −3.8%
+    (−4.5 to −3.0).
+  - Locked (10,711 matches, run once for `likeliest` v1): `likeliest` hit 58.0% against 57.8%, return −4.0%;
+    `fairest` hit 58.2% against 58.2%, return −3.9%.
+  - A preview of this season on the Mac copy (589 reads; not a fresh run): `likeliest` hit 67.7% against 68.9%,
+    return −5.4% (−8.9 to −2.4); `fairest` hit 62.8% against 63.7%, return −4.9%. Both lose about what the
+    bookmaker keeps.
+  - The real fresh run waits for the server's tables. 5 tests; suite 3,841 passed, 5 skipped.
