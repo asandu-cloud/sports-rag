@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status: written 16 Dec 2026; waiting for the owner's review before any code.**
+**Status: written 16 Dec 2026; the owner reviewed it and chose native execution the same day. Building.**
 
 **Goal:** Each Most likely pick in the 10 domestic leagues gets its own groups of past matches where the same bet was priced like tonight. Each group is judged against what that price said, behind `SPIX_PICK_EVIDENCE=priced`, with a study that shows whether the groups mean anything.
 
@@ -68,7 +68,7 @@
 
 | Task | What | Status | Commits | Tests |
 |---|---|---|---|---|
-| 1 | Past chances for a bet | Not started | | |
+| 1 | Past chances for a bet | In progress | | |
 | 2 | Groups, the tail test, verdicts, the v2 payload | Not started | | |
 | 3 | History file: football-data seasons, and the CLI | Not started | | |
 | 4 | The study on goal bets (tuning, then locked) | Not started | | |
