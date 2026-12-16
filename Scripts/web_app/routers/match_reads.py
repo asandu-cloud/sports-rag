@@ -106,6 +106,17 @@ def _get_pick_notes():
 
 
 _PICK_EVIDENCE = None
+_PRICED_PICK_EVIDENCE = None
+
+
+def _get_priced_pick_evidence():
+    """One Priced like this service per website process (D156), so the past-prices file is read when it changes."""
+    global _PRICED_PICK_EVIDENCE
+    if _PRICED_PICK_EVIDENCE is None:
+        from data_platform.services.pick_evidence_service import PricedPickEvidence
+
+        _PRICED_PICK_EVIDENCE = PricedPickEvidence()
+    return _PRICED_PICK_EVIDENCE
 
 
 def _get_pick_evidence():
@@ -260,8 +271,10 @@ def _card_from_read(read: Mapping[str, Any]) -> Dict[str, Any]:
         _get_pick_notes().attach(card, now=_utc_now())
     from data_platform.services import pick_evidence_service
 
-    if pick_evidence_service.enabled():
-        _get_pick_evidence().attach(card, (read.get("data") or {}).get("canonical_results"), now=_utc_now())
+    evidence_mode = pick_evidence_service.mode()
+    if evidence_mode != "off":
+        service = _get_priced_pick_evidence() if evidence_mode == "priced" else _get_pick_evidence()
+        service.attach(card, (read.get("data") or {}).get("canonical_results"), now=_utc_now())
     return card
 
 

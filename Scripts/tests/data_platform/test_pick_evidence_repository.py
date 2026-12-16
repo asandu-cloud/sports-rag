@@ -89,3 +89,22 @@ def test_teams_and_names_by_api_football_id(settings, engine, session_factory):
     assert repository.teams("1003") == (40, 65)
     assert repository.teams("424242") is None and repository.teams("not-a-number") is None
     assert repository.names([40, 65, 777]) == {40: "Liverpool", 65: "Nottingham Forest"}
+
+
+def test_final_payloads_are_the_latest_final_snapshot_per_event(settings, engine, session_factory):
+    from data_platform.repositories.pick_evidence import PickEvidenceRepository
+
+    _seed(session_factory)
+    payloads = PickEvidenceRepository(session_factory).final_payloads(["1001", "1002", "1003", "9999"])
+    assert set(payloads) == {"1001", "1002"}  # 1003 has only a closing snapshot
+    assert len(payloads["1001"]["response"][0]["bookmakers"]) == 3  # the 14:00 snapshot, not the 13:00 one
+
+
+def test_finished_can_carry_the_kickoff(settings, engine, session_factory):
+    from data_platform.repositories.pick_evidence import PickEvidenceRepository
+
+    _seed(session_factory)
+    rows = PickEvidenceRepository(session_factory).finished(after_season=2025, competitions=("EPL",),
+                                                            with_kickoff=True)
+    assert {r["event_id"]: r["kickoff"] for r in rows} == {"1001": "2026-10-10T15:00:00+00:00",
+                                                           "1002": "2026-10-11T15:00:00+00:00"}

@@ -6097,3 +6097,64 @@ line yet.
     groups mean anything before any switch is offered;
   - then real cards for the frontend's mockup.
 - Open with the owner: see "Open items with a destination".
+- Build (native, owner 16 Dec), task 1 done: `Scripts/data_platform/priced_history.py` gives a past match's chance for
+  any pick, from its goal means (a Poisson grid graded by `recommendations.wins`) or its corners prices (the median of
+  each bookmaker's fair chance at that exact line, at least 2 books), plus the fit with the 0.005 cut-off and the
+  log-odds distance. 6 tests; suite 3,758 passed, 5 skipped. Nothing live imports it.
+- Task 2 done: `Scripts/data_platform/priced_groups.py` builds `pick-evidence.v2`. Each pick gets its own home, away
+  and league groups chosen by that bet's chance, each judged by an exact Poisson-binomial tail (`ALPHA` 0.10 for now:
+  at 12 bets priced 70%, 11 or more agree and 5 or fewer lean against), with D82's sentences and "In line with the
+  price." in the middle, plus the combined reading (each match once). `team_group` takes the group's side as `view`
+  (a ruling: the plan's signature lacked it). 14 tests; suite 3,772 passed, 5 skipped. Nothing live imports it.
+- Task 3 done: `services/priced_history_store.py` writes `Index/priced_history.sqlite3` whole and swaps it in, and
+  `python -m Scripts.data_platform priced-history` builds it. Football-data's part is refitted only when that file or
+  the margin method changes. On the Mac: 44,456 matches 2012/13–2025/26, 44,331 fitted and 125 left out (0.3%; the
+  0.005 cut-off stands), in 3 min 51 s. The fitted goal means average 1.55 home and 1.22 away against 1.54 and 1.23
+  scored. 6 tests; suite 3,778 passed, 5 skipped.
+- Task 4 done: `Scripts/ops/priced_groups_study.py`, the card's groups rebuilt for every past goal bet Most likely
+  could pick (a chance from 50% to 77%), from earlier matches only. **Every bet beats its price by about 0.4–0.7
+  points whatever the groups say** (the bookmakers' averages lean against likely outcomes), so the pass rule was
+  changed before the locked run (a ruling): agreeing verdicts must beat their price by more than every bet does.
+  - Tuning 2013–2022 (184,227 bets): alpha 0.20 chosen (now `priced_groups.ALPHA`); agreeing group verdicts +0.1
+    points over all bets (−0.3 to +0.5), leaning against −0.2.
+  - **Locked 2023–2025, run once (62,917 bets): failed.** Agreeing group verdicts beat their price by 0.7 points,
+    only 0.1 more than every bet (−0.6 to +0.8); leaning against −0.3 (−1.0 to +0.4). The home team's group alone
+    reads +1.1 (+0.1 to +2.1), but the away team's points the other way (−0.5), so it is not taken as a finding. The
+    combined reading: −0.2 (−1.2 to +0.7).
+  - So on goal bets, the groups tell the bettor what happened in matches priced like this, but not more than the
+    price already says. Under the design (section 5.5) the owner decides whether the card shows Priced like this
+    anyway; it gets no say in the picker. Corners are untested (prices only since 6 Oct). Report:
+    `Research/priced-groups-2026-12-16/report.md`. 8 tests; suite 3,786 passed, 5 skipped.
+  - Owner, 16 Dec, after the locked run: build Priced like this as planned, verdicts included.
+- Task 5 done: `priced-history` adds this season from `platform.db` (read inside `read_gate()`): each finished
+  domestic match, M1 fitted from its final pre-kickoff snapshot exactly as the engine fits a read, and each corners
+  line's over chance from the price archive up to kickoff. The daily refresh rebuilds the file (best effort,
+  `priced_history_file`, before `platform_health`) while `SPIX_PICK_EVIDENCE` is `on` or `priced`, so it is ready
+  before the switch. On the Mac's copy (to 7 Dec): 1,372 matches this season, 416 with goal means, because the final
+  snapshots only start in October and November lost days to sleep and the refresh blocks (every stored snapshot
+  fitted); 9,723 corners lines from 9 Oct; built in 12 s. The groups still fill: the window reaches back to August
+  2024. 6 tests; suite 3,792 passed, 5 skipped.
+- Task 6 done: `SPIX_PICK_EVIDENCE=priced` puts Priced like this (`pick-evidence.v2`) on the board and the match
+  page; `on` keeps D82's groups, and anything else is off. The website reads only the past-prices file, again when
+  it changes (checked at most once an hour), and keeps its last good rows if a reload fails; with no file the card
+  keeps its story and shows no groups. Team ids still come through the gate. Real card, Tottenham v Arsenal (6 Dec,
+  the Mac's copy): Under 3.5 goals "Only one group clearly agrees." (league 33 of 40, priced for 28.6), Under 11.5
+  corners the same (league 31 of 40, 28.0), both teams to score "In line with the price.". Off by default; no `.env`
+  change. 5 tests; suite 3,797 passed, 5 skipped; golden unchanged.
+- Task 7 done: `python -m Scripts.ops.priced_groups_study cards` writes real cards with today's evidence (D82) and
+  Priced like this side by side. Seven from the Mac's copy, for the mockup: Brighton v Brentford (8 Nov), Brentford v
+  Arsenal (2 Dec; Brentford v Newcastle is not on the copy), Tottenham v Arsenal, Juventus v Udinese, Tottenham v
+  Ipswich, Dortmund v Leverkusen and Villarreal v Getafe, in `Research/priced-groups-cards-2026-12-16/`. Today's
+  card often says "All three groups agree." where Priced like this says "In line with the price."; corners picks
+  before mid-November have no groups yet (prices from 9 Oct).
+  - **Fresh season (2026/27 so far, 2,437 bets, alpha 0.20): failed, the same way as the locked seasons.** Agreeing
+    group verdicts −0.2 points over all bets (−3.4 to +2.7), leaning against −1.2 (−4.9 to +2.6). Only 416 of this
+    season's matches have goal means on the copy, so this check is thin.
+  - Ready to merge: no migration, no `.env` line, no restart while `SPIX_PICK_EVIDENCE` stays `on`. The frontend
+    builds the mockup and display from `pick-evidence.v2` (spec 5.6); the switch to `priced` waits for the owner,
+    after the frontend ships. 1 test; suite 3,798 passed, 5 skipped.
+- Final review (a self-review; no subagents): the card and the study agree on 1,710 checked groups; the refresh
+  step passes the gate through the refresh's own lock. Fixed: the website kept all 14 seasons of the file (about
+  90 MB, 45,828 rows) although a card reaches back only to its window; it now keeps 12,075, and the real card is
+  unchanged. Left for later: about 9 ms a card on each board build, and a 2 s reload once a day. 1 test; suite
+  3,799 passed, 5 skipped.

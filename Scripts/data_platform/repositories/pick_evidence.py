@@ -1,6 +1,7 @@
 """This season's finished league matches, with corners and final pre-kickoff 1X2 prices, for the pick evidence (D82).
 Read only; snapshots are read ``BATCH`` at a time so each statement stays short."""
 
+from datetime import timezone
 import math
 import statistics
 from typing import Dict, List, Optional, Sequence
@@ -48,9 +49,10 @@ class PickEvidenceRepository:
         self._factory = session_factory
 
     @retry_database_busy
-    def finished(self, *, after_season: int, competitions: Sequence[str]) -> List[dict]:
+    def finished(self, *, after_season: int, competitions: Sequence[str], with_kickoff: bool = False) -> List[dict]:
         """Full-time matches of ``competitions`` in seasons after ``after_season``; corners are the two teams' total,
-        None unless both teams' statistics have them."""
+        None unless both teams' statistics have them. ``with_kickoff`` adds each match's kickoff (ISO, UTC), which
+        Priced like this needs to read the price archive up to kickoff (D156)."""
         home, away = aliased(Team), aliased(Team)
         with self._factory() as session:
             rows = session.execute(
@@ -66,11 +68,29 @@ class PickEvidenceRepository:
                 select(FixtureTeamStats.fixture_id, func.sum(FixtureTeamStats.corners))
                 .where(FixtureTeamStats.fixture_id.in_([r[0] for r in rows]), FixtureTeamStats.corners.is_not(None))
                 .group_by(FixtureTeamStats.fixture_id).having(func.count() == 2)).all()) if rows else {}
-        return [{"event_id": str(api_id), "date": kickoff.date().isoformat(), "season": label, "competition": code,
-                 "home_id": home_id, "away_id": away_id, "home": home_name, "away": away_name, "home_goals": hg,
-                 "away_goals": ag, "corners": None if corners.get(fid) is None else int(corners[fid])}
-                for fid, api_id, kickoff, label, code, home_id, away_id, home_name, away_name, hg, ag in rows
-                if kickoff is not None]
+        out = []
+        for fid, api_id, kickoff, label, code, home_id, away_id, home_name, away_name, hg, ag in rows:
+            if kickoff is None:
+                continue
+            row = {"event_id": str(api_id), "date": kickoff.date().isoformat(), "season": label, "competition": code,
+                   "home_id": home_id, "away_id": away_id, "home": home_name, "away": away_name, "home_goals": hg,
+                   "away_goals": ag, "corners": None if corners.get(fid) is None else int(corners[fid])}
+            if with_kickoff:
+                at = kickoff if kickoff.tzinfo else kickoff.replace(tzinfo=timezone.utc)
+                row["kickoff"] = at.astimezone(timezone.utc).isoformat()
+            out.append(row)
+        return out
+
+    def final_payloads(self, event_ids: Sequence[str]) -> Dict[str, dict]:
+        """``{event_id: odds payload}`` of each event's latest final pre-kickoff snapshot, read ``BATCH`` at a time."""
+        latest = self._latest([str(e) for e in event_ids])
+        ids = list(latest.items())
+        out: Dict[str, dict] = {}
+        for start in range(0, len(ids), BATCH):
+            for event_id, payload in self._payloads([row_id for _, row_id in ids[start:start + BATCH]]):
+                if isinstance(payload, dict):
+                    out[str(event_id)] = payload
+        return out
 
     def prices(self, event_ids: Sequence[str]) -> Dict[str, dict]:
         """``{event_id: {home, draw, away}}`` from each event's latest final pre-kickoff snapshot; events without a

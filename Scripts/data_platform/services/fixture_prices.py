@@ -132,6 +132,12 @@ class Archive:
                     self._bodies.popitem(last=False)
         return parsed.get(event_id, [])
 
+    def last_books_before(self, event_id: int, kickoff: str) -> List[Dict[str, Any]]:
+        """Each bookmaker's prices (``book_prices``) at the last archived update up to kickoff, or [] (D156)."""
+        with self._connect() as db:
+            snapshots = self._snapshots(db, int(event_id), kickoff, kickoff)
+            return self._books(db, snapshots[-1][1], int(event_id)) if snapshots else []
+
     def day_prices(self, fixtures: Iterable[Mapping[str, Any]], *, now_iso: str) -> Dict[str, Dict[str, Any]]:
         """``{event_id: {"home", "draw", "away", "as_of", "frozen"}}`` for each fixture with an archived price."""
         found: Dict[str, Dict[str, Any]] = {}

@@ -69,3 +69,14 @@ def test_switching_it_on_changes_nothing_that_was_on_the_card(settings, engine, 
         for item in block["most_likely"]:
             item.pop("evidence", None)
     assert stripped == off
+
+
+def test_api_card_carries_v2_when_priced(settings, engine, session_factory, monkeypatch):
+    from web_app.routers import match_reads
+
+    old, priced = Recording(), Recording()
+    client = client_with(monkeypatch, session_factory, "priced", old)
+    monkeypatch.setattr(match_reads, "_get_priced_pick_evidence", lambda: priced)
+    [card] = client.get(BOARD).json()["cards"]
+    assert card["recommendations"]["story"] == {"lead": "marker"}
+    assert old.calls == [] and priced.calls[0][0] == "fixture-upcoming"
