@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import sqlite3
+import zlib
 
 import pytest
 
@@ -23,7 +24,7 @@ def book(name, home, draw, away, over=None, under=None, yes=None, no=None, corne
     if corners:
         bets.append({"id": 45, "values": [{"value": f"{side} {line}", "odd": str(odd)}
                                           for line, pair in corners.items() for side, odd in zip(("Over", "Under"), pair)]})
-    return {"id": hash(name) % 100, "name": name, "bets": bets}
+    return {"id": zlib.crc32(name.encode()) % 100_000, "name": name, "bets": bets}  # stable: hash() varies per run
 
 
 @pytest.fixture

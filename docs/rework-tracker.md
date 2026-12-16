@@ -6170,3 +6170,49 @@ line yet.
   tracker. Starts after a release and a restart of `spix-fixtures-live`; `SPIX_LINEUPS_ARCHIVE=off` stops it
   without a release. 8 tests. The done commit's suite had one failure (staging's settings list lacked the two new
   names; fixed in the next commit); suite 3,807 passed, 5 skipped.
+- Phase 0 task 2 done: `python -m Scripts.data_platform price-table` writes `Index/price_table.sqlite3`: for each
+  match that kicked off, every bookmaker's price at the last archived update before kickoff, for every bet (182 bets,
+  player bets included, players by the bookmaker's spelling). Values are parsed into selection, line and player. A
+  match is written once, so the daily refresh's new best-effort step `price_table_file` (before `research_ranks`)
+  only adds the newest. Reads only the odds archive. Mac copy: 1,165 matches, 4.3 million prices, 246 MB (about
+  4 MB a day, so about 1.5 GB a year on the server), 10 s. 6 tests; suite 3,813 passed, 5 skipped.
+- Phase 0 task 3 done: `python -m Scripts.data_platform market-results` grades every option in the price table
+  once its match has finished (table `results`: won, lost, push, half won, half lost, void or unknown), reading the
+  platform database briefly inside the gate; a new best-effort refresh step `market_results_file` follows
+  `price_table_file`. About 60 bets: results, double chance, draw no bet, goals and team goals by half, both teams to
+  score, Asian and European handicap, correct score, combinations, corners, cards (Spix's count: yellow 1, red 2, at
+  most 3 per player), scorers, player shots, shots on target and fouls. Anything it cannot know stays unknown: a
+  player who did not play, extra time, first-half corners. Mac copy: 1,002 matches, 2.27 million results, 70% of
+  non-player rows and about 60% of player rows graded. Against the reel's grader, 144,891 overlapping grades agree
+  and 0 differ. 13 tests; suite 3,824 passed, 5 skipped.
+- Phase 0 task 4 done: `python -m Scripts.data_platform match-before-kickoff` keeps each kicked-off match as it
+  stood (table `matches` in the price table's file): league, teams, referee, the line-ups named before kickoff (from
+  task 1's archive) and the read the board showed at kickoff (D70's rule) with its figures, Most likely, Value and
+  every market's options. A read evaluated after kickoff is never kept. A new best-effort refresh step
+  `match_before_kickoff_file` follows `market_results_file`. Mac copy: 1,165 matches in 38 s, 589 with the read
+  shown at kickoff. In the domestic leagues that is 38% in October and 58% in November, because of the Mac's sleeps
+  and blocks (D108, D137); the server should keep more. 7 tests; suite 3,831 passed, 5 skipped.
+- Phase 0 task 5 done: `python -m Scripts.data_platform shadow-picks` records, for each read kept before kickoff,
+  what each candidate Most likely rule would have picked: today's `likeliest` and D129's `fairest`, shown nowhere
+  (`Index/shadow_picks.sqlite3`). A rule added later is recorded for every read already kept. A new best-effort
+  refresh step `shadow_picks_file` follows `match_before_kickoff_file`. Scratch copy: 589 reads, 3,513 picks in
+  0.3 s; the shadow's `likeliest` equals the Most likely the board showed on 589 of 589 reads. 5 tests; suite
+  3,836 passed, 5 skipped.
+- Phase 0 task 6 done: `python -m Scripts.ops.picks_test run --rule <name> --block tuning|locked|fresh --out
+  Research/picks-test-<date>` scores a Most likely rule with `likeliest` and `fairest` beside it. It reports picks
+  per match, hit against the chance it said, what the bookmaker keeps and the return at one unit, with matchday
+  intervals. Locked and fresh run once per rule version. Past seasons offer only football-data's pre-kickoff
+  result, goals 2.5 and main half-line handicap, so the two rules nearly coincide there. This season offers the
+  read shown at kickoff's own options.
+  - Tuning (35,503 matches): both rules hit 57.5% against 57.4% said; the bookmaker keeps 4.0%; return −3.8%
+    (−4.5 to −3.0).
+  - Locked (10,711 matches, run once for `likeliest` v1): `likeliest` hit 58.0% against 57.8%, return −4.0%;
+    `fairest` hit 58.2% against 58.2%, return −3.9%.
+  - A preview of this season on the Mac copy (589 reads; not a fresh run): `likeliest` hit 67.7% against 68.9%,
+    return −5.4% (−8.9 to −2.4); `fairest` hit 62.8% against 63.7%, return −4.9%. Both lose about what the
+    bookmaker keeps.
+  - The real fresh run waits for the server's tables. 5 tests; suite 3,841 passed, 5 skipped.
+- Phase 0 final review (self-review): a match moved to a later date would have kept its old kickoff's prices; the
+  price table now takes the newest snapshot's kickoff (1 test; no match on the Mac copy changed). Suite 3,842
+  passed, 5 skipped; golden "no changes across 54 fixtures". On the server, the four new refresh steps add about
+  2 minutes to the first refresh (built from 6 Oct) and seconds after; the files grow about 2–2.5 GB a year.
