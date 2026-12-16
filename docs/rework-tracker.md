@@ -6056,6 +6056,11 @@ changed.
 - Tests: 7 new (the rule and its mode, both `visudo` checks and their order, the refusal, the roll-back, no password
   `L` and `NP`, no ubuntu user, full run only), and the clean-tree run now ends with only `91-ubuntu` and `spix-deploy`
   in `sudoers.d`; `test_deploy_files.py` and `test_deploy_script.py` 81 passed, 1 skipped.
+- 16 Dec (backend, asked by the orchestrator from cyber's finding): `deploy/README.md` now uses `ssh -t` wherever root
+  sudo runs over SSH (the first install, the `sshd -T` check with its `grep` moved inside the quotes so the prompt
+  shows, the `.env` install, and the staging start and enable steps). The three `sudo -u spix-staging` commands get it
+  too, because only `sudo -u spix` stays passwordless. It also notes that `journalctl -u spix-…` needs no sudo once the
+  next push-install has added ubuntu to `systemd-journal`, and drops `sudo` from the README's journalctl lines. Docs only.
 
 **D156 — Spix's picks: the plan, and its first build "Priced like this" (16 Dec; owner; backend, D-number from the
 orchestrator).** The owner approved the plan page "Spix's picks" (https://claude.ai/artifact/MbauoNs8RdrbEtNCCBnQUq,

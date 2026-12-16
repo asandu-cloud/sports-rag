@@ -43,7 +43,12 @@ name is `spix-server`, and its `hostname -s`, the value the runner-host marker t
 - **Logs** go where launchd put them: `/srv/spix/Index/logs/<job>.stdout.log` and `.stderr.log`.
   - The poller's and the bot's lines pass through `Scripts/ops/redacted_log.py`, which takes out `apiKey=` values and
     bot tokens before writing.
-  - The systemd journal has the start and stop lines: `journalctl -u spix-<job>`.
+  - The systemd journal has the start and stop lines: `journalctl -u spix-<job>`. It needs no sudo: ubuntu is in
+    `systemd-journal` (D155, from the next push-install; before that, `sudo journalctl`).
+- **Root sudo asks for ubuntu's password (D155).** Over SSH, any command that runs `sudo` as root, or as
+  `spix-staging`, needs `ssh -t`; without a terminal it fails with "a terminal is required". Keep a pipe inside the
+  quotes (`ssh -t ubuntu@<server> "sudo … | grep …"`) so the password prompt shows. `sudo -u spix` stays
+  passwordless.
 - **No unit sets a switch or an `EnvironmentFile`.** The app reads `.env` itself, as on the Mac.
 
 Below, `<server>` is the server's Tailscale name and `<ip>` its public address.
@@ -63,7 +68,7 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
 2. **First run of the install script.**
    ```
    scp deploy/install.sh ubuntu@<server>:
-   ssh ubuntu@<server> sudo bash install.sh
+   ssh -t ubuntu@<server> sudo bash install.sh
    ```
    It sets up the following:
    - the packages and the `Europe/Bucharest` time zone;
@@ -98,7 +103,7 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
    open while it runs, and test a new login from a second terminal before closing it:
    ```
    deploy/push-install.sh --ssh-keys-only
-   ssh ubuntu@<server> sudo sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
+   ssh -t ubuntu@<server> "sudo sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '"
    ```
    Given alone, it changes SSH only: no packages, firewall, venv or units. It stops before changing anything unless
    the account running it logs in with a key. It writes `/etc/ssh/sshd_config.d/05-spix-keys-only.conf`, checks it
@@ -107,7 +112,7 @@ The owner has done task 5: the server is ordered, their SSH key is on it, and Ta
 5. **`.env` (the owner).** Claude does not read it.
    ```
    scp ~/Desktop/Betting_RAG/.env ubuntu@<server>:/tmp/spix.env
-   ssh ubuntu@<server> 'sudo install -o spix -g spix -m 600 /tmp/spix.env /srv/spix/.env && rm /tmp/spix.env'
+   ssh -t ubuntu@<server> 'sudo install -o spix -g spix -m 600 /tmp/spix.env /srv/spix/.env && rm /tmp/spix.env'
    ```
    Then point `DATABASE_URL` at the server's database. The Mac's line holds a `/Users/` path, which made the
    website's health check fail with "unable to open database file" (6 Dec):
@@ -491,7 +496,7 @@ the Research Assistant's answers (no OpenAI key), and anything the jobs write du
 3. `spix-staging-pull` (spix-staging) takes it, puts its test accounts back and starts the website.
 
 A failed step leaves staging down and sends one alert naming the step. The logs:
-`sudo journalctl -u spix-staging-release -u spix-staging-export -u spix-staging-pull --since today --no-pager`.
+`journalctl -u spix-staging-release -u spix-staging-export -u spix-staging-pull --since today --no-pager`.
 
 **Security notes.**
 - spix-staging is never in the spix group, and `/srv/spix` is closed to it (section 8, and `InaccessiblePaths` in its
@@ -523,7 +528,7 @@ Steps:
 2. **The user, the group and the folders.** On the Mac: `deploy/push-install.sh --staging`. It stops, changing nothing,
    unless `/srv/spix` is closed to others. It prints spix-staging's public key: add it on GitHub under Settings → Deploy
    keys, read only, named `spix-staging-server`. Then clone, as it says:
-   `ssh ubuntu@spix-server 'sudo -u spix-staging git clone -b staging git@github.com:asandu-cloud/sports-rag.git /srv/spix-staging'`.
+   `ssh -t ubuntu@spix-server 'sudo -u spix-staging git clone -b staging git@github.com:asandu-cloud/sports-rag.git /srv/spix-staging'`.
 3. **The venv, the logs and the units,** with the push-to-deploy key's public half from the Mac (section 7):
    ```
    scp ~/.ssh/spix-github-deploy.pub ubuntu@spix-server:
@@ -537,10 +542,10 @@ Steps:
      | sudo -u spix-staging sh -c 'cd /srv/spix-staging && exec .venv/bin/python -B -m Scripts.ops.staging_env write'"
    ```
 5. **The first rebuild,** which also starts the website:
-   `ssh ubuntu@spix-server sudo systemctl start spix-staging-release.service`. Export starts once release ends, and
+   `ssh -t ubuntu@spix-server sudo systemctl start spix-staging-release.service`. Export starts once release ends, and
    takes about 5 minutes once that morning's nightly copy exists. Then, on the server:
    ```
-   sudo journalctl -u spix-staging-export -u spix-staging-pull --since today --no-pager | tail -n 4   # "status": "ok"
+   journalctl -u spix-staging-export -u spix-staging-pull --since today --no-pager | tail -n 4   # "status": "ok"
    curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8001/   # 401: up, behind its password
    sudo tail -n 5 /srv/spix-staging/Index/logs/website.stderr.log
    ```
@@ -552,7 +557,7 @@ Steps:
    - from the Mac with Tailscale switched off: `curl -s -m 5 -o /dev/null http://<ip>:8000/; echo $?` and the same for
      `http://<ip>:8001/` both print 28 (timed out) or 7 (refused), never 0. Switch Tailscale back on.
 7. **Keep it running:**
-   `ssh ubuntu@spix-server 'sudo systemctl enable spix-staging-website && sudo systemctl enable --now spix-staging-release.timer'`.
+   `ssh -t ubuntu@spix-server 'sudo systemctl enable spix-staging-website && sudo systemctl enable --now spix-staging-release.timer'`.
 8. Open `http://spix-server:8001/` from the Mac and sign in with the staging password. Make a test account if you want
    one: it survives the nightly rebuild.
 
@@ -566,7 +571,7 @@ Steps:
    - the Research Area: a team, a player, a referee and a match view;
    - the slip: add, remove, and "Follow these legs";
    - sign in with a staging test account and out again;
-   - the version: `ssh ubuntu@spix-server sudo -u spix-staging git -C /srv/spix-staging rev-parse --short HEAD` is the
+   - the version: `ssh -t ubuntu@spix-server sudo -u spix-staging git -C /srv/spix-staging rev-parse --short HEAD` is the
      pushed hash.
 3. With the owner's OK, push **the same hash** to production: `git push origin <hash>:production`. It is tagged
    `prod-…` once it ran.
@@ -594,7 +599,7 @@ when nothing else merges into `main`, and get the owner's OK for the pushes to `
    and checks the tree matches. Confirm it too: `git diff --quiet <T0> <R> && echo same` prints `same`.
 3. Push it to staging only: `git push origin main` and `git push origin <R>:staging`. The workflow tags it, `<T1>`.
 4. Check: `git fetch --tags origin`, then `git diff --quiet <T0> <T1> && echo same` prints `same`, and
-   `ssh ubuntu@spix-server sudo -u spix-staging git -C /srv/spix-staging rev-parse HEAD` is `<R>`. The site answers on
+   `ssh -t ubuntu@spix-server sudo -u spix-staging git -C /srv/spix-staging rev-parse HEAD` is `<R>`. The site answers on
    8001, and the checklist's board and match page load.
 5. Put main back: `git revert --no-edit <R>`, run the usual checks, then `git push origin main` and
    `git push origin <the revert's hash>:staging`. Staging is back on the newest version, tagged again, and
