@@ -6101,3 +6101,8 @@ line yet.
   any pick, from its goal means (a Poisson grid graded by `recommendations.wins`) or its corners prices (the median of
   each bookmaker's fair chance at that exact line, at least 2 books), plus the fit with the 0.005 cut-off and the
   log-odds distance. 6 tests; suite 3,758 passed, 5 skipped. Nothing live imports it.
+- Task 2 done: `Scripts/data_platform/priced_groups.py` builds `pick-evidence.v2`. Each pick gets its own home, away
+  and league groups chosen by that bet's chance, each judged by an exact Poisson-binomial tail (`ALPHA` 0.10 for now:
+  at 12 bets priced 70%, 11 or more agree and 5 or fewer lean against), with D82's sentences and "In line with the
+  price." in the middle, plus the combined reading (each match once). `team_group` takes the group's side as `view`
+  (a ruling: the plan's signature lacked it). 14 tests; suite 3,772 passed, 5 skipped. Nothing live imports it.
