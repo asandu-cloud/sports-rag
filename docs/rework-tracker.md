@@ -6158,3 +6158,8 @@ line yet.
   90 MB, 45,828 rows) although a card reaches back only to its window; it now keeps 12,075, and the real card is
   unchanged. Left for later: about 9 ms a card on each board build, and a 2 s reload once a day. 1 test; suite
   3,799 passed, 5 skipped.
+- **Owner, 16 Dec: D128's "no new markets" rule is lifted**, so cards, team goal totals, team corners, double
+  chance and draw no bet can join the options. Player markets stay out of sight until the player-prices choice
+  (February); phase 0 collects and grades them only. The owner asked to deliver fast, start phase 0 now, and
+  document progress and outcomes so anything can be reverted. Plan: `docs/superpowers/plans/2026-12-16-spix-picks-phase-0.md`
+  (6 tasks; each writes only its own new file, never `platform.db`; a revert table in the plan).
