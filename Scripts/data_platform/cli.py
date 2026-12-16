@@ -51,6 +51,11 @@ Entry points
     Rebuild Priced like this's past-prices file (``Index/priced_history.sqlite3``, D156): football-data's seasons
     fitted once and reused while that file is unchanged, then this season's matches. Written whole and swapped in.
 
+``price-table [--out PATH] [--archive PATH]``
+    Add every match that kicked off since the last build to the price table (``Index/price_table.sqlite3``, Spix's
+    picks phase 0, D156): each bookmaker's last price before kickoff for every bet, from the odds archive. Read only
+    on the archive; never touches platform.db.
+
 ``bet-tracker [--once] [--db PATH]``
     Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
     ``--db`` runs it on another file whatever the switch, for a dry run.
@@ -170,6 +175,18 @@ def cmd_priced_history(args) -> int:
     print(f"[priced-history] {counts['football_data']} football-data matches ({counts['fitted']} fitted, "
           f"{counts['left_out']} left out), {counts['platform']} from this season, "
           f"{counts['corners_lines']} corners lines.")
+    return 0
+
+
+def cmd_price_table(args) -> int:
+    from .services import price_table
+
+    try:
+        counts = price_table.build(args.out or price_table.DEFAULT_PATH, archive_path=args.archive or price_table.ARCHIVE)
+    except Exception as exc:  # best effort: the table keeps what it had
+        print(f"[price-table] Not updated ({type(exc).__name__}); the table keeps what it had.")
+        return 1
+    print(f"[price-table] {counts['fixtures']} matches added, {counts['prices']} prices.")
     return 0
 
 
@@ -806,6 +823,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--football-data-only", action="store_true",
                    help="Leave out this season's matches (no platform database read)")
     p.set_defaults(func=cmd_priced_history)
+
+    p = sub.add_parser("price-table", help="Add the newest matches to the price table (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/price_table.sqlite3")
+    p.add_argument("--archive", type=Path, help="The odds archive to read; default Index/odds_archive/odds.sqlite3")
+    p.set_defaults(func=cmd_price_table)
 
     p = sub.add_parser("home-wins", help="Rebuild the home page's wins reel file (read only)")
     _add_common_args(p)

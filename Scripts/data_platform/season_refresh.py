@@ -243,6 +243,15 @@ def build_refresh_plan(
                      "--vector-backend", "sqlite+chroma" if embed else "sqlite"),
         ))
 
+    # Spix's picks phase 0 (D156): the price table gains every match that kicked off since the last run, from the odds
+    # archive (its own file; platform.db untouched). A failure is a warning: the table keeps what it had.
+    plan.append(RefreshStage(
+        name="price_table_file",
+        description="Best effort: add the newest matches to the price table.",
+        command=(py, "-m", "Scripts.data_platform", "price-table"),
+        accepted_exit_codes=(0, 1),
+    ))
+
     # The Research Area's ranks and referee names for this season (D110, owner, 16 Nov), rebuilt whole from the
     # synced matches and swapped in one transaction. A failure is a warning: the pages keep the last build's ranks.
     plan.append(RefreshStage(

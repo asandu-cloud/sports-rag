@@ -33,6 +33,7 @@ def test_default_plan_refreshes_every_public_domestic_league_in_both_active_path
         "canonical_feature_snapshots",
         "canonical_kb_enqueue",
         "canonical_kb_refresh",
+        "price_table_file",
         "research_ranks",
         "platform_health",
     ]
@@ -80,6 +81,7 @@ def test_new_league_plan_uses_canonical_features_not_legacy_output_scripts():
         "canonical_feature_snapshots",
         "canonical_kb_enqueue",
         "canonical_kb_refresh",
+        "price_table_file",
         "research_ranks",
         "platform_health",
     ]
@@ -300,3 +302,14 @@ def test_the_priced_history_file_is_rebuilt_while_pick_evidence_is_on(monkeypatc
         stage = plan[-2]
         assert stage.command[1:] == ("-m", "Scripts.data_platform", "priced-history")
         assert stage.accepted_exit_codes == (0, 1)  # best effort: the website keeps yesterday's file
+
+
+def test_the_price_table_gains_the_newest_matches_before_the_research_ranks():
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
+    names = [stage.name for stage in plan]
+    assert names.index("price_table_file") == names.index("research_ranks") - 1  # phase 0 (D156), after the sync
+    stage = plan[names.index("price_table_file")]
+    assert stage.command[1:] == ("-m", "Scripts.data_platform", "price-table")
+    assert stage.accepted_exit_codes == (0, 1)  # best effort: the table keeps what it had

@@ -6170,3 +6170,9 @@ line yet.
   tracker. Starts after a release and a restart of `spix-fixtures-live`; `SPIX_LINEUPS_ARCHIVE=off` stops it
   without a release. 8 tests. The done commit's suite had one failure (staging's settings list lacked the two new
   names; fixed in the next commit); suite 3,807 passed, 5 skipped.
+- Phase 0 task 2 done: `python -m Scripts.data_platform price-table` writes `Index/price_table.sqlite3`: for each
+  match that kicked off, every bookmaker's price at the last archived update before kickoff, for every bet (182 bets,
+  player bets included, players by the bookmaker's spelling). Values are parsed into selection, line and player. A
+  match is written once, so the daily refresh's new best-effort step `price_table_file` (before `research_ranks`)
+  only adds the newest. Reads only the odds archive. Mac copy: 1,165 matches, 4.3 million prices, 246 MB (about
+  4 MB a day, so about 1.5 GB a year on the server), 10 s. 6 tests; suite 3,813 passed, 5 skipped.
