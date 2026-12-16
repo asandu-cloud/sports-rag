@@ -129,6 +129,7 @@ Things found along the way that must not be lost. Each names where it gets done.
 | Building bets inside Discord; community selections (D50) | After A7 | Owner: for later |
 | The privacy page should say that Research Assistant questions are sent to OpenAI to be read (asked not to keep them, `store=False`) and that Spix keeps each question with the member's id in `Index/stats_questions/log.db` (D94). The owner words it; `privacy.html` is the frontend's | Before `SPIX_STATS_QUESTIONS=on` | The owner's call on public copy |
 | OpenAI shuts down `gpt-4o-mini` on 14 Jan 2027 (its deprecations page, checked 10 Nov; the replacement it names is `gpt-6-luna`). Whale chat and the Discord slash commands default to `gpt-4o-mini`, but first read `WHALE_CHAT_MODEL` and `RAG_CHAT_MODEL` from `.env`. Both are set; their values were not read. If either names `gpt-4o-mini`, those Discord features stop on 14 Jan (D91) | A7, or the owner changes the `.env` lines before 14 Jan 2027 | The bot still runs the old engine |
+| Spix's picks (D156): the owner's open calls. Renew API-Football before about 2 Jan 2027. Lift D128's "no new markets, no player props" rule before new markets join (early January). One list replacing Most likely and Value, and `docs/identity.md` sections 5 and 10, before phase 3 (mid-January). Player prices (bet365 alone, or OddsPapi at about $50 a month) before player picks (February). The public line before launch. How a group row shows its price range, and whether Priced like this shows if its study fails, at the mockup | The owner, on the dates named | Plan approved 16 Dec; Part 1 (Priced like this) needs none of them |
 | Done 3 Nov: `CLAUDE.md` corrected (saved ML R² ≈ 0 and zero ML weight; `elo_signal_weight` never read) and given a "Start here" section: reading order, current status, the stage rule, safety rules, how to work with the owner, how to run things | Done | Keep its status block current with the tracker |
 | Done 17 Oct 16:28: production reads from the document store (`DOCUMENT_STORE=sqlite` in `.env`). The first 6 reads record `DOCUMENT_STORE: sqlite` and their projections equal the previous Chroma read of the same fixture and stage (7 of 7 markets each). Verification before the switch: every refresh stage completed; same 129,801 documents; all 881 recorded engine queries return the same documents in the same order; 341 documents differ only in a last floating-point digit; engine outputs on the 54 golden fixtures identical from both. Fallback: remove the line | Done | Unblocks the OddsPapi true-close capture (D16 rule 3, A1 step 4) |
 | WAL mode for `platform.db` (`PRAGMA journal_mode=WAL`, so readers stop waiting on writers; the cause of the 29 Oct busy evening, see Findings). First check how the daily refresh replaces, copies or backs up the file (WAL keeps recent writes in a `-wal` file beside it), and the 23 Oct refresh failure (rollback journal, 2 s timeout) | After the 2 Nov scorecard (owner, 29 Oct) | Changes how every job writes the 9.5 GB database; not before the scorecard |
@@ -6037,3 +6038,39 @@ changed.
   `sudo -n -u spix true` works.
 - After the owner approves: `install.sh` writes the 91-ubuntu rule, so a reinstall reproduces it. No pick, website or
   `.env` change.
+
+**D156 — Spix's picks: the plan, and its first build "Priced like this" (16 Dec; owner; backend, D-number from the
+orchestrator).** The owner approved the plan page "Spix's picks" (https://claude.ai/artifact/MbauoNs8RdrbEtNCCBnQUq,
+version 3) on 16 Dec as the engine work that replaces game-read phase 3. It is written down as a design,
+`docs/superpowers/specs/2026-12-16-spix-picks-design.md`, with the first build's plan in
+`docs/superpowers/plans/2026-12-16-priced-like-this.md` (7 tasks). Docs only: no code, no pick change and no `.env`
+line yet.
+- The owner's two launch priorities: an engine of Spix's own that decides whether Spix agrees with a bet (Most likely
+  becomes "Spix's picks"), and more market variety. The engine never claims to beat the market (D77, D128 stand).
+- Decided 16 Dec:
+  - **2 or 3 picks on every match** with prices (the card's row holds 3). Since 21 Sep all 907 finished matches in the
+    owner dashboard's log had 3 options past the floors, so 2 can always be filled.
+  - **The groups check (D82) grows into "Priced like this".** It is the owner's favourite feature ("a good indicator of
+    whether the bet is good or not"). Each pick's groups become each team's own matches, and the league's, where the
+    same bet was priced like tonight. The rows fit the market: the referee's matches for cards, the player's own for
+    player bets.
+  - **A group agrees** when the bet came in more often than its price said, by more than luck explains for a group
+    that size (a Poisson-binomial tail, `ALPHA` 0.10 to start, chosen on tuning seasons only). Today's fixed 6 in 10
+    mostly repeats the price: with an honest 70% price, two of three groups reach it about 90% of the time. The
+    middle verdict becomes "In line with the price".
+  - **In the picker** all the groups add up to one reading, with bigger groups counting more. Price movement sits
+    beside them. "Teams like these, priced like this" is to be tested as the third row in phase 2.
+  - **Dropped:** win-odds groups with only a new bar, beating the price by any amount, the last 10 matches and head to
+    head. Spix's own record on bets like this comes later.
+  - **The price archive may be used for building and testing.** Its contract of 6 Oct said "prospective quote
+    observation only, training not authorised" (`archive_metadata`). The owner lifted that for this work. The
+    archive file is not changed.
+- Part 1 changes no pick. It goes behind `SPIX_PICK_EVIDENCE=priced`, with `on` keeping today's groups. The plan:
+  - goal bets get their past chances from the market's goal model on football-data's 14 seasons (44,456 matches with
+    team ids; BetBrain average to 2018/19, then the market average) and this season's final snapshots;
+  - corners get theirs from the archive since 6 Oct;
+  - the history lives in its own file, `Index/priced_history.sqlite3`;
+  - a study (tuning 2013–2022, locked 2023–2025 once, this season as the last check) shows the owner whether the
+    groups mean anything before any switch is offered;
+  - then real cards for the frontend's mockup.
+- Open with the owner: see "Open items with a destination".
