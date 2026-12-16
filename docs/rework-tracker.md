@@ -6037,3 +6037,21 @@ changed.
   `sudo -n -u spix true` works.
 - After the owner approves: `install.sh` writes the 91-ubuntu rule, so a reinstall reproduces it. No pick, website or
   `.env` change.
+- **Applied 15 Dec about 23:30 EET (owner).** `91-ubuntu` holds the two lines and `90-cloud-init-users` is gone.
+  `sudo -n true` now asks for the password, `sudo true` with it works, and `sudo -n -u spix true` works. The owner also
+  added ubuntu to `systemd-journal`, so it reads the logs without sudo and still has no root.
+- **In `install.sh` (cyber, 16 Dec):** a full run (`deploy/push-install.sh` with no options) now does the same in
+  `admin_sudo`, right after `deploy_access`:
+  - it adds ubuntu to `systemd-journal`;
+  - it writes the rule to a dot-named temp file in `sudoers.d`, which sudo skips, at 440;
+  - it checks the rule with `visudo -cf`, renames it into place, then checks the whole set-up with `visudo -cq`;
+  - only then does it remove `90-cloud-init-users`. A refused rule changes nothing. If the whole set-up stops
+    parsing, the rule is taken back out and the cloud-init file stays.
+  - It leaves ubuntu's sudo alone while ubuntu has no password (`passwd -S` not `P`, as on a fresh instance), so a
+    reinstall can't lock root away. It also skips a server with no ubuntu user.
+  - On today's server a rerun writes the same file and changes nothing.
+- The `--deploy-key` and `--ssh-keys-only` runs don't touch it, nor does `install-staging.sh`. Adding `spix-staging` to
+  the rule, once that user exists, is a separate change.
+- Tests: 7 new (the rule and its mode, both `visudo` checks and their order, the refusal, the roll-back, no password
+  `L` and `NP`, no ubuntu user, full run only), and the clean-tree run now ends with only `91-ubuntu` and `spix-deploy`
+  in `sudoers.d`; `test_deploy_files.py` and `test_deploy_script.py` 81 passed, 1 skipped.

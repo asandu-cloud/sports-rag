@@ -469,6 +469,76 @@ def test_ssh_keys_only_alone_changes_ssh_and_stops():
     assert script.index("sshd -t") < script.index("systemctl try-reload-or-restart ssh")
 
 
+def _admin_step(tmp_path, *, status="P", user=True, check_file=0, check_all=0):
+    """Run install.sh's admin_sudo step alone, with passwd, visudo, getent and usermod stubbed and sudoers.d in tmp."""
+    script = (DEPLOY / "install.sh").read_text()
+    start = script.index("admin_sudo() {")
+    block = script[start:script.index("\n}\n", start) + 3] + "admin_sudo\n"
+    sudoers, bin_dir, calls = tmp_path / "sudoers.d", tmp_path / "bin", tmp_path / "calls"
+    sudoers.mkdir()
+    bin_dir.mkdir()
+    (sudoers / "90-cloud-init-users").write_text("ubuntu ALL=(ALL) NOPASSWD:ALL\n")
+    block = block.replace("/etc/sudoers.d/", f"{sudoers}/")
+    stubs = {
+        "getent": f'echo "getent $*" >> {calls}; exit {0 if user else 2}',
+        "usermod": f'echo "usermod $*" >> {calls}',
+        "passwd": f'echo "ubuntu {status} 2026-12-06 0 99999 7 -1"',
+        "visudo": (f'echo "visudo $1" >> {calls}; ls -A {sudoers} >> {calls}; '
+                   f'if [[ $1 == -cf ]]; then exit {check_file}; fi; exit {check_all}'),
+    }
+    for name, body in stubs.items():
+        (bin_dir / name).write_text(f"#!/usr/bin/env bash\n{body}\n")
+        (bin_dir / name).chmod(0o755)
+    prelude = "set -euo pipefail\nAPP_USER=spix\nsay() { printf '== %s\\n' \"$*\"; }\n"
+    run = subprocess.run(["bash", "-c", prelude + block], capture_output=True, text=True,
+                         env={"PATH": f"{bin_dir}:/usr/bin:/bin"})
+    return run, sudoers, (calls.read_text() if calls.exists() else "")
+
+
+def test_admin_sudo_asks_for_ubuntus_password_before_root_and_never_as_spix(tmp_path):
+    run, sudoers, calls = _admin_step(tmp_path)
+    assert run.returncode == 0, run.stderr
+    assert [p.name for p in sudoers.iterdir()] == ["91-ubuntu"]
+    rule = sudoers / "91-ubuntu"
+    assert rule.read_text().splitlines() == ["ubuntu ALL=(ALL:ALL) ALL", "ubuntu ALL=(spix) NOPASSWD: ALL"]
+    assert rule.stat().st_mode & 0o777 == 0o440
+    assert "usermod -aG systemd-journal ubuntu" in calls
+    # The new rule is checked before it is in place, and the cloud-init file stays until the whole set-up parses.
+    file_check, all_check = calls.index("visudo -cf"), calls.index("visudo -cq")
+    assert "91-ubuntu\n" not in calls[file_check:all_check] and "90-cloud-init-users" in calls[all_check:]
+
+
+def test_admin_sudo_changes_nothing_when_visudo_refuses_the_rule(tmp_path):
+    run, sudoers, calls = _admin_step(tmp_path, check_file=1)
+    assert run.returncode == 1 and "nothing changed" in run.stderr
+    assert [p.name for p in sudoers.iterdir()] == ["90-cloud-init-users"]
+
+
+def test_admin_sudo_takes_the_rule_back_when_the_whole_set_up_no_longer_parses(tmp_path):
+    run, sudoers, calls = _admin_step(tmp_path, check_all=1)
+    assert run.returncode == 1 and "removed" in run.stderr
+    assert [p.name for p in sudoers.iterdir()] == ["90-cloud-init-users"]
+
+
+@pytest.mark.parametrize("status", ["L", "NP"])
+def test_admin_sudo_never_takes_root_away_from_ubuntu_without_a_password(tmp_path, status):
+    run, sudoers, calls = _admin_step(tmp_path, status=status)
+    assert run.returncode == 0 and "no password" in run.stderr and "visudo" not in calls
+    assert [p.name for p in sudoers.iterdir()] == ["90-cloud-init-users"]
+
+
+def test_admin_sudo_skips_a_server_with_no_ubuntu_user(tmp_path):
+    run, sudoers, calls = _admin_step(tmp_path, user=False)
+    assert run.returncode == 0 and "no ubuntu user" in run.stderr and "usermod" not in calls
+    assert [p.name for p in sudoers.iterdir()] == ["90-cloud-init-users"]
+
+
+def test_admin_sudo_runs_in_a_full_install_only():
+    lines = install_lines()
+    assert lines.count("admin_sudo") == 1 and lines[lines.index("admin_sudo") - 1] == "deploy_access"
+    assert lines.index("if [[ $KEY_ONLY == yes ]]; then") < lines.index("admin_sudo")
+
+
 # D150: root never follows a path spix controls. The test copy runs as you; `sudo -u spix` is a stub that records the
 # call and, in a normal run, runs it. Anything root does itself runs for real, so a stand-in for a root file would show
 # any write, chmod or chown made through a planted link.
@@ -479,6 +549,7 @@ INSTALL_STUBS = {
     "id": 'if [[ ${!#} == spix ]]; then echo 1001; else exec /usr/bin/id "$@"; fi',
     "sha256sum": 'exec shasum -a 256 "$@"',
     "ssh-keygen": 'f=${@: -1}; echo key > "$f"; echo "ssh-ed25519 AAAA spix" > "$f.pub"',
+    "passwd": 'echo "ubuntu P 2026-12-06 0 99999 7 -1"', "usermod": "",
     "install": 'args=(); while (( $# )); do case $1 in -o|-g) shift ;; *) args+=("$1") ;; esac; shift; done; '
                'exec /usr/bin/install "${args[@]}"',  # as you, -o and -g can't apply
     "sudo": 'echo "sudo $*" >> "$SUDO_LOG"; [[ $1 == -u && $2 == spix ]] || exit 99; shift 2; '
@@ -532,9 +603,11 @@ def _install_copy(tmp_path):
 
 def test_install_runs_as_today_on_a_clean_tree(tmp_path):
     run, base, app, home, etc, copy = _install_copy(tmp_path)
+    (etc / "sudoers.d" / "90-cloud-init-users").write_text("ubuntu ALL=(ALL) NOPASSWD:ALL\n")
     for _ in range(2):  # safe to run more than once
         result, sudo = run()
         assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in (etc / "sudoers.d").iterdir()) == ["91-ubuntu", "spix-deploy"]
     assert (home / ".ssh").stat().st_mode & 0o777 == 0o700
     assert (home / ".ssh" / "known_hosts").read_text().count("github.com ssh-ed25519") == 1
     assert (app / "Index" / "logs").stat().st_mode & 0o777 == 0o750 and (app / "Index").stat().st_mode & 0o777 == 0o750
