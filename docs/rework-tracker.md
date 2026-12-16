@@ -6192,3 +6192,9 @@ line yet.
   `match_before_kickoff_file` follows `market_results_file`. Mac copy: 1,165 matches in 38 s, 589 with the read
   shown at kickoff. In the domestic leagues that is 38% in October and 58% in November, because of the Mac's sleeps
   and blocks (D108, D137); the server should keep more. 7 tests; suite 3,831 passed, 5 skipped.
+- Phase 0 task 5 done: `python -m Scripts.data_platform shadow-picks` records, for each read kept before kickoff,
+  what each candidate Most likely rule would have picked: today's `likeliest` and D129's `fairest`, shown nowhere
+  (`Index/shadow_picks.sqlite3`). A rule added later is recorded for every read already kept. A new best-effort
+  refresh step `shadow_picks_file` follows `match_before_kickoff_file`. Scratch copy: 589 reads, 3,513 picks in
+  0.3 s; the shadow's `likeliest` equals the Most likely the board showed on 589 of 589 reads. 5 tests; suite
+  3,836 passed, 5 skipped.

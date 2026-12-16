@@ -265,6 +265,13 @@ def build_refresh_plan(
         command=(py, "-m", "Scripts.data_platform", "match-before-kickoff"),
         accepted_exit_codes=(0, 1),
     ))
+    # Then what each candidate Most likely rule would have picked from those reads (task 5), shown nowhere.
+    plan.append(RefreshStage(
+        name="shadow_picks_file",
+        description="Best effort: record each candidate rule's picks for the newest reads.",
+        command=(py, "-m", "Scripts.data_platform", "shadow-picks"),
+        accepted_exit_codes=(0, 1),
+    ))
 
     # The Research Area's ranks and referee names for this season (D110, owner, 16 Nov), rebuilt whole from the
     # synced matches and swapped in one transaction. A failure is a warning: the pages keep the last build's ranks.

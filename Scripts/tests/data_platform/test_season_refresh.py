@@ -36,6 +36,7 @@ def test_default_plan_refreshes_every_public_domestic_league_in_both_active_path
         "price_table_file",
         "market_results_file",
         "match_before_kickoff_file",
+        "shadow_picks_file",
         "research_ranks",
         "platform_health",
     ]
@@ -86,6 +87,7 @@ def test_new_league_plan_uses_canonical_features_not_legacy_output_scripts():
         "price_table_file",
         "market_results_file",
         "match_before_kickoff_file",
+        "shadow_picks_file",
         "research_ranks",
         "platform_health",
     ]
@@ -338,4 +340,15 @@ def test_each_match_before_kickoff_is_kept_after_the_market_results():
     assert names.index("match_before_kickoff_file") == names.index("market_results_file") + 1  # task 4 (D156)
     stage = plan[names.index("match_before_kickoff_file")]
     assert stage.command[1:] == ("-m", "Scripts.data_platform", "match-before-kickoff")
+    assert stage.accepted_exit_codes == (0, 1)
+
+
+def test_the_shadow_picks_follow_the_matches_before_kickoff():
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
+    names = [stage.name for stage in plan]
+    assert names.index("shadow_picks_file") == names.index("match_before_kickoff_file") + 1  # task 5 (D156)
+    stage = plan[names.index("shadow_picks_file")]
+    assert stage.command[1:] == ("-m", "Scripts.data_platform", "shadow-picks")
     assert stage.accepted_exit_codes == (0, 1)

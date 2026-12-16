@@ -65,6 +65,10 @@ Entry points
     phase 0, D156): the read the board showed at kickoff, the line-ups named before it, the referee. Reads the
     platform database inside the gate.
 
+``shadow-picks [--out PATH]``
+    Record what each candidate Most likely rule would have picked from every read kept before kickoff
+    (``Index/shadow_picks.sqlite3``, phase 0, D156). Shown nowhere; reads only the price table's file.
+
 ``bet-tracker [--once] [--db PATH]``
     Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
     ``--db`` runs it on another file whatever the switch, for a dry run.
@@ -228,6 +232,18 @@ def cmd_match_before_kickoff(args) -> int:
         return 1
     print(f"[match-before-kickoff] {counts['matches']} matches added ({counts['with_read']} with the read shown at "
           f"kickoff, {counts['with_lineups']} with line-ups).")
+    return 0
+
+
+def cmd_shadow_picks(args) -> int:
+    from .services import shadow_picks
+
+    try:
+        counts = shadow_picks.record(args.out or shadow_picks.DEFAULT_PATH)
+    except Exception as exc:  # best effort: the next run records what this one could not
+        print(f"[shadow-picks] Not recorded ({type(exc).__name__}); the next run tries again.")
+        return 1
+    print(f"[shadow-picks] {counts['reads']} reads recorded, {counts['picks']} picks.")
     return 0
 
 
@@ -877,6 +893,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("match-before-kickoff", help="Keep each kicked-off match as it stood (phase 0, D156)")
     p.add_argument("--out", type=Path, help="The price table's file; default Index/price_table.sqlite3")
     p.set_defaults(func=cmd_match_before_kickoff)
+
+    p = sub.add_parser("shadow-picks", help="Record each candidate rule's picks, shown nowhere (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/shadow_picks.sqlite3")
+    p.set_defaults(func=cmd_shadow_picks)
 
     p = sub.add_parser("home-wins", help="Rebuild the home page's wins reel file (read only)")
     _add_common_args(p)
