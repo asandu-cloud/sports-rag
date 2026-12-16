@@ -6106,3 +6106,8 @@ line yet.
   at 12 bets priced 70%, 11 or more agree and 5 or fewer lean against), with D82's sentences and "In line with the
   price." in the middle, plus the combined reading (each match once). `team_group` takes the group's side as `view`
   (a ruling: the plan's signature lacked it). 14 tests; suite 3,772 passed, 5 skipped. Nothing live imports it.
+- Task 3 done: `services/priced_history_store.py` writes `Index/priced_history.sqlite3` whole and swaps it in, and
+  `python -m Scripts.data_platform priced-history` builds it. Football-data's part is refitted only when that file or
+  the margin method changes. On the Mac: 44,456 matches 2012/13–2025/26, 44,331 fitted and 125 left out (0.3%; the
+  0.005 cut-off stands), in 3 min 51 s. The fitted goal means average 1.55 home and 1.22 away against 1.54 and 1.23
+  scored. 6 tests; suite 3,778 passed, 5 skipped.

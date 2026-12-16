@@ -47,6 +47,10 @@ Entry points
     Rebuild the home page's wins reel (``Index/home_wins.json``): last full week's best wins as the board showed
     them at kickoff, with the week's whole record. Read only; the daily refresh runs it at the end.
 
+``priced-history [--out PATH] [--football-data-only]``
+    Rebuild Priced like this's past-prices file (``Index/priced_history.sqlite3``, D156): football-data's seasons
+    fitted once and reused while that file is unchanged, then this season's matches. Written whole and swapped in.
+
 ``bet-tracker [--once] [--db PATH]``
     Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
     ``--db`` runs it on another file whatever the switch, for a dry run.
@@ -143,6 +147,21 @@ def cmd_bet_tracker(args) -> int:
     finally:
         if store is not None:
             store.close()
+
+
+def cmd_priced_history(args) -> int:
+    from .services import priced_history_store
+
+    try:
+        counts = priced_history_store.build(args.out or priced_history_store.DEFAULT_PATH,
+                                            football_data=priced_history_store.FOOTBALL_DATA)
+    except Exception as exc:  # a failure is a warning: the website keeps the last file
+        print(f"[priced-history] Not rebuilt ({type(exc).__name__}); the website keeps the last file.")
+        return 1
+    print(f"[priced-history] {counts['football_data']} football-data matches ({counts['fitted']} fitted, "
+          f"{counts['left_out']} left out), {counts['platform']} from this season, "
+          f"{counts['corners_lines']} corners lines.")
+    return 0
 
 
 def cmd_home_wins(args) -> int:
@@ -772,6 +791,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--season", type=int, help="Starting year; omit for all stored seasons")
     p.add_argument("--competition", help="Competition code; referee ranks still use all competitions")
     p.set_defaults(func=cmd_research_build)
+
+    p = sub.add_parser("priced-history", help="Rebuild Priced like this's past-prices file (D156)")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/priced_history.sqlite3")
+    p.add_argument("--football-data-only", action="store_true",
+                   help="Leave out this season's matches (no platform database read)")
+    p.set_defaults(func=cmd_priced_history)
 
     p = sub.add_parser("home-wins", help="Rebuild the home page's wins reel file (read only)")
     _add_common_args(p)
