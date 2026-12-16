@@ -6176,3 +6176,12 @@ line yet.
   match is written once, so the daily refresh's new best-effort step `price_table_file` (before `research_ranks`)
   only adds the newest. Reads only the odds archive. Mac copy: 1,165 matches, 4.3 million prices, 246 MB (about
   4 MB a day, so about 1.5 GB a year on the server), 10 s. 6 tests; suite 3,813 passed, 5 skipped.
+- Phase 0 task 3 done: `python -m Scripts.data_platform market-results` grades every option in the price table
+  once its match has finished (table `results`: won, lost, push, half won, half lost, void or unknown), reading the
+  platform database briefly inside the gate; a new best-effort refresh step `market_results_file` follows
+  `price_table_file`. About 60 bets: results, double chance, draw no bet, goals and team goals by half, both teams to
+  score, Asian and European handicap, correct score, combinations, corners, cards (Spix's count: yellow 1, red 2, at
+  most 3 per player), scorers, player shots, shots on target and fouls. Anything it cannot know stays unknown: a
+  player who did not play, extra time, first-half corners. Mac copy: 1,002 matches, 2.27 million results, 70% of
+  non-player rows and about 60% of player rows graded. Against the reel's grader, 144,891 overlapping grades agree
+  and 0 differ. 13 tests; suite 3,824 passed, 5 skipped.

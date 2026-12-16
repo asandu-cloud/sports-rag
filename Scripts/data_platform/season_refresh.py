@@ -251,6 +251,13 @@ def build_refresh_plan(
         command=(py, "-m", "Scripts.data_platform", "price-table"),
         accepted_exit_codes=(0, 1),
     ))
+    # Then each finished match's options are graded (phase 0 task 3), reading the synced results inside the gate.
+    plan.append(RefreshStage(
+        name="market_results_file",
+        description="Best effort: grade the price table's newest finished matches.",
+        command=(py, "-m", "Scripts.data_platform", "market-results"),
+        accepted_exit_codes=(0, 1),
+    ))
 
     # The Research Area's ranks and referee names for this season (D110, owner, 16 Nov), rebuilt whole from the
     # synced matches and swapped in one transaction. A failure is a warning: the pages keep the last build's ranks.

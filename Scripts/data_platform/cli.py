@@ -56,6 +56,10 @@ Entry points
     picks phase 0, D156): each bookmaker's last price before kickoff for every bet, from the odds archive. Read only
     on the archive; never touches platform.db.
 
+``market-results [--out PATH]``
+    Grade every option in the price table for each match that has finished since the last run (table ``results`` in
+    ``Index/price_table.sqlite3``, phase 0, D156). Reads the platform database briefly inside the gate.
+
 ``bet-tracker [--once] [--db PATH]``
     Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
     ``--db`` runs it on another file whatever the switch, for a dry run.
@@ -187,6 +191,21 @@ def cmd_price_table(args) -> int:
         print(f"[price-table] Not updated ({type(exc).__name__}); the table keeps what it had.")
         return 1
     print(f"[price-table] {counts['fixtures']} matches added, {counts['prices']} prices.")
+    return 0
+
+
+def cmd_market_results(args) -> int:
+    from .services import market_results, price_table
+    from .services.refresh_coordination import read_gate
+
+    try:
+        counts = market_results.grade_pending(
+            args.out or price_table.DEFAULT_PATH,
+            lambda ids: market_results.stored_matches(ids, gate=read_gate))
+    except Exception as exc:  # best effort: the next run grades what this one could not
+        print(f"[market-results] Not graded ({type(exc).__name__}); the next run tries again.")
+        return 1
+    print(f"[market-results] {counts['matches']} matches graded, {counts['results']} results.")
     return 0
 
 
@@ -828,6 +847,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, help="Where to write it; default Index/price_table.sqlite3")
     p.add_argument("--archive", type=Path, help="The odds archive to read; default Index/odds_archive/odds.sqlite3")
     p.set_defaults(func=cmd_price_table)
+
+    p = sub.add_parser("market-results", help="Grade the price table's newest finished matches (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="The price table to grade; default Index/price_table.sqlite3")
+    p.set_defaults(func=cmd_market_results)
 
     p = sub.add_parser("home-wins", help="Rebuild the home page's wins reel file (read only)")
     _add_common_args(p)

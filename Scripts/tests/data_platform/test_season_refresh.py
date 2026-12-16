@@ -34,6 +34,7 @@ def test_default_plan_refreshes_every_public_domestic_league_in_both_active_path
         "canonical_kb_enqueue",
         "canonical_kb_refresh",
         "price_table_file",
+        "market_results_file",
         "research_ranks",
         "platform_health",
     ]
@@ -82,6 +83,7 @@ def test_new_league_plan_uses_canonical_features_not_legacy_output_scripts():
         "canonical_kb_enqueue",
         "canonical_kb_refresh",
         "price_table_file",
+        "market_results_file",
         "research_ranks",
         "platform_health",
     ]
@@ -309,7 +311,18 @@ def test_the_price_table_gains_the_newest_matches_before_the_research_ranks():
 
     plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
     names = [stage.name for stage in plan]
-    assert names.index("price_table_file") == names.index("research_ranks") - 1  # phase 0 (D156), after the sync
+    assert names.index("price_table_file") < names.index("research_ranks")  # phase 0 (D156), after the sync
     stage = plan[names.index("price_table_file")]
     assert stage.command[1:] == ("-m", "Scripts.data_platform", "price-table")
     assert stage.accepted_exit_codes == (0, 1)  # best effort: the table keeps what it had
+
+
+def test_the_market_results_are_graded_after_the_price_table():
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
+    names = [stage.name for stage in plan]
+    assert names.index("market_results_file") == names.index("price_table_file") + 1  # phase 0 task 3 (D156)
+    stage = plan[names.index("market_results_file")]
+    assert stage.command[1:] == ("-m", "Scripts.data_platform", "market-results")
+    assert stage.accepted_exit_codes == (0, 1)
