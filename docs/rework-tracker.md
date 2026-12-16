@@ -6185,3 +6185,10 @@ line yet.
   player who did not play, extra time, first-half corners. Mac copy: 1,002 matches, 2.27 million results, 70% of
   non-player rows and about 60% of player rows graded. Against the reel's grader, 144,891 overlapping grades agree
   and 0 differ. 13 tests; suite 3,824 passed, 5 skipped.
+- Phase 0 task 4 done: `python -m Scripts.data_platform match-before-kickoff` keeps each kicked-off match as it
+  stood (table `matches` in the price table's file): league, teams, referee, the line-ups named before kickoff (from
+  task 1's archive) and the read the board showed at kickoff (D70's rule) with its figures, Most likely, Value and
+  every market's options. A read evaluated after kickoff is never kept. A new best-effort refresh step
+  `match_before_kickoff_file` follows `market_results_file`. Mac copy: 1,165 matches in 38 s, 589 with the read
+  shown at kickoff. In the domestic leagues that is 38% in October and 58% in November, because of the Mac's sleeps
+  and blocks (D108, D137); the server should keep more. 7 tests; suite 3,831 passed, 5 skipped.
