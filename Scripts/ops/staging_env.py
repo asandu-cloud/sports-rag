@@ -45,6 +45,8 @@ STAGING_SECRETS = ("JWT_SECRET", "SPIX_PREVIEW_PASSWORD")
 NEVER = {
     "SPIX_TELEGRAM_BOT_TOKEN": "a token",
     "SPIX_LIVE_FEED_DB": "a path to production's file",
+    "SPIX_LINEUPS_DB": "a path to production's file",
+    "SPIX_LINEUPS_ARCHIVE": "the live job's line-up kill switch; staging runs no poller",
     "SPIX_BET_TRACKER_DB": "a path to production's file",
     "SPIX_TELEGRAM_BOT_DB": "a path to production's file",
     "SPIX_OPS_ALERT_DIR": "a path to production's folder",
