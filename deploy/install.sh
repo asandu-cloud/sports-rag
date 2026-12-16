@@ -10,7 +10,8 @@
 #   ... --ssh-keys-only                       SSH by key only, no passwords, no root login (keep a session open);
 #                                             without --close-public-ssh, it does only that (and --deploy-key) and stops
 #
-# A rerun never reopens public SSH once --close-public-ssh has closed it.
+# A rerun never reopens public SSH once --close-public-ssh has closed it. A full run leaves ubuntu's sudo asking for
+# its password before root (D155), once ubuntu has one.
 #
 # Root never follows a path spix controls (D150). It runs only from a copy that root or the sudo user owns, takes the
 # units and logrotate file from that copy, and does every step on spix's own files as spix.
@@ -106,6 +107,37 @@ CONF
   visudo -cf /etc/sudoers.d/spix-deploy
 }
 
+admin_sudo() {
+  # D155: cloud-init gave ubuntu root with no password. Root now asks for ubuntu's password; running as spix stays
+  # passwordless (dev_copy, read-only checks). That file is ubuntu's only sudo rule, so it goes only once the new rule
+  # parses, and never while ubuntu has no password: then only OVH's console could reach root.
+  local rule=/etc/sudoers.d/91-ubuntu cloud=/etc/sudoers.d/90-cloud-init-users new status
+  getent passwd ubuntu >/dev/null || { echo "Skipped: no ubuntu user, its sudo is left as it is." >&2; return 0; }
+  usermod -aG systemd-journal ubuntu  # reads the logs without sudo (owner, 15 Dec)
+  read -r _ status _ < <(passwd -S ubuntu)
+  if [[ $status != P ]]; then
+    echo "Skipped: ubuntu has no password, so its sudo is left as it is. Set one (sudo passwd ubuntu), then run" \
+         "deploy/push-install.sh again." >&2
+    return 0
+  fi
+  say "sudo for ubuntu (D155): root asks for its password, running as $APP_USER does not"
+  new=$(mktemp /etc/sudoers.d/.91-ubuntu.XXXXXX)  # sudo skips names with a dot, so a half-made file is never read
+  printf '%s\n' "ubuntu ALL=(ALL:ALL) ALL" "ubuntu ALL=($APP_USER) NOPASSWD: ALL" > "$new"
+  chmod 440 "$new"
+  if ! visudo -cf "$new"; then
+    rm -f "$new"
+    echo "visudo refused the new rule; nothing changed." >&2
+    exit 1
+  fi
+  mv -f "$new" "$rule"
+  if ! visudo -cq; then
+    rm -f "$rule"
+    echo "sudo's whole set-up no longer parsed with $rule; it is removed and $cloud kept." >&2
+    exit 1
+  fi
+  rm -f "$cloud"
+}
+
 ssh_keys_only() {
   # Security review (D115, cyber): 05- sorts before cloud-init's 50-cloud-init.conf, and sshd keeps the first value
   # it reads, so this wins over its "PasswordAuthentication yes".
@@ -180,6 +212,7 @@ KNOWN="$HOME_DIR/.ssh/known_hosts"
 GITHUB_KEY="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
 as_app grep -qxF "$GITHUB_KEY" "$KNOWN" 2>/dev/null || printf '%s\n' "$GITHUB_KEY" | as_app tee -a "$KNOWN" >/dev/null
 deploy_access
+admin_sudo
 
 say "uv $UV_VERSION and Python $PYTHON_VERSION"
 if ! command -v uv >/dev/null || [[ "$(uv --version | cut -d' ' -f2)" != "$UV_VERSION" ]]; then
