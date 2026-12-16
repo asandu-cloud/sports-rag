@@ -382,6 +382,12 @@ on it. The Discord bot still runs the old engine until A7.
   every live match asked a loop ago rides in the same request; a match still NS 30 minutes after kickoff is asked every
   5 minutes. The 12–13 Dec weekend replays at 720 and 740 requests a day (was about 1,100 and 1,320 against the 1,000
   cap). Only `spix-fixtures-live` needs a restart.
+- **Spix's picks and Priced like this (D156, owner 16 Dec; merged 385f2d6, not released).** The plan that replaces
+  game-read phase 3: 2–3 picks a match, and D82's groups grown into "Priced like this" (past matches where the same
+  bet was priced like tonight). Built behind `SPIX_PICK_EVIDENCE=priced` (live stays `on`, unchanged); the study
+  failed on 2023–2025 and this season, and the owner chose to build it anyway. A best-effort refresh step writes
+  `Index/priced_history.sqlite3` (first run about 4 minutes, then about 12 s). Waiting for the owner: the release,
+  the frontend's v2 display (spec 5.6), then the switch.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
