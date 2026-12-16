@@ -21,8 +21,10 @@ documented so that anything can be reverted.
 ## Status
 
 The owner asked for phase 0 to start on 16 Dec ("start phase 0 now, but please make sure to document progress and
-outcomes so that we can revert if anything goes wrong"). Building, native execution. Task 1 first: a day of line-ups
-not saved loses when they were named and how they changed before kickoff.
+outcomes so that we can revert if anything goes wrong"). Built 16 Dec, native execution, all six tasks done; the
+final self-review fixed one problem (a postponed match's prices). Task 1 is live (release prod-2026-12-16-2039).
+Tasks 2–6 wait for a merge and a release: then the morning refresh runs the four new steps (price table, market
+results, each match before kickoff, shadow picks), and the picks test's fresh block can run on the server's tables.
 
 ## How to revert
 
