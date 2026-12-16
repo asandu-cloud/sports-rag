@@ -6097,3 +6097,7 @@ line yet.
     groups mean anything before any switch is offered;
   - then real cards for the frontend's mockup.
 - Open with the owner: see "Open items with a destination".
+- Build (native, owner 16 Dec), task 1 done: `Scripts/data_platform/priced_history.py` gives a past match's chance for
+  any pick, from its goal means (a Poisson grid graded by `recommendations.wins`) or its corners prices (the median of
+  each bookmaker's fair chance at that exact line, at least 2 books), plus the fit with the 0.005 cut-off and the
+  log-odds distance. 6 tests; suite 3,758 passed, 5 skipped. Nothing live imports it.
