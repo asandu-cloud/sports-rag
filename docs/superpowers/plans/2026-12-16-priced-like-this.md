@@ -71,7 +71,7 @@
 | 1 | Past chances for a bet | Done | 76ec660, done in the next commit | 6 in `test_priced_history.py`; suite 3,758 passed, 5 skipped |
 | 2 | Groups, the tail test, verdicts, the v2 payload | Done | a3d722b, done in the next commit | 14 in `test_priced_groups.py`; suite 3,772 passed, 5 skipped |
 | 3 | History file: football-data seasons, and the CLI | Done | 4c6fba0, done in the next commit | 6 in `test_priced_history_store.py`; suite 3,778 passed, 5 skipped; real build 44,456 matches, 44,331 fitted, 125 left out (0.3%), 3 min 51 s |
-| 4 | The study on goal bets (tuning, then locked) | Not started | | |
+| 4 | The study on goal bets (tuning, then locked) | In progress | | |
 | 5 | History file: this season and corners, and the refresh stage | Not started | | |
 | 6 | The website: `SPIX_PICK_EVIDENCE=priced` | Not started | | |
 | 7 | Real cards for the mockup, the fresh-season check, handover | Not started | | |
