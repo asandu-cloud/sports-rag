@@ -97,3 +97,25 @@ def test_finished_fixtures_are_not_rebuilt_and_future_ones_wait(tmp_path):
     assert price_table.build(out, archive_path=source, now=AFTER)["fixtures"] == 1
     assert price_table.build(out, archive_path=source, now=AFTER)["fixtures"] == 0
     assert len(rows(out, 5)) == 1
+
+
+def test_a_postponed_match_waits_for_its_new_kickoff(tmp_path):
+    """Final review: a match moved to a later date is priced before its new kickoff, not frozen at the old one."""
+    from data_platform.services import price_table
+
+    old, new = "2026-12-02T19:30:00+00:00", "2026-12-16T19:30:00+00:00"
+    source = small_archive(tmp_path / "a.sqlite3", [{"id": 1, "name": "Match Winner",
+                                                     "values": [{"value": "Home", "odd": "2.0"}]}], kickoff=old,
+                           updated="2026-12-02T18:00:00+00:00")
+    body = json.dumps({"response": [{"fixture": {"id": 5}, "bookmakers": [{"id": 8, "name": "Bet365", "bets": [
+        {"id": 1, "name": "Match Winner", "values": [{"value": "Home", "odd": "2.4"}]}]}]}]})
+    sha = hashlib.sha256(body.encode()).hexdigest()
+    with sqlite3.connect(source) as db:
+        db.execute("INSERT INTO raw_bodies VALUES (?, ?)", (sha, gzip.compress(body.encode())))
+        db.execute("INSERT INTO requests VALUES ('r2', '2026-12-10T12:00:00+00:00', ?)", (sha,))
+        db.execute("INSERT INTO fixture_snapshots VALUES ('r2', 0, 5, ?, '2026-12-10T12:00:00+00:00', 3)", (new,))
+    out = tmp_path / "prices.sqlite3"
+    assert price_table.build(out, archive_path=source, now=datetime(2026, 12, 12, tzinfo=timezone.utc))["fixtures"] == 0
+    assert price_table.build(out, archive_path=source, now=datetime(2026, 12, 17, tzinfo=timezone.utc))["fixtures"] == 1
+    (row,) = rows(out, 5)
+    assert (row["price"], row["kickoff_utc"]) == (2.4, new)

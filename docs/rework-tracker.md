@@ -6212,3 +6212,7 @@ line yet.
     return −5.4% (−8.9 to −2.4); `fairest` hit 62.8% against 63.7%, return −4.9%. Both lose about what the
     bookmaker keeps.
   - The real fresh run waits for the server's tables. 5 tests; suite 3,841 passed, 5 skipped.
+- Phase 0 final review (self-review): a match moved to a later date would have kept its old kickoff's prices; the
+  price table now takes the newest snapshot's kickoff (1 test; no match on the Mac copy changed). Suite 3,842
+  passed, 5 skipped; golden "no changes across 54 fixtures". On the server, the four new refresh steps add about
+  2 minutes to the first refresh (built from 6 Oct) and seconds after; the files grow about 2–2.5 GB a year.

@@ -59,19 +59,25 @@ def parse(bet_name: str, value: Any) -> Tuple[str, Optional[float], Optional[str
 
 def _due(source: sqlite3.Connection, done: set, now: datetime) -> Dict[int, Tuple[str, str, str]]:
     """``{fixture_id: (kickoff, updated_at, sha)}``: the last update with quotes before kickoff, for each match that
-    has kicked off and is not built yet."""
-    found: Dict[int, Tuple[str, str, str]] = {}
+    has kicked off and is not built yet. The kickoff is the newest snapshot's, so a match moved to a later date waits
+    for its new kickoff and is priced before it."""
     rows = source.execute("""SELECT s.fixture_id, s.kickoff_utc, s.source_updated_at, r.raw_sha256
                              FROM fixture_snapshots s JOIN requests r ON r.id = s.request_id
                              WHERE s.quote_count > 0 AND r.raw_sha256 IS NOT NULL AND s.fixture_id IS NOT NULL
-                             ORDER BY s.source_updated_at, r.requested_at""")
-    for fixture_id, kickoff, updated_at, sha in rows:
-        if fixture_id in done or not kickoff or not updated_at:
+                               AND s.kickoff_utc IS NOT NULL AND s.source_updated_at IS NOT NULL
+                             ORDER BY r.requested_at, s.source_updated_at""").fetchall()
+    kickoff: Dict[int, str] = {}
+    for fixture_id, starts, _, _ in rows:
+        if fixture_id not in done:
+            kickoff[fixture_id] = starts  # oldest request first: the newest snapshot's kickoff wins
+    found: Dict[int, Tuple[str, str, str]] = {}
+    for fixture_id, _, updated_at, sha in sorted(rows, key=lambda row: (_at(row[2]),)):
+        if fixture_id not in kickoff:
             continue
-        start = _at(kickoff)
+        start = _at(kickoff[fixture_id])
         if start > now or _at(updated_at) > start:
             continue
-        found[fixture_id] = (kickoff, updated_at, sha)  # rows are oldest first: the last one wins
+        found[fixture_id] = (kickoff[fixture_id], updated_at, sha)  # oldest update first: the last one wins
     return found
 
 
