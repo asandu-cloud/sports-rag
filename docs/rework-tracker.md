@@ -6168,4 +6168,5 @@ line yet.
   formation, coach), with when it was seen and the match status. No extra API-Football request: the job already
   asks every public-league match from an hour before kickoff. A failure there never stops the poller or the bet
   tracker. Starts after a release and a restart of `spix-fixtures-live`; `SPIX_LINEUPS_ARCHIVE=off` stops it
-  without a release. 8 tests; suite 3,807 passed, 5 skipped.
+  without a release. 8 tests. The done commit's suite had one failure (staging's settings list lacked the two new
+  names; fixed in the next commit); suite 3,807 passed, 5 skipped.
