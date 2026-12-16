@@ -6111,3 +6111,17 @@ line yet.
   the margin method changes. On the Mac: 44,456 matches 2012/13–2025/26, 44,331 fitted and 125 left out (0.3%; the
   0.005 cut-off stands), in 3 min 51 s. The fitted goal means average 1.55 home and 1.22 away against 1.54 and 1.23
   scored. 6 tests; suite 3,778 passed, 5 skipped.
+- Task 4 done: `Scripts/ops/priced_groups_study.py`, the card's groups rebuilt for every past goal bet Most likely
+  could pick (a chance from 50% to 77%), from earlier matches only. **Every bet beats its price by about 0.4–0.7
+  points whatever the groups say** (the bookmakers' averages lean against likely outcomes), so the pass rule was
+  changed before the locked run (a ruling): agreeing verdicts must beat their price by more than every bet does.
+  - Tuning 2013–2022 (184,227 bets): alpha 0.20 chosen (now `priced_groups.ALPHA`); agreeing group verdicts +0.1
+    points over all bets (−0.3 to +0.5), leaning against −0.2.
+  - **Locked 2023–2025, run once (62,917 bets): failed.** Agreeing group verdicts beat their price by 0.7 points,
+    only 0.1 more than every bet (−0.6 to +0.8); leaning against −0.3 (−1.0 to +0.4). The home team's group alone
+    reads +1.1 (+0.1 to +2.1), but the away team's points the other way (−0.5), so it is not taken as a finding. The
+    combined reading: −0.2 (−1.2 to +0.7).
+  - So on goal bets, the groups tell the bettor what happened in matches priced like this, but not more than the
+    price already says. Under the design (section 5.5) the owner decides whether the card shows Priced like this
+    anyway; it gets no say in the picker. Corners are untested (prices only since 6 Oct). Report:
+    `Research/priced-groups-2026-12-16/report.md`. 8 tests; suite 3,786 passed, 5 skipped.

@@ -23,7 +23,7 @@ from .priced_history import corners_chance, goal_chance, logit_distance, stand_i
 VERSION = "pick-evidence.v2"
 TEAM_MATCHES, TEAM_MINIMUM, CORNERS_TEAM_MINIMUM = 12, 8, 6
 LEAGUE_MATCHES, LEAGUE_MINIMUM = 40, 20
-ALPHA = 0.10
+ALPHA = 0.20  # chosen on the tuning seasons 2013–2022 (study, 16 Dec; D156)
 AGREES, IN_LINE, AGAINST = "agrees", "in_line", "leans_against"
 VERDICTS = ("All three groups agree.", "Both groups agree.", "All three groups lean against it.",
             "Both groups lean against it.", "Two of the three groups lean against it.", "Two of the three groups agree.",

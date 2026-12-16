@@ -57,10 +57,12 @@ def test_tails_and_state_for_twelve_at_seventy():
     p = [0.7] * 12
     assert pg.upper_tail(p, 12) == pytest.approx(0.7 ** 12)
     assert pg.upper_tail(p, 11) == pytest.approx(0.0850, abs=1e-4)
-    assert pg.state(p, 11) == "agrees" and pg.state(p, 10) == "in_line"           # P(X>=10)=0.2528
+    assert pg.ALPHA == 0.20  # chosen on the tuning seasons
+    assert pg.state(p, 11, alpha=0.10) == "agrees" and pg.state(p, 10, alpha=0.10) == "in_line"  # P(X>=10)=0.2528
     assert pg.state(p, 11, alpha=0.05) == "in_line" and pg.state(p, 12, alpha=0.05) == "agrees"
     assert pg.state(p, 10, alpha=0.20) == "in_line"                               # 0.2528 > 0.20
-    assert pg.state(p, 5) == "leans_against" and pg.state(p, 6) == "in_line"      # P(X<=5)=0.0386, P(X<=6)=0.1178
+    assert pg.state(p, 5, alpha=0.10) == "leans_against" and pg.state(p, 6, alpha=0.10) == "in_line"  # 0.0386, 0.1178
+    assert pg.state(p, 6) == "leans_against" and pg.state(p, 7) == "in_line"      # at 0.20: P(X<=7)=0.2763
     assert pg.lower_tail(p, 12) == pytest.approx(1)
 
 
@@ -140,7 +142,7 @@ def test_build_v2_payload_shape(card_fixture, history_fixture):
     out = pg.build_v2(card_fixture["block"], card_fixture["fixture"], history=history_fixture, team_ids=(10, 20),
                       figures={})
     assert out["evidence"] == {"version": "pick-evidence.v2", "since": "2024-08-01", "competition": "EPL",
-                               "alpha": 0.10}
+                               "alpha": 0.20}
     first = out["picks"][0]
     assert first["verdict"] in pg.VERDICTS and isinstance(first["detail"], str)
     assert [g["key"] for g in first["groups"]] == ["home", "away", "league"]
