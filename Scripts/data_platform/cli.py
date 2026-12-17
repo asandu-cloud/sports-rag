@@ -51,6 +51,24 @@ Entry points
     Rebuild Priced like this's past-prices file (``Index/priced_history.sqlite3``, D156): football-data's seasons
     fitted once and reused while that file is unchanged, then this season's matches. Written whole and swapped in.
 
+``price-table [--out PATH] [--archive PATH]``
+    Add every match that kicked off since the last build to the price table (``Index/price_table.sqlite3``, Spix's
+    picks phase 0, D156): each bookmaker's last price before kickoff for every bet, from the odds archive. Read only
+    on the archive; never touches platform.db.
+
+``market-results [--out PATH]``
+    Grade every option in the price table for each match that has finished since the last run (table ``results`` in
+    ``Index/price_table.sqlite3``, phase 0, D156). Reads the platform database briefly inside the gate.
+
+``match-before-kickoff [--out PATH]``
+    Keep each newly kicked-off match as it stood before kickoff (table ``matches`` in ``Index/price_table.sqlite3``,
+    phase 0, D156): the read the board showed at kickoff, the line-ups named before it, the referee. Reads the
+    platform database inside the gate.
+
+``shadow-picks [--out PATH]``
+    Record what each candidate Most likely rule would have picked from every read kept before kickoff
+    (``Index/shadow_picks.sqlite3``, phase 0, D156). Shown nowhere; reads only the price table's file.
+
 ``bet-tracker [--once] [--db PATH]``
     Follow members' tracked bets live and queue their messages (tracker D143). Off unless ``SPIX_BET_TRACKER=on``;
     ``--db`` runs it on another file whatever the switch, for a dry run.
@@ -170,6 +188,62 @@ def cmd_priced_history(args) -> int:
     print(f"[priced-history] {counts['football_data']} football-data matches ({counts['fitted']} fitted, "
           f"{counts['left_out']} left out), {counts['platform']} from this season, "
           f"{counts['corners_lines']} corners lines.")
+    return 0
+
+
+def cmd_price_table(args) -> int:
+    from .services import price_table
+
+    try:
+        counts = price_table.build(args.out or price_table.DEFAULT_PATH, archive_path=args.archive or price_table.ARCHIVE)
+    except Exception as exc:  # best effort: the table keeps what it had
+        print(f"[price-table] Not updated ({type(exc).__name__}); the table keeps what it had.")
+        return 1
+    print(f"[price-table] {counts['fixtures']} matches added, {counts['prices']} prices.")
+    return 0
+
+
+def cmd_market_results(args) -> int:
+    from .services import market_results, price_table
+    from .services.refresh_coordination import read_gate
+
+    try:
+        counts = market_results.grade_pending(
+            args.out or price_table.DEFAULT_PATH,
+            lambda ids: market_results.stored_matches(ids, gate=read_gate))
+    except Exception as exc:  # best effort: the next run grades what this one could not
+        print(f"[market-results] Not graded ({type(exc).__name__}); the next run tries again.")
+        return 1
+    print(f"[market-results] {counts['matches']} matches graded, {counts['results']} results.")
+    return 0
+
+
+def cmd_match_before_kickoff(args) -> int:
+    from .services import home_wins, match_before_kickoff, price_table
+    from .services.refresh_coordination import read_gate
+
+    try:
+        counts = match_before_kickoff.build(
+            args.out or price_table.DEFAULT_PATH,
+            load_cards=lambda days, now: home_wins.shown_at_kickoff(days, now=now, gate=read_gate),
+            load_fixtures=lambda ids: match_before_kickoff.stored_fixtures(ids, gate=read_gate))
+    except Exception as exc:  # best effort: the next run adds what this one could not
+        print(f"[match-before-kickoff] Not updated ({type(exc).__name__}); the next run tries again.")
+        return 1
+    print(f"[match-before-kickoff] {counts['matches']} matches added ({counts['with_read']} with the read shown at "
+          f"kickoff, {counts['with_lineups']} with line-ups).")
+    return 0
+
+
+def cmd_shadow_picks(args) -> int:
+    from .services import shadow_picks
+
+    try:
+        counts = shadow_picks.record(args.out or shadow_picks.DEFAULT_PATH)
+    except Exception as exc:  # best effort: the next run records what this one could not
+        print(f"[shadow-picks] Not recorded ({type(exc).__name__}); the next run tries again.")
+        return 1
+    print(f"[shadow-picks] {counts['reads']} reads recorded, {counts['picks']} picks.")
     return 0
 
 
@@ -806,6 +880,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--football-data-only", action="store_true",
                    help="Leave out this season's matches (no platform database read)")
     p.set_defaults(func=cmd_priced_history)
+
+    p = sub.add_parser("price-table", help="Add the newest matches to the price table (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/price_table.sqlite3")
+    p.add_argument("--archive", type=Path, help="The odds archive to read; default Index/odds_archive/odds.sqlite3")
+    p.set_defaults(func=cmd_price_table)
+
+    p = sub.add_parser("market-results", help="Grade the price table's newest finished matches (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="The price table to grade; default Index/price_table.sqlite3")
+    p.set_defaults(func=cmd_market_results)
+
+    p = sub.add_parser("match-before-kickoff", help="Keep each kicked-off match as it stood (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="The price table's file; default Index/price_table.sqlite3")
+    p.set_defaults(func=cmd_match_before_kickoff)
+
+    p = sub.add_parser("shadow-picks", help="Record each candidate rule's picks, shown nowhere (phase 0, D156)")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/shadow_picks.sqlite3")
+    p.set_defaults(func=cmd_shadow_picks)
 
     p = sub.add_parser("home-wins", help="Rebuild the home page's wins reel file (read only)")
     _add_common_args(p)

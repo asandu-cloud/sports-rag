@@ -243,6 +243,36 @@ def build_refresh_plan(
                      "--vector-backend", "sqlite+chroma" if embed else "sqlite"),
         ))
 
+    # Spix's picks phase 0 (D156): the price table gains every match that kicked off since the last run, from the odds
+    # archive (its own file; platform.db untouched). A failure is a warning: the table keeps what it had.
+    plan.append(RefreshStage(
+        name="price_table_file",
+        description="Best effort: add the newest matches to the price table.",
+        command=(py, "-m", "Scripts.data_platform", "price-table"),
+        accepted_exit_codes=(0, 1),
+    ))
+    # Then each finished match's options are graded (phase 0 task 3), reading the synced results inside the gate.
+    plan.append(RefreshStage(
+        name="market_results_file",
+        description="Best effort: grade the price table's newest finished matches.",
+        command=(py, "-m", "Scripts.data_platform", "market-results"),
+        accepted_exit_codes=(0, 1),
+    ))
+    # And each kicked-off match as it stood before kickoff (task 4): the read shown at kickoff, line-ups, referee.
+    plan.append(RefreshStage(
+        name="match_before_kickoff_file",
+        description="Best effort: keep each newly kicked-off match as it stood before kickoff.",
+        command=(py, "-m", "Scripts.data_platform", "match-before-kickoff"),
+        accepted_exit_codes=(0, 1),
+    ))
+    # Then what each candidate Most likely rule would have picked from those reads (task 5), shown nowhere.
+    plan.append(RefreshStage(
+        name="shadow_picks_file",
+        description="Best effort: record each candidate rule's picks for the newest reads.",
+        command=(py, "-m", "Scripts.data_platform", "shadow-picks"),
+        accepted_exit_codes=(0, 1),
+    ))
+
     # The Research Area's ranks and referee names for this season (D110, owner, 16 Nov), rebuilt whole from the
     # synced matches and swapped in one transaction. A failure is a warning: the pages keep the last build's ranks.
     plan.append(RefreshStage(

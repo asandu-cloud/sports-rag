@@ -32,6 +32,7 @@ for _name in ("SPIX_RECOMMENDATIONS", "SPIX_BEFORE_KICKOFF", "SPIX_LIVE_STATUS",
 os.environ["SPIX_BET_TRACKER_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-bet-tracker-"), "bet_tracker.db")
 # The Fixtures tab's live feed (D144) never writes Index/live_feed.db from a test.
 os.environ["SPIX_LIVE_FEED_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-live-feed-"), "live_feed.db")
+os.environ["SPIX_LINEUPS_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-lineups-"), "lineups.sqlite3")
 # The SpixTracker bot (D143 phase 3) never writes Index/telegram_bot.db from a test, and never has a token.
 os.environ["SPIX_TELEGRAM_BOT_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-telegram-bot-"), "telegram_bot.db")
 os.environ["SPIX_OPS_ALERT_DIR"] = tempfile.mkdtemp(prefix="spix-ops-alerts-")
