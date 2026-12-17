@@ -412,10 +412,12 @@ on it. The Discord bot still runs the old engine until A7.
 - **Update this block** in the same commit as the tracker whenever a stage goes live or the current project
   changes.
 
-### The stage rule (D26, D29)
-Only one change that alters published picks goes live per week. Each is judged at the Monday scorecard after a
-weekend of matches. Work that does not change published picks (display, measurement, research, building behind
-an off switch) can run in parallel. Never flip an engine switch early.
+### Releasing pick changes (D159; the stage rule D26, D29 was dropped by the owner on 17 Dec)
+The owner, 17 Dec: "let's remove stage weeks. I want to move much faster ... let's just do it all at once. If it
+doesn't work out, we can just go back to the version that was before this." Changes that alter published picks may
+go live together, but still only with the owner's OK on each release and each switch change. Before such a release,
+write down the way back: the release tag and the switches it ran with (for D158: release fe89520, tag
+`prod-2026-12-17-0100`, `SPIX_BEST_BETS=likeliest`). The Monday scorecard still reports each week.
 
 Check the switches with `Scripts.rag_ingest.core.engine_switches.snapshot()`:
 - `DOCUMENT_STORE`

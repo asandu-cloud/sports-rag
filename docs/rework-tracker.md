@@ -6255,3 +6255,12 @@ tasks: chances, the "i", verdicts and rows, the home page). The home page was sh
   Tags `plain-20261217d` (app.js), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js). 28 JS test files
   pass; suite 3,842 passed, 5 skipped. Ready to merge: no migration, no `.env` line; the website restarts with the
   release.
+
+**D159 — The stage rule is dropped (17 Dec; owner; orchestrator).** The owner, relayed by the backend and confirmed
+to the orchestrator the same day: "let's remove stage weeks. I want to move much faster ... let's just do it all at
+once. If it doesn't work out, we can just go back to the version that was before this." D26's and D29's one change
+that alters published picks a week, judged at the Monday scorecard, no longer applies. Pick changes may go live
+together, still each with the owner's OK on the release and on any switch change, and each with its way back written
+down first: the release tag and the switches it ran with. For the new markets and the fairest rule (D158) that is
+main a396c95, release fe89520 (`prod-2026-12-17-0100`) and `SPIX_BEST_BETS=likeliest`. The scorecard keeps running.
+CLAUDE.md's "The stage rule" section is replaced by "Releasing pick changes".
