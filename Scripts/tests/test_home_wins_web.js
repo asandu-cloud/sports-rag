@@ -8,8 +8,8 @@ const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
 const helpersStart = app.indexOf('// ----- Pure render helpers');
 const helpersEnd = app.indexOf('// ----- End of pure render helpers -----');
 assert.ok(helpersStart >= 0 && helpersEnd > helpersStart);
-const { chanceWords, chancePercent, RECS_MARKETS } = Function('esc', app.slice(helpersStart, helpersEnd)
-  + 'return { chanceWords, chancePercent, RECS_MARKETS };')(String);
+const { chancePercent, RECS_MARKETS } = Function('esc', app.slice(helpersStart, helpersEnd)
+  + 'return { chancePercent, RECS_MARKETS };')(String);
 // The reel's script, with no page: only its pure builders.
 const wins = Function('document', fs.readFileSync(path.join(STATIC, 'home-wins.js'), 'utf8')
   + 'return { HOME_WINS_SPEED, HOME_WINS_MIN, HOME_WINS_FILL, homeWinsSeed, homeWinsWeek, homeWinsAbout, homeWinsRecord,'
@@ -18,7 +18,7 @@ const page = fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8');
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const LEAGUES = { Eredivisie: 'Eredivisie', LaLiga: 'La Liga', Championship: 'Championship' };
-const h = { esc, words: chanceWords, percent: chancePercent, markets: RECS_MARKETS, leagueName: code => LEAGUES[code] || code };
+const h = { esc, percent: chancePercent, markets: RECS_MARKETS, leagueName: code => LEAGUES[code] || code };
 
 const CAMBUUR = { fixture: { event_id: '1552219', league: 'Eredivisie', home_team: 'Cambuur', away_team: 'PSV Eindhoven', kickoff: '2026-11-08T15:45:00Z' },
   visuals: { home_team_logo: 'https://media.api-sports.io/football/teams/420.png', away_team_logo: 'https://media.api-sports.io/football/teams/197.png' },
@@ -47,22 +47,22 @@ const many = n => Array.from({ length: n }, (_, i) => {
 // A Value win: the dark card, its chance in the site's words and said as a long shot, the typical price, the score
 // between the crests and what happened. No bookmaker is named.
 const value = wins.homeWinsCard(CAMBUUR, h);
-assert.match(value, /<article class="hw-card is-value" role="img" aria-label="Value pick, Cambuur 2, PSV Eindhoven 5: Over 5\.5 goals, a long shot, about 1 in 4, typical price 4\.10\. It came in\.">/);
+assert.match(value, /<article class="hw-card is-value" role="img" aria-label="Value pick, Cambuur 2, PSV Eindhoven 5: Over 5\.5 goals, a long shot, 23% chance, typical price 4\.10\. It came in\.">/);
 assert.match(value, /Value pick · Cambuur v PSV Eindhoven/);
 assert.match(value, /<span data-fit>Goals<\/span>/);
 assert.match(value, /<mark>Over 5\.5<\/mark>/, 'the line is marked; the market word says what it counts');
 assert.match(value, /<b>2–5<\/b>/);
 assert.match(value, /<p class="hw-happened">7 goals<\/p>/);
-assert.match(value, /<b>about 1 in 4<\/b><span>chance: a long shot<\/span>/);
+assert.match(value, /<b>23%<\/b><span>chance: a long shot<\/span>/);
 assert.match(value, /<b>4\.10<\/b><span>typical price<\/span>/);
 assert.match(value, /Came in · Sun 8 Nov<\/span><span>Eredivisie<\/span>/);
 assert.match(value, /src="https:\/\/media\.api-sports\.io\/football\/teams\/420\.png" alt=""/);
 // A Most likely win: the light card, with the site's market name and an empty line where nothing extra is said.
 const likely = wins.homeWinsCard(OSASUNA, h);
-assert.match(likely, /<article class="hw-card" role="img" aria-label="Most likely pick, Osasuna 1, Athletic Club 1: Osasuna \+0\.5, about 1 in 2, typical price 1\.82\. It came in\.">/);
+assert.match(likely, /<article class="hw-card" role="img" aria-label="Most likely pick, Osasuna 1, Athletic Club 1: Osasuna \+0\.5, 53% chance, typical price 1\.82\. It came in\.">/);
 assert.match(likely, /<span data-fit>Handicap<\/span>/);
 assert.match(likely, /<mark>Osasuna \+0\.5<\/mark>/);
-assert.match(likely, /<b>about 1 in 2<\/b><span>chance<\/span>/);
+assert.match(likely, /<b>53%<\/b><span>chance<\/span>/);
 assert.match(likely, /<p class="hw-happened"><\/p>/);
 assert.match(likely, /Came in · Sat 7 Nov<\/span><span>La Liga<\/span>/);
 // Both teams to score marks Yes or No under the market's name.
@@ -103,8 +103,8 @@ assert.equal(wins.homeWinsAbout(1.2), 'about 1');
 // The record beside the reel: both lists, losses counted. Most likely says its chance and what happened; Value, with
 // ten picks, gives counts only.
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: RECORD }, h),
-  'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>353 Most likely picks</b> and said about 2 in 3 would'
-  + ' come in (69%). <b>248 did</b> (70%). It made <b>10 Value picks</b> and expected about 4 or 5 to win.'
+  'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>353 Most likely picks</b> and expected about 243 or 244'
+  + ' to come in. <b>248 did</b>. It made <b>10 Value picks</b> and expected about 4 or 5 to win.'
   + ' <b>3 did</b>, and 2 were void (stake back).');
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ ...RECORD[1], void: 1 }] }, h),
   'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>10 Value picks</b> and expected about 4 or 5 to win.'
@@ -112,6 +112,9 @@ assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ ...RECORD[1], void: 1 
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ ...RECORD[1], picks: 1, won: 1, void: 0, expected_wins: 0.6 }] }, h),
   'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>1 Value pick</b> and expected about 1 to win. <b>1 did</b>.');
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [] }, h), '');
+// A record without its expected count works it out from the chance it said (D157).
+assert.match(wins.homeWinsRecord({ week: WEEK, record: [{ list: 'most_likely', picks: 10, won: 7, said: 0.65 }] }, h),
+  /<b>10 Most likely picks<\/b> and expected about 6 or 7 to come in\. <b>7 did<\/b>\.$/);
 // A list with no graded picks that week comes back with picks 0 and said null (backend, 12 Nov): it is left out.
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ list: 'most_likely', picks: 0, won: 0, lost: 0, void: 0, said: null,
   expected_wins: 0, happened: null }, RECORD[1]] }, h),
@@ -193,7 +196,7 @@ assert.doesNotMatch(section, /aria-pressed/);
 assert.match(section, /18\+/);
 assert.match(section, /href="https:\/\/www\.gamcare\.org\.uk\/get-support\/"/);
 assert.match(page, /<link rel="stylesheet" href="\/static\/home-wins\.css\?v=wins-20261113a">/);
-assert.match(page, /<script src="\/static\/home-wins\.js\?v=wins-20261114a"><\/script>/);
+assert.match(page, /<script src="\/static\/home-wins\.js\?v=wins-20261217a"><\/script>/);
 // On a wide screen the heading sits in the middle of the record beside it (owner, 13 Nov: "lets do middle").
 const css = fs.readFileSync(path.join(STATIC, 'home-wins.css'), 'utf8');
 assert.match(css, /\.hw-head \{[^}]*align-items: center;/);

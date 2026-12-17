@@ -6248,3 +6248,10 @@ tasks: chances, the "i", verdicts and rows, the home page). The home page was sh
   matches · 12 matches, win odds 1.85–1.99" and "Similar Premier League matches · 40 matches, closest home and away
   odds"; the sheet reads "This bet won 10 times out of 12". The Fixtures tab uses the same map. Tags
   `plain-20261217c` (app.js, fixtures-tab.js, style.css). 28 JS test files pass; suite 3,842 passed, 5 skipped.
+- Task 4 done: the home page's example cards read "61% / 70% / 51%" with "chance" under each (the corners card's run
+  too: 92%, 82%, 70%…), the reel's cards "54%" (a long shot keeps "chance: a long shot"), and the week's record counts
+  picks: "made 255 Most likely picks and expected about 176 to come in. 179 did." (from `expected_wins`, or `said ×
+  picks` when it is missing). `chanceWords` is gone from the site; `landing-preview/` (not served) is left as it is.
+  Tags `plain-20261217d` (app.js), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js). 28 JS test files
+  pass; suite 3,842 passed, 5 skipped. Ready to merge: no migration, no `.env` line; the website restarts with the
+  release.

@@ -1,7 +1,7 @@
 /* The home page's wins reel (D101): last week's picks that came in, from both lists, gliding right to left under
    "Useful before you decide", with the honest record of every pick beside them. The feed is home_wins.v1
    (GET /api/home/wins); the section stays hidden until it arrives. Chances are said with the board's own
-   chanceWords, markets with its RECS_MARKETS and leagues with its names (app.js). */
+   chancePercent, markets with its RECS_MARKETS and leagues with its names (app.js). */
 const HOME_WINS_SPEED = 28;   // pixels a second, on any screen
 const HOME_WINS_MIN = 6;      // fewer wins and the section stays hidden: a short list looped would look like more
 const HOME_WINS_FILL = 12;    // a set holds at least this many cards, so it is wider than any screen
@@ -34,8 +34,8 @@ function homeWinsAbout(x) {
   return n % 1 === 0.5 ? `about ${Math.floor(n)} or ${Math.ceil(n)}` : `about ${Math.round(n)}`;
 }
 
-// The record beside the reel: every pick of the week from both lists, losses included. Most likely gives its chance
-// and what happened; Value, with few picks, gives counts.
+// The record beside the reel: every pick of the week from both lists, losses included, in counts (D157): how many
+// were expected to come in and how many did.
 function homeWinsRecord(data, h) {
   const list = name => (data.record || []).find(r => r.list === name && r.picks > 0);
   const ml = list('most_likely');
@@ -43,8 +43,9 @@ function homeWinsRecord(data, h) {
   const picks = (n, name) => `<b>${Number(n)} ${name} pick${n === 1 ? '' : 's'}</b>`;
   const said = [];
   if (ml) {
-    said.push(`made ${picks(ml.picks, 'Most likely')} and said ${h.words(ml.said)} would come in (${h.percent(ml.said)}).`
-      + ` <b>${Number(ml.won)} did</b> (${h.percent(ml.happened)}).`);
+    const expected = ml.expected_wins != null && Number.isFinite(Number(ml.expected_wins)) ? Number(ml.expected_wins) : Number(ml.said) * Number(ml.picks);
+    said.push(`made ${picks(ml.picks, 'Most likely')} and expected ${homeWinsAbout(expected)} to come in.`
+      + ` <b>${Number(ml.won)} did</b>.`);
   }
   if (va) {
     const voided = va.void ? `, and ${Number(va.void)} ${va.void === 1 ? 'was' : 'were'} void (stake back)` : '';
@@ -61,7 +62,7 @@ function homeWinsCard(w, h) {
   const p = w.pick;
   const list = HOME_WINS_LISTS[w.list];
   const longShot = p.chance < 0.25;
-  const chance = h.words(p.chance);
+  const chance = h.percent(p.chance);
   const price = Number(p.typical_price).toFixed(2);
   const score = `${Number(w.score.home)}–${Number(w.score.away)}`;
   // The market's name says what is counted, so the marked pick drops the unit; both teams to score marks Yes or No.
@@ -69,7 +70,7 @@ function homeWinsCard(w, h) {
   const day = new Date(f.kickoff).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }).replace(',', '');
   const crest = logo => `<span class="hw-crest">${logo ? `<img src="${h.esc(logo)}" alt="" decoding="async">` : ''}</span>`;
   const label = `${list} pick, ${f.home_team} ${Number(w.score.home)}, ${f.away_team} ${Number(w.score.away)}: ${p.label}, `
-    + `${longShot ? 'a long shot, ' : ''}${chance}, typical price ${price}. It came in.`;
+    + `${longShot ? 'a long shot, ' : ''}${chance} chance, typical price ${price}. It came in.`;
   return `<article class="hw-card${w.list === 'value' ? ' is-value' : ''}" role="img" aria-label="${h.esc(label)}">
     <div class="hw-body">
       <p class="hw-read">${list} pick · ${h.esc(f.home_team)} v ${h.esc(f.away_team)}</p>
@@ -144,7 +145,7 @@ const HOME_WINS_ICONS = {
 };
 
 function homeWinsShow(section, data) {
-  const h = { esc, words: chanceWords, percent: chancePercent, markets: RECS_MARKETS,
+  const h = { esc, percent: chancePercent, markets: RECS_MARKETS,
     leagueName: code => app.LEAGUES.find(l => l.id === code)?.name || code };
   const track = section.querySelector('.hw-track');
   section.querySelector('h2').textContent = `Picks that came in, ${homeWinsWeek(data.week)}`;

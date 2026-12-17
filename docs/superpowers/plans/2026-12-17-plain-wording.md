@@ -20,8 +20,8 @@ loads after `app.js` and uses the same helpers. The backend, the payloads and ev
 |---|---|---|---|---|
 | 1. Chances as "64% chance" | Done | 02b6063 | 0d2683f | 28 JS files pass |
 | 2. The "i" on the match page cards | Done | 4272f57 | 2285e81 | 28 JS files pass |
-| 3. Plain verdicts and row names | Done | f71cf5d | (this commit) | 28 JS files; suite 3,842 passed |
-| 4. The home page | In progress | | | |
+| 3. Plain verdicts and row names | Done | f71cf5d | 32d522f | 28 JS files; suite 3,842 passed |
+| 4. The home page | Done | c423010 | (this commit) | 28 JS files; suite 3,842 passed |
 
 ## Global Constraints
 

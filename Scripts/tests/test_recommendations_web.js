@@ -13,6 +13,7 @@ const h = Function('esc', source.slice(helpersStart, helpersEnd)
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 
+assert.ok(!source.includes('function chanceWords'), 'no fraction wording is left (D157)');
 // A chance is one figure with its name (D157): "64% chance", 1% to 99%; a long shot says so first.
 assert.equal(h.chanceText(0.64), '64% chance');
 assert.equal(h.chanceText(0.004), '1% chance');

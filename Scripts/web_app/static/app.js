@@ -102,21 +102,6 @@ function marketLabel(group) {
 const RECS_MARKETS = { moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners' };
 const RECS_UNITS = { goals: ' goals', corners: ' corners' };
 const RECS_TILE_MARKETS = new Set(['moneyline', 'btts']);
-const CHANCE_FRACTIONS = [[1, 10], [1, 8], [1, 6], [1, 5], [1, 4], [1, 3], [2, 5], [1, 2], [3, 5], [2, 3], [3, 4], [4, 5], [5, 6], [9, 10]];
-
-// A chance in words: the nearest plain fraction, or "1 in N" (and "N-1 in N") at the extremes.
-function chanceWords(p) {
-  const chance = Math.min(0.995, Math.max(0.005, Number(p) || 0));
-  if (chance < 0.1) return `about 1 in ${Math.round(1 / chance)}`;
-  if (chance > 0.9) {
-    const n = Math.round(1 / (1 - chance));
-    return `about ${n - 1} in ${n}`;
-  }
-  let best = CHANCE_FRACTIONS[0];
-  for (const f of CHANCE_FRACTIONS) if (Math.abs(f[0] / f[1] - chance) < Math.abs(best[0] / best[1] - chance)) best = f;
-  return `about ${best[0]} in ${best[1]}`;
-}
-
 function chancePercent(p) {
   return `${Math.min(99, Math.max(1, Math.round(Number(p) * 100)))}%`;
 }
