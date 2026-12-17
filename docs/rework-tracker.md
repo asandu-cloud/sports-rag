@@ -6264,3 +6264,25 @@ together, still each with the owner's OK on the release and on any switch change
 down first: the release tag and the switches it ran with. For the new markets and the fairest rule (D158) that is
 main a396c95, release fe89520 (`prod-2026-12-17-0100`) and `SPIX_BEST_BETS=likeliest`. The scorecard keeps running.
 CLAUDE.md's "The stage rule" section is replaced by "Releasing pick changes".
+
+**D158 — New markets and the fairest picks: design (17 Dec; owner; backend).** Design
+`docs/superpowers/specs/2026-12-17-new-markets-design.md`, waiting for the owner's approval before any code. Revert
+point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100`), `SPIX_BEST_BETS=likeliest`.
+- The owner's choices: every market looked at on 17 Dec joins the options except draw no bet ("that one I don't
+  want"): total cards, team goals, team corners, the corners handicap, first- and second-half goals, result and both
+  teams to score, the first-half handicap, team goals per half and the highest-scoring half. Double chance replaces the
+  ±0.5 handicap ("It's the same bet"); the other handicap lines stay. The fairest rule (D129) goes live over the wider
+  list. All in one release (D159).
+- Measured on phase 0's price table (1,165 matches, Oct–Dec): first-half goals 100% of matches, 9 bookmakers, 6.7%
+  kept; team goals 100%, 7, 7.1%; team corners 94%, 5, 8.6%; total cards 60%, 4, 6.9%. Double chance's bookmakers keep a
+  median 6.1% against 5.2% on the ±0.5 handicap (open point). Team cards, clean sheet and win to nil have 1–2
+  bookmakers and stay out.
+- Built behind a new `SPIX_NEW_MARKETS` (off): the read keeps the new bet ids from the odds call it already makes (no
+  extra requests), each priced by the bookmakers' consensus with no Spix projection; "Explore the match" shows them
+  with "More likely" (as cards, D61). The golden check stays unchanged with the switches off.
+- The ±0.5 handicap is 14% of Most likely's shadow picks and 18% of the fairest rule's (754 reads on the server), so
+  the swap changes real picks.
+- Beside it, no live change: an OddsPapi backfill from 1 Jan 2026 (their history starts there on every plan, per
+  their documentation; a Feb 2024 lookup found no fixture and used 1 of December's 250 requests), Priced like this for
+  the new markets, and a model bench fitted on football-data's 2012–2024 half-time, corners and cards results and judged
+  against the bookmakers on 2026.
