@@ -132,6 +132,14 @@ function recsChance(option) {
   return (longShot ? 'A long shot: ' : '') + chanceText(option.chance);
 }
 
+// The "i" beside a card's chance (D157): a button, and the line it opens under the chance, closed at first.
+function recsChanceInfo(chance, id) {
+  return {
+    button: `<button type="button" class="recs-info" data-recs-info="${id}" aria-expanded="false" aria-controls="${id}" aria-label="What this chance means">i</button>`,
+    text: `<p class="recs-info-text" id="${id}" hidden>This is the bookmakers' view, with their margin taken out. Out of 100 matches like this one, about ${chancePercent(chance).slice(0, -1)} would go this way.</p>`,
+  };
+}
+
 function recsPrice(value) {
   const price = Number(value);
   return value != null && Number.isFinite(price) ? price.toFixed(2) : '';
@@ -390,14 +398,18 @@ function renderRecommendations(f, view = {}) {
   const priced = recsPriced(block);
   const clock = priced ? recsClock(block.prices_as_of) : '';
   const story = renderRecsStory(block, f.home, f.away);
-  const cards = (block.most_likely || []).map((o, i) => `
+  const cards = (block.most_likely || []).map((o, i) => {
+    const info = recsChanceInfo(o.chance, `recsInfo-ml-${i}`);
+    return `
     <article class="recs-card">
       <span class="recs-label">${esc(recsMarketName(o.market))}</span>
       <h3 class="recs-pick">${esc(o.label)}</h3>
-      <p class="recs-chance"><span class="recs-words">${esc(recsChance(o))}</span></p>
+      <p class="recs-chance"><span class="recs-words">${esc(recsChance(o))}</span>${info.button}</p>
+      ${info.text}
       ${renderRecsPickNote(block, o, i)}
       <div class="recs-card-foot"><span class="recs-fig">${recsPrice(o.typical_price)}</span>${recsAddButton(`ml:${i}`, o, added(o))}</div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
   const mostLikely = `
     <section class="recs-section" aria-labelledby="recsMostLikely">
       <div class="recs-head">
@@ -411,12 +423,13 @@ function renderRecommendations(f, view = {}) {
   if (!priced) return story + mostLikely;
   const values = (block.value || []).map((item, i) => {
     const leg = recsValueLeg(item, block);
+    const info = leg.chance != null ? recsChanceInfo(leg.chance, `recsInfo-value-${i}`) : { button: '', text: '' };
     return `
       <article class="recs-value-card">
         <div class="recs-value-main">
           <span class="recs-label">${esc(recsMarketName(leg.market))}</span>
           <h3 class="recs-pick">${esc(leg.label)}</h3>
-          ${leg.chance != null ? `<p class="recs-value-chance">${esc(recsChance(leg))}</p>` : ''}
+          ${leg.chance != null ? `<p class="recs-value-chance">${esc(recsChance(leg))}${info.button}</p>${info.text}` : ''}
           ${leg.whole ? `<p class="recs-value-chance">Exactly ${esc(leg.line)}${esc(RECS_UNITS[leg.market])}: you get your stake back.</p>` : ''}
         </div>
         ${leg.worth != null ? `<div class="recs-value-worth"><span>Worth it at</span><span class="recs-fig">${recsPrice(leg.worth)} or better</span></div>` : ''}
@@ -3478,7 +3491,13 @@ const appModule = {
       const step = event.target.closest('[data-recs-step]');
       const add = event.target.closest('[data-recs-add]');
       const evidence = event.target.closest('[data-recs-evidence]');
-      if (tab) {
+      const info = event.target.closest('[data-recs-info]');
+      if (info) {
+        // The "i" opens and closes its line in place, with no repaint.
+        const line = document.getElementById(info.dataset.recsInfo);
+        if (line) line.hidden = !line.hidden;
+        info.setAttribute('aria-expanded', String(!!line && !line.hidden));
+      } else if (tab) {
         this._recsView(match).open = tab.dataset.recsTab;
         this._paintRecommendations(match);
       } else if (step && !step.disabled) this._recsStep(match, Number(step.dataset.recsStep));

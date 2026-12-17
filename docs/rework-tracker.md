@@ -6237,3 +6237,7 @@ tasks: chances, the "i", verdicts and rows, the home page). The home page was sh
 - Task 1 done: chances read "64% chance" on the match page, Explore the match, the board, the Live tab, the slip
   (one figure: "Chance both land 48%"), the Fixtures tab and the Research Assistant; a long shot reads "A long shot: 17%
   chance". Tags `plain-20261217a` (app.js, fixtures-tab.js, style.css). 28 JS test files pass.
+- Task 2 done: an "i" beside the chance on the match page's Most likely and Value cards opens one line inside the card
+  ("This is the bookmakers' view, with their margin taken out. Out of 100 matches like this one, about 73 would go this
+  way.") and closes on a second tap; a real button with `aria-expanded`. Not on the board, Explore, the slip or other
+  tabs. Tags `plain-20261217b` (app.js, style.css). 28 JS test files pass.

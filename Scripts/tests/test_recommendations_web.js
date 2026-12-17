@@ -58,6 +58,14 @@ assert.match(page, /Most likely/);
 assert.match(page, /Prices as of \d\d:\d\d/);
 assert.match(text(page), /Under 11\.5 corners 72% chance/);
 assert.doesNotMatch(page, /about \d+ in \d+|recs-pct/);
+// The "i" (D157): on each Most likely and Value card, a button that opens one line on where the chance comes from.
+assert.match(page, /<button type="button" class="recs-info" data-recs-info="recsInfo-ml-0" aria-expanded="false" aria-controls="recsInfo-ml-0" aria-label="What this chance means">i<\/button>/);
+assert.match(page, /<p class="recs-info-text" id="recsInfo-ml-1" hidden>This is the bookmakers' view, with their margin taken out\. Out of 100 matches like this one, about 67 would go this way\.<\/p>/);
+assert.match(page, /id="recsInfo-value-0" hidden>[^<]*about 48 would go this way/);
+assert.equal(count(page, 'class="recs-info"'), block.most_likely.length + block.value.length);
+assert.equal(new Set(page.match(/id="recsInfo-[a-z]+-\d+"/g)).size, block.most_likely.length + block.value.length, 'one id per card');
+assert.doesNotMatch(h.renderRecsBoardCard(fixture, '', ''), /recs-info/, 'no i on the board');
+assert.doesNotMatch(h.renderMarketExplorer(fixture, { open: 'goals' }), /recs-info/, 'no i in Explore');
 assert.match(page, />1\.32</);
 assert.match(page, /Spix expects about 8\.7 corners\./);
 assert.ok(count(page, 'data-recs-add=') >= 4, 'every pick has an Add button');
@@ -66,7 +74,8 @@ assert.ok(count(page, 'data-recs-add=') >= 4, 'every pick has an Add button');
 assert.match(text(page), /Over 10 corners/);
 assert.match(text(page), /Worth it at 2\.10 or better/);
 assert.match(text(page), /Exactly 10 corners: you get your stake back\./);
-assert.doesNotMatch(page, /bookmaker/i);
+// Only the "i" line (D157, owner) names the bookmakers.
+assert.doesNotMatch(page.replace(/<p class="recs-info-text"[^>]*>[^<]*<\/p>/g, ''), /bookmaker/i);
 assert.deepEqual(h.recsValueLeg(block.value[0], block),
   { market: 'corners', side: 'over', line: 10, label: 'Over 10 corners', chance: 0.484, worth: 2.1, whole: true });
 

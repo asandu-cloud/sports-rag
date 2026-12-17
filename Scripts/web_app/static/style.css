@@ -1243,6 +1243,19 @@ button.fixture-teams:hover { color: var(--accent-l); }
 }
 .recs-chance { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .recs-words { font-weight: 600; }
+/* The "i" beside a card's chance (D157): small and quiet until used; its line opens inside the card. */
+.recs-chance { justify-content: flex-start; align-items: center; }
+.recs-info {
+  position: relative; flex: none; display: inline-grid; place-items: center;
+  width: 20px; height: 20px; margin-left: 6px; padding: 0;
+  border: 1px solid var(--border); border-radius: 50%; background: none;
+  color: var(--text2); font: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer;
+  vertical-align: middle;
+}
+.recs-info::before { content: ''; position: absolute; inset: -12px; }
+.recs-info:hover, .recs-info[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.recs-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.recs-info-text { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface2); color: var(--text2); font-size: 14px; line-height: 1.45; }
 .recs-why { margin: 0; flex: 1; color: var(--text2); font-size: 14px; }
 .recs-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
