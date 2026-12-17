@@ -11,7 +11,7 @@ const helpersStart = source.indexOf('// ----- Pure render helpers');
 const helpersEnd = source.indexOf('// ----- End of pure render helpers -----');
 assert.ok(helpersStart >= 0 && helpersEnd > helpersStart);
 const h = Function('esc', source.slice(helpersStart, helpersEnd)
-  + 'return { renderRecommendations, renderRecsBoardCard, renderRecsStory, renderEvidenceSheet };')(esc);
+  + 'return { renderRecommendations, renderRecsBoardCard, renderRecsStory, renderEvidenceSheet, plainVerdict };')(esc);
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 
@@ -120,18 +120,37 @@ const cup = h.renderRecommendations(fixture({ ...plain, story }));
 assert.equal(count(cup, 'class="recs-story"'), 1);
 assert.equal(cup.replace(storyHtml, ''), before);
 
+// The backend's verdicts in plain words (D157); a sentence the map does not know shows as it comes.
+assert.equal(h.plainVerdict('All three groups agree.'), 'Past matches back this bet.');
+assert.equal(h.plainVerdict('Both groups agree.'), 'Past matches back this bet.');
+assert.equal(h.plainVerdict('Two of the three groups agree.'), 'Most past matches back this bet.');
+assert.equal(h.plainVerdict('Only one group clearly agrees.'), 'Some past matches back this bet.');
+assert.equal(h.plainVerdict('The groups are split.'), 'Past matches point both ways.');
+assert.equal(h.plainVerdict("The groups don't settle it."), "Past matches don't settle it.");
+assert.equal(h.plainVerdict('All three groups lean against it.'), 'Past matches went against this bet.');
+assert.equal(h.plainVerdict('Both groups lean against it.'), 'Past matches went against this bet.');
+assert.equal(h.plainVerdict('Two of the three groups lean against it.'), 'Most past matches went against this bet.');
+assert.equal(h.plainVerdict('In line with the price.'), 'In line with the price.');
+assert.equal(h.plainVerdict(''), '');
+
 // With the evidence: the story first, then each pick's verdict, detail and rows instead of its "why".
-const after = h.renderRecommendations(fixture(full));
+const names = code => ({ EPL: 'Premier League', Championship: 'Championship' })[code] || code;
+const after = h.renderRecommendations(fixture(full), { leagueName: names });
 assert.ok(after.indexOf('class="recs-story"') < after.indexOf('id="recsMostLikely"'));
 assert.equal(count(after, 'class="recs-why"'), 0);
 assert.equal(count(after, 'class="recs-verdict"'), 3);
 assert.equal(count(after, 'class="recs-detail"'), 2, 'an empty detail is left out');
 assert.equal(count(after, 'data-recs-evidence='), 8);
 const first = after.slice(after.indexOf('<article class="recs-card">'), after.indexOf('</article>'));
-assert.match(text(first), /^Handicap Brentford \+1\.5 82% chance i This is the bookmakers' view, with their margin taken out\. Out of 100 matches like this one, about 82 would go this way\. All three groups agree\. Brentford won 4, drew 1 and lost 7 of their 12 matches at similar odds\. Past matches at similar odds Won/);
-assert.match(text(first), /Brighton's 3 win odds 1\.85–1\.99 3 of 3 Brentford's 2 win odds 3\.40–4\.21 2 of 2 2 league matches closest home and away odds 1 of 2/);
-assert.match(first, /data-recs-evidence="0:home"[^>]*aria-label="Brighton's 3: 3 of 3\. See the matches"/);
+assert.match(text(first), /^Handicap Brentford \+1\.5 82% chance i This is the bookmakers' view, with their margin taken out\. Out of 100 matches like this one, about 82 would go this way\. Past matches back this bet\. Brentford won 4, drew 1 and lost 7 of their 12 matches at similar odds\. Past matches at similar odds Won/);
+assert.match(text(first), /Brighton's past matches 3 matches, win odds 1\.85–1\.99 3 of 3 Brentford's past matches 2 matches, win odds 3\.40–4\.21 2 of 2 Similar Premier League matches 2 matches, closest home and away odds 1 of 2/);
+assert.match(text(after), /Most past matches back this bet\..*Past matches point both ways\./);
+assert.doesNotMatch(text(after), /groups? (agree|are split)|league matches closest/);
+// Without a league name the row still reads.
+assert.match(text(h.renderRecommendations(fixture(full))), /Similar EPL matches 2 matches/);
+assert.match(first, /data-recs-evidence="0:home"[^>]*aria-label="Brighton's past matches: 3 of 3\. See the matches"/);
 assert.match(first, /data-recs-evidence="0:league"/);
+assert.match(first, /<span>3 matches, <span class="recs-ev-odds">win odds 1\.85–1\.99<\/span><\/span>/, 'the odds range stays on one line');
 assert.match(first, /aria-haspopup="dialog"/);
 assert.match(first, /<i style="width:50\.0%"><\/i>/);
 assert.match(first, /<span class="recs-fig">1\.18<\/span>/);
@@ -139,11 +158,10 @@ assert.match(first, /<span class="recs-fig">1\.18<\/span>/);
 assert.equal(after.slice(after.indexOf('id="recsValue"')), before.slice(before.indexOf('id="recsValue"')));
 
 // The sheet: the matches behind one row, from the group's side.
-const names = code => ({ EPL: 'Premier League', Championship: 'Championship' })[code] || code;
 const home = h.renderEvidenceSheet(fixture(full), '0:home', { leagueName: names });
-assert.match(text(home), /^Evidence for Brentford \+1\.5 Brighton's 3 matches priced like this/);
+assert.match(text(home), /^Evidence for Brentford \+1\.5 Brighton's past matches at similar odds/);
 assert.match(text(home), /League matches since August 2024\. Brighton's win odds in these matches ran from 1\.85 to 1\.99\. Before this match they were 1\.92\./);
-assert.match(home, /<b>3 of 3<\/b>: Brighton did not win by more than 1\./);
+assert.match(home, /This bet won <b>3 times out of 3<\/b>: Brighton did not win by more than 1\./);
 // The last column asks whether the pick won: the pick in full on wider screens, "Won?" on phones.
 assert.match(text(home), /Date Match Win odds Score Brentford \+1\.5\? Won\?/);
 assert.match(home, /<span class="recs-sheet-ask">Brentford \+1\.5\?<\/span><span class="recs-sheet-ask-short">Won\?<\/span>/);
@@ -162,7 +180,8 @@ assert.match(text(away), /Before this match they were 3\.75\./);
 assert.match(text(away), /at Liverpool 24 May 2026 · 2025\/26 3\.73 D 1–1 Yes/);
 assert.match(text(away), /at Manchester United 27 Apr 2026 · 2025\/26 3\.84 L 1–2 Yes/);
 const league = h.renderEvidenceSheet(fixture(full), '0:league', { leagueName: names });
-assert.match(text(league), /The 2 league matches priced like this/);
+assert.match(text(league), /Similar Premier League matches at similar odds/);
+assert.match(league, /This bet won <b>1 time out of 2<\/b>/);
 assert.match(text(league), /Premier League since August 2024: the matches whose home and away odds were closest to this match's 1\.92 and 3\.75\./);
 assert.match(text(league), /Date Match Home \/ away Score/);
 assert.match(text(league), /31 Oct 2026 2026\/27 Chelsea v Manchester United 31 Oct 2026 · 2026\/27 2\.00 \/ 3\.61 2–0 No/);

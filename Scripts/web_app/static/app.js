@@ -126,6 +126,24 @@ function chanceText(p) {
   return `${chancePercent(p)} chance`;
 }
 
+// The backend's verdict on a pick's past matches, in plain words (D157). A sentence not listed shows as it comes.
+const PLAIN_VERDICTS = {
+  'All three groups agree.': 'Past matches back this bet.',
+  'Both groups agree.': 'Past matches back this bet.',
+  'Two of the three groups agree.': 'Most past matches back this bet.',
+  'All three groups lean against it.': 'Past matches went against this bet.',
+  'Both groups lean against it.': 'Past matches went against this bet.',
+  'Two of the three groups lean against it.': 'Most past matches went against this bet.',
+  'Only one group clearly agrees.': 'Some past matches back this bet.',
+  'The groups are split.': 'Past matches point both ways.',
+  "The groups don't settle it.": "Past matches don't settle it.",
+};
+
+function plainVerdict(sentence) {
+  const text = String(sentence ?? '');
+  return Object.prototype.hasOwnProperty.call(PLAIN_VERDICTS, text) ? PLAIN_VERDICTS[text] : text;
+}
+
 // A long shot says so once, before the chance.
 function recsChance(option) {
   const longShot = typeof option.long_shot === 'boolean' ? option.long_shot : option.chance < 0.25;
@@ -290,28 +308,36 @@ function recsPickEvidence(block, item) {
   return { verdict: String(own.verdict), detail: typeof own.detail === 'string' ? own.detail : '', rows };
 }
 
-function recsEvidenceRow(index, row) {
+// A row's name says whose matches they are (D157): "Brighton's past matches", "Similar Premier League matches".
+function recsEvidenceName(row, league) {
   const team = row.group.team;
-  const name = team ? `${team}'s ${row.of}` : `${row.of} league matches`;
-  const sub = team ? `win odds ${recsPrice(row.group.price_from)}–${recsPrice(row.group.price_to)}` : 'closest home and away odds';
+  return team ? `${team}'s past matches` : `Similar ${league ? `${league} ` : 'league '}matches`;
+}
+
+function recsEvidenceRow(index, row, league) {
+  const team = row.group.team;
+  const name = recsEvidenceName(row, league);
+  // The odds range keeps to one line, so a narrow card breaks after the count instead.
+  const sub = `${row.of} ${row.of === 1 ? 'match' : 'matches'}, ${team ? `<span class="recs-ev-odds">win odds ${recsPrice(row.group.price_from)}–${recsPrice(row.group.price_to)}</span>` : 'closest home and away odds'}`;
   return `
         <button type="button" class="recs-ev-row" data-recs-evidence="${index}:${esc(row.key)}" aria-haspopup="dialog" aria-label="${esc(`${name}: ${row.won} of ${row.of}. See the matches`)}">
-          <span class="recs-ev-name"><b>${esc(name)}</b><span>${esc(sub)}</span></span>
+          <span class="recs-ev-name"><b>${esc(name)}</b><span>${sub}</span></span>
           <span class="recs-ev-count"><b>${row.won}</b> of ${row.of} ${ICONS.chevron}</span>
           <span class="recs-ev-bar" aria-hidden="true"><i style="width:${(100 * row.won / row.of).toFixed(1)}%"></i></span>
         </button>`;
 }
 
 // The verdict and detail, then the rows; a pick without evidence keeps its "why" line.
-function renderRecsPickNote(block, item, index) {
+function renderRecsPickNote(block, item, index, leagueName = code => code) {
   const evidence = recsPickEvidence(block, item);
   if (!evidence) return item.why ? `<p class="recs-why">${esc(item.why)}</p>` : '<p class="recs-why"></p>';
+  const league = block.evidence.competition ? leagueName(block.evidence.competition) : '';
   return `<div class="recs-evidence-note">
-        <p class="recs-verdict">${esc(evidence.verdict)}</p>
+        <p class="recs-verdict">${esc(plainVerdict(evidence.verdict))}</p>
         ${evidence.detail ? `<p class="recs-detail">${esc(evidence.detail)}</p>` : ''}
       </div>
       <div class="recs-ev">
-        <p class="recs-ev-head"><span class="recs-ev-cap">Past matches at similar odds</span><span class="recs-ev-cap">Won</span></p>${evidence.rows.map(row => recsEvidenceRow(index, row)).join('')}
+        <p class="recs-ev-head"><span class="recs-ev-cap">Past matches at similar odds</span><span class="recs-ev-cap">Won</span></p>${evidence.rows.map(row => recsEvidenceRow(index, row, league)).join('')}
       </div>`;
 }
 
@@ -327,7 +353,7 @@ function renderEvidenceSheet(f, ref, options = {}) {
   const { team, matches } = row.group;
   const tonight = shared.tonight || {};
   const since = /^\d{4}-\d{2}-\d{2}$/.test(String(shared.since)) ? ` since ${EVIDENCE_SINCE.format(new Date(`${shared.since}T12:00:00Z`))}` : '';
-  const title = team ? `${team}'s ${row.of} matches priced like this` : `The ${row.of} league matches priced like this`;
+  const title = `${recsEvidenceName(row, shared.competition ? leagueName(shared.competition) : '')} at similar odds`;
   const about = team
     ? `League matches${since}. ${team}'s win odds in these matches ran from ${recsPrice(row.group.price_from)} to ${recsPrice(row.group.price_to)}. Before this match they were ${recsPrice(tonight[row.key])}.`
     : `${leagueName(shared.competition)}${since}: the matches whose home and away odds were closest to this match's ${recsPrice(tonight.home)} and ${recsPrice(tonight.away)}.`;
@@ -359,7 +385,7 @@ function renderEvidenceSheet(f, ref, options = {}) {
       <button type="button" class="recs-sheet-close" data-recs-sheet-close aria-label="Close">${ICONS.close}</button>
     </div>
     <p>${esc(about)}</p>
-    <p class="recs-sheet-tally"><b>${row.won} of ${row.of}</b>${row.means ? `: ${esc(row.means)}.` : '.'}</p>
+    <p class="recs-sheet-tally">This bet won <b>${row.won} ${row.won === 1 ? 'time' : 'times'} out of ${row.of}</b>${row.means ? `: ${esc(row.means)}.` : '.'}</p>
     <div class="recs-sheet-table"><table>
       <thead><tr><th class="recs-sheet-date">Date</th><th>Match</th><th class="r">${team ? 'Win odds' : 'Home / away'}</th><th class="r">${valueHead}</th><th><span class="recs-sheet-ask">${esc(String(item.label || '').replace(/ (corners|goals)$/, ''))}?</span><span class="recs-sheet-ask-short">Won?</span></th></tr></thead>
       <tbody>${rows}</tbody>
@@ -406,7 +432,7 @@ function renderRecommendations(f, view = {}) {
       <h3 class="recs-pick">${esc(o.label)}</h3>
       <p class="recs-chance"><span class="recs-words">${esc(recsChance(o))}</span>${info.button}</p>
       ${info.text}
-      ${renderRecsPickNote(block, o, i)}
+      ${renderRecsPickNote(block, o, i, view.leagueName)}
       <div class="recs-card-foot"><span class="recs-fig">${recsPrice(o.typical_price)}</span>${recsAddButton(`ml:${i}`, o, added(o))}</div>
     </article>`;
   }).join('');
@@ -3538,7 +3564,8 @@ const appModule = {
       : null;
     const focusValue = focusKey ? active.dataset[focusKey] : null;
     const view = { ...this._recsView(f), added: leg => slip.legs.some(l => l.key === this._recsSlipKey(f, leg)) };
-    host.innerHTML = renderRecommendations(f, view) + renderMarketExplorer(f, view);
+    host.innerHTML = renderRecommendations(f, { ...view, leagueName: code => this.LEAGUES.find(l => l.id === code)?.name || code })
+      + renderMarketExplorer(f, view);
     if (!focusKey) return;
     const attr = focusKey.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
     const target = [...host.querySelectorAll(`[data-${attr}]`)].find(el => el.dataset[focusKey] === focusValue && !el.disabled)

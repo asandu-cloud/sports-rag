@@ -6241,3 +6241,10 @@ tasks: chances, the "i", verdicts and rows, the home page). The home page was sh
   ("This is the bookmakers' view, with their margin taken out. Out of 100 matches like this one, about 73 would go this
   way.") and closes on a second tap; a real button with `aria-expanded`. Not on the board, Explore, the slip or other
   tabs. Tags `plain-20261217b` (app.js, style.css). 28 JS test files pass.
+- Task 3 done: the frontend shows the backend's verdicts in plain words ("Past matches back this bet.", "Most past
+  matches back this bet.", "Some past matches back this bet.", "Past matches point both ways.", "Past matches don't
+  settle it.", and for the three "lean against" sentences the design missed, "Past matches went against this bet." and
+  "Most past matches went against this bet."); an unknown sentence shows as it comes. Rows read "Brighton's past
+  matches · 12 matches, win odds 1.85–1.99" and "Similar Premier League matches · 40 matches, closest home and away
+  odds"; the sheet reads "This bet won 10 times out of 12". The Fixtures tab uses the same map. Tags
+  `plain-20261217c` (app.js, fixtures-tab.js, style.css). 28 JS test files pass; suite 3,842 passed, 5 skipped.

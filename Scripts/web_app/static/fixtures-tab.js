@@ -330,7 +330,7 @@ function fxRead(detail, research, added, { follow = true } = {}) {
   if (fxNum(r.cards_expected)) facts.push(['Cards expected', r.cards_expected.toFixed(1), research?.referee?.name ? `referee ${fxEsc(research.referee.name)}` : 'across both teams']);
   const picks = (detail.picks || []).map((p, i) => {
     const on = added.has(i);
-    const line = [fxNum(p.chance) ? chanceText(p.chance) : '', fxEsc(p.verdict || '')].filter(Boolean).join(' · ');
+    const line = [fxNum(p.chance) ? chanceText(p.chance) : '', fxEsc(plainVerdict(p.verdict))].filter(Boolean).join(' · ');
     return `<div class="fx-prow2"><span class="nm">${fxEsc(p.label)}<small>${line}</small></span><span class="pr">${fxPrice(p.price_shown)}</span><button type="button" class="fx-add${on ? ' on' : ''}" data-fx-add="${i}" aria-pressed="${on}">${on ? 'Added ✓' : 'Add'}</button></div>`;
   }).join('');
   const note = added.size ? `<p class="fx-slipnote">${added.size} in your slip.${follow ? ' Switch on "Follow these legs" there to follow them as they are decided.' : ''}</p>` : '';
