@@ -27,8 +27,8 @@ for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant
 }
 assert.doesNotMatch(html, /app-home/);
 assert.match(html, /id="slipToggle"[^>]*>\s*<span class="slip-toggle-label">Bet slip<\/span>\s*<span class="slip-toggle-count" id="slipToggleCount">0<\/span>/);
-assert.match(html, /\/static\/style\.css\?v=hdr-20261214a/);
-assert.match(html, /\/static\/app\.js\?v=hdr-\d{8}[a-z]/);
+assert.match(html, /\/static\/style\.css\?v=plain-20261217c/);
+assert.match(html, /\/static\/app\.js\?v=[a-z]+-\d{8}[a-z]/);
 console.log('header markup: ok');
 
 // From 820 px, the app only: the row adds its height to the fixed header; open section in ink over the cobalt bar;

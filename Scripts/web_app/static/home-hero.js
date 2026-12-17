@@ -1,7 +1,7 @@
 /* The home page's first section (D98, D100). The corners pack runs by itself through the real lines of one saved
    Match Read (Brighton v Brentford, Sun 8 Nov 2026, prices as of 13:56 UK): each line's chance of going over and its
-   typical price, then back to Spix's pick, held for a rest before the next run. Chances are said with the board's
-   own chanceWords (app.js). */
+   typical price, then back to Spix's pick, held for a rest before the next run. Chances are the board's own
+   percentages (chancePercent, app.js; D157). */
 const HOME_HERO_LINES = [[6.5, 0.915, 1.07], [7.5, 0.815, 1.19], [8.5, 0.704, 1.36], [9.5, 0.577, 1.65],
   [10.5, 0.45, 2.07], [11.5, 0.327, 2.67]];
 const HOME_HERO_PICK = 8.5;
@@ -58,7 +58,7 @@ if (typeof document !== 'undefined') {
   // It runs only while the card is on screen, the tab is open and no pointer rests on it; reduced motion keeps the pick.
   if (pack && !still && 'IntersectionObserver' in window) {
     const loop = homeHeroLoop({ pack, pick: document.getElementById('hh-cornersPick'),
-      chance: document.getElementById('hh-cornersChance'), price: document.getElementById('hh-cornersPrice') }, chanceWords);
+      chance: document.getElementById('hh-cornersChance'), price: document.getElementById('hh-cornersPrice') }, chancePercent);
     let inView = false;
     let held = false;
     const sync = () => (inView && !held && !document.hidden ? loop.start(2500) : loop.stop());

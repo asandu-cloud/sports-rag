@@ -62,8 +62,8 @@ const card = h.renderBeforeKickoffCard({ time: '22:00', home: 'Celtic', away: 'B
 const words = text(card);
 assert.match(words, /22:00 Live/);
 assert.match(words, /Celtic v Beşiktaş/);
-assert.match(words, /Most likely, before kickoff Over 8\.5 corners about 3 in 4 · 72%/);
-assert.match(words, /Value, before kickoff Over 2\.5 goals about 3 in 5 · 62%/);
+assert.match(words, /Most likely, before kickoff Over 8\.5 corners 72% chance/);
+assert.match(words, /Value, before kickoff Over 2\.5 goals 62% chance/);
 assert.match(words, /Last checked at \d\d:\d\d, before kickoff\./);
 for (const banned of ['1.71', '1.65', 'Worth it', 'data-recs-add', '<button', 'href=', 'Add', 'View match', 'Hit', 'Miss'])
   assert.ok(!card.includes(banned), `the card must not carry ${banned}`);

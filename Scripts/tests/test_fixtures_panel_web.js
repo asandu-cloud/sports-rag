@@ -9,9 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const STATIC = path.join(__dirname, '../web_app/static');
 const app = fs.readFileSync(path.join(STATIC, 'app.js'), 'utf8');
-// chanceWords lives in app.js, which loads first on the page.
-const words = app.slice(app.indexOf('const CHANCE_FRACTIONS'), app.indexOf('function chancePercent'));
-assert.ok(words.includes('function chanceWords'));
+// The chance and verdict wording lives in app.js, which loads first on the page.
+const words = app.slice(app.indexOf('function chancePercent'), app.indexOf('// A long shot says so once'));
+assert.ok(words.includes('function chanceText'));
 const source = fs.readFileSync(path.join(STATIC, 'fixtures-tab.js'), 'utf8');
 const load = spixLineups => Function('spixLineups', words + source
   + 'return { fxTabs, fxWhy, fxSummary, fxRead, fxPanel, fxShort, fxStats, fxMove, fxPrices, fxSpark, fxForm, fxH2H, FX_TAB_BODIES };')(spixLineups);
@@ -77,6 +77,8 @@ assert.match(summary, /Lost Under 11\.5 corners 13 corners/);
 assert.match(summary, /Won Over 2\.5 goals 3 goals/);
 assert.match(summary, /Won Crystal Palace \+1\.5 Palace lost by 1/);
 assert.match(summary, /2 of 3 won/);
+assert.match(summary, /\d+% chance before kickoff/);
+assert.doesNotMatch(summary, /about \d+ in \d+/);
 assert.match(summary, /Thomas Kirk 4\.4 cards a match in 7; league 4\.2/);
 assert.match(summary, /Confirmed 19:16/);
 // After kickoff, line-ups that never came are left out rather than "not named yet".
@@ -96,10 +98,12 @@ const readHtml = fx.fxRead(spurs, spursResearch, new Set());
 const read = text(readHtml);
 assert.match(read, /Tottenham 55% Draw 25% Fulham 20%/);
 assert.match(read, /Goals expected 2\.7 Tottenham 1\.7, Fulham 1\.0/);
-assert.match(read, /Both teams score 50%/);
+assert.match(read, /Both teams score 50% chance Corners/);
 assert.match(read, /Corners expected 10\.7/);
 assert.match(read, /Cards expected 4\.1 referee Paul Tierney/);
-assert.match(read, /Under 12\.5 corners about 3 in 4 · 73% · Two of the three groups agree\. 1\.30 Add/);
+assert.match(read, /Under 12\.5 corners 73% chance · Most past matches back this bet\. 1\.30 Add/);
+assert.match(read, /Under 3\.5 goals 72% chance · Past matches back this bet\./);
+assert.doesNotMatch(read, /% chance · \d+%/);
 assert.equal((readHtml.match(/data-fx-add="\d"/g) || []).length, 3);
 assert.match(read, /Preliminary read, 08:53/);
 // The backend's read time has no zone and is UTC: a July read at 14:05 UTC is 15:05 in London.

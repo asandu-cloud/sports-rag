@@ -6216,3 +6216,42 @@ line yet.
   price table now takes the newest snapshot's kickoff (1 test; no match on the Mac copy changed). Suite 3,842
   passed, 5 skipped; golden "no changes across 54 fixtures". On the server, the four new refresh steps add about
   2 minutes to the first refresh (built from 6 Oct) and seconds after; the files grow about 2–2.5 GB a year.
+
+**D157 — Plain wording for chances and past-match verdicts (17 Dec; owner; frontend, D-number from the
+orchestrator).** Members said they don't understand chances written as fractions ("about 3 in 4") or the verdicts
+about "groups" ("Only one group clearly agrees"). The owner chose from the "Plain Wording" mockup
+(https://claude.ai/artifact/GYUm3ewYT9atEcbRPB821q, real Priced like this cards):
+- **Chances** read "64% chance" everywhere the fraction is shown today. On the match page's Most likely and Value
+  cards, an "i" explains where the chance comes from: "This is the bookmakers' view, with their margin taken out.
+  Out of 100 matches like this one, about 64 would go this way."
+- **Verdicts** say what past matches did ("Past matches back this bet.", "Past matches point both ways."), and rows
+  are named for their matches ("Brighton's past matches", "Similar Premier League matches"). The frontend maps the
+  backend's sentences, so the backend and the payloads are unchanged. The Priced like this (v2) wording is agreed with
+  the backend before its display is built.
+
+Design: `docs/superpowers/specs/2026-12-17-plain-wording-design.md`. Display only: no pick, number or `.env`
+change. The owner approved the design on 17 Dec. Plan: `docs/superpowers/plans/2026-12-17-plain-wording.md` (4
+tasks: chances, the "i", verdicts and rows, the home page). The home page was shown side by side in the same mockup
+(section 4); the owner approved it on 17 Dec, with the week's record line in counts ("expected about 176 to come in.
+179 did."), as the Value line already reads.
+- Task 1 done: chances read "64% chance" on the match page, Explore the match, the board, the Live tab, the slip
+  (one figure: "Chance both land 48%"), the Fixtures tab and the Research Assistant; a long shot reads "A long shot: 17%
+  chance". Tags `plain-20261217a` (app.js, fixtures-tab.js, style.css). 28 JS test files pass.
+- Task 2 done: an "i" beside the chance on the match page's Most likely and Value cards opens one line inside the card
+  ("This is the bookmakers' view, with their margin taken out. Out of 100 matches like this one, about 73 would go this
+  way.") and closes on a second tap; a real button with `aria-expanded`. Not on the board, Explore, the slip or other
+  tabs. Tags `plain-20261217b` (app.js, style.css). 28 JS test files pass.
+- Task 3 done: the frontend shows the backend's verdicts in plain words ("Past matches back this bet.", "Most past
+  matches back this bet.", "Some past matches back this bet.", "Past matches point both ways.", "Past matches don't
+  settle it.", and for the three "lean against" sentences the design missed, "Past matches went against this bet." and
+  "Most past matches went against this bet."); an unknown sentence shows as it comes. Rows read "Brighton's past
+  matches · 12 matches, win odds 1.85–1.99" and "Similar Premier League matches · 40 matches, closest home and away
+  odds"; the sheet reads "This bet won 10 times out of 12". The Fixtures tab uses the same map. Tags
+  `plain-20261217c` (app.js, fixtures-tab.js, style.css). 28 JS test files pass; suite 3,842 passed, 5 skipped.
+- Task 4 done: the home page's example cards read "61% / 70% / 51%" with "chance" under each (the corners card's run
+  too: 92%, 82%, 70%…), the reel's cards "54%" (a long shot keeps "chance: a long shot"), and the week's record counts
+  picks: "made 255 Most likely picks and expected about 176 to come in. 179 did." (from `expected_wins`, or `said ×
+  picks` when it is missing). `chanceWords` is gone from the site; `landing-preview/` (not served) is left as it is.
+  Tags `plain-20261217d` (app.js), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js). 28 JS test files
+  pass; suite 3,842 passed, 5 skipped. Ready to merge: no migration, no `.env` line; the website restarts with the
+  release.
