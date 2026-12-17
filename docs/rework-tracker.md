@@ -6172,4 +6172,6 @@ about "groups" ("Only one group clearly agrees"). The owner chose from the "Plai
   the backend before its display is built.
 
 Design: `docs/superpowers/specs/2026-12-17-plain-wording-design.md`. Display only: no pick, number or `.env`
-change. Docs only so far; the plan follows the owner's approval of the design.
+change. The owner approved the design on 17 Dec. Plan: `docs/superpowers/plans/2026-12-17-plain-wording.md` (3
+tasks: chances, the "i", verdicts and rows). The home page keeps its "about 3 in 4" wording for now, because landing-page
+changes need options side by side first.
