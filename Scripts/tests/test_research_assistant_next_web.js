@@ -29,7 +29,7 @@ assert.equal((cornerRows[2].match(/class="n ra-dash"/g) || []).length, 2);
 assert.match(cornerRows[2], /<td class="n ra-strong">9\.5<\/td>/);
 assert.doesNotMatch(cornerRows[2], /marker|ra-mark/, 'no colour on the row');
 // Under the table: the pick in the marker, its chance in words and its typical price, then the match page.
-assert.match(text(corners), /Spix's pick for that match: Over 8\.5 corners, about 2 in 3, at 1\.36\. Match page/);
+assert.match(text(corners), /Spix's pick for that match: Over 8\.5 corners, 70% chance, at 1\.36\. Match page/);
 assert.match(corners, /<mark class="ra-mark">Over 8\.5 corners<\/mark>/);
 assert.match(corners, /data-ra-match="1557458" data-ra-kickoff="2026-11-08T14:00:00\+00:00"[^>]*>Match page</);
 assert.ok(corners.indexOf('Spix\'s pick') > corners.indexOf('</table>') && corners.indexOf('Spix\'s pick') < corners.indexOf('ra-note'),
@@ -41,13 +41,13 @@ assert.match(text(corners), /Data up to Sat 7 Nov 2026 · Spix's figures for Bri
 const goals = h.renderAssistantCard(card('goals'));
 assert.equal(text(rows(goals)[2]), 'Spix expects v Brighton, Sun 8 Nov 1.3 1.9 3.1');
 assert.doesNotMatch(rows(goals)[2], /ra-dash/);
-assert.match(text(goals), /Spix's pick for that match: Over 2\.5 goals, about 3 in 5, at 1\.57\./);
+assert.match(text(goals), /Spix's pick for that match: Over 2\.5 goals, 61% chance, at 1\.57\./);
 
 // A line question has no table: the match figure gets its own short line above the same pick, never the asked
 // line's own chance (owner).
 const line = h.renderAssistantCard(card('line'));
 assert.doesNotMatch(line.split('<details')[0], /<table/);
-assert.match(text(line), /Spix expects 9\.5 corners v Brighton, Sun 8 Nov\. Spix's pick for that match: Over 8\.5 corners, about 2 in 3, at 1\.36\./);
+assert.match(text(line), /Spix expects 9\.5 corners v Brighton, Sun 8 Nov\. Spix's pick for that match: Over 8\.5 corners, 70% chance, at 1\.36\./);
 assert.doesNotMatch(text(line), /7\.5 corners, about/);
 
 // No pick in that market: the figures stay, the note says so in grey, and the match page is still there.

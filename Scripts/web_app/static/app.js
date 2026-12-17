@@ -121,10 +121,15 @@ function chancePercent(p) {
   return `${Math.min(99, Math.max(1, Math.round(Number(p) * 100)))}%`;
 }
 
+// A chance as members read it (D157): one figure with its name, "64% chance".
+function chanceText(p) {
+  return `${chancePercent(p)} chance`;
+}
+
 // A long shot says so once, before the chance.
-function recsWords(option) {
+function recsChance(option) {
   const longShot = typeof option.long_shot === 'boolean' ? option.long_shot : option.chance < 0.25;
-  return (longShot ? 'A long shot, ' : '') + chanceWords(option.chance);
+  return (longShot ? 'A long shot: ' : '') + chanceText(option.chance);
 }
 
 function recsPrice(value) {
@@ -389,7 +394,7 @@ function renderRecommendations(f, view = {}) {
     <article class="recs-card">
       <span class="recs-label">${esc(recsMarketName(o.market))}</span>
       <h3 class="recs-pick">${esc(o.label)}</h3>
-      <p class="recs-chance"><span class="recs-words">${esc(recsWords(o))}</span><span class="recs-pct">${chancePercent(o.chance)}</span></p>
+      <p class="recs-chance"><span class="recs-words">${esc(recsChance(o))}</span></p>
       ${renderRecsPickNote(block, o, i)}
       <div class="recs-card-foot"><span class="recs-fig">${recsPrice(o.typical_price)}</span>${recsAddButton(`ml:${i}`, o, added(o))}</div>
     </article>`).join('');
@@ -411,7 +416,7 @@ function renderRecommendations(f, view = {}) {
         <div class="recs-value-main">
           <span class="recs-label">${esc(recsMarketName(leg.market))}</span>
           <h3 class="recs-pick">${esc(leg.label)}</h3>
-          ${leg.chance != null ? `<p class="recs-value-chance">${esc(recsWords(leg))} · ${chancePercent(leg.chance)}</p>` : ''}
+          ${leg.chance != null ? `<p class="recs-value-chance">${esc(recsChance(leg))}</p>` : ''}
           ${leg.whole ? `<p class="recs-value-chance">Exactly ${esc(leg.line)}${esc(RECS_UNITS[leg.market])}: you get your stake back.</p>` : ''}
         </div>
         ${leg.worth != null ? `<div class="recs-value-worth"><span>Worth it at</span><span class="recs-fig">${recsPrice(leg.worth)} or better</span></div>` : ''}
@@ -439,7 +444,7 @@ function renderMarketExplorer(f, view = {}) {
   } else {
     const suggested = open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null;
     const summary = suggested
-      ? `Spix's pick here: ${suggested.label}, ${chanceWords(suggested.chance)}.`
+      ? `Spix's pick here: ${suggested.label}, ${chanceText(suggested.chance)}.`
       : 'Nothing stands out here. Every option can still be added.';
     let shown = open.options;
     let stepper = '';
@@ -461,7 +466,7 @@ function renderMarketExplorer(f, view = {}) {
           ${pick ? '<span class="recs-pickmark">Spix\'s pick</span>' : ''}
           <span class="recs-option-label">${esc(o.label)}</span>
           <span class="recs-fig">${recsPrice(o.typical_price)}</span>
-          <span class="recs-option-chance">${esc(recsWords(o))} · ${chancePercent(o.chance)}</span>
+          <span class="recs-option-chance">${esc(recsChance(o))}</span>
           ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
         </div>`;
     }).join('');
@@ -585,7 +590,7 @@ function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
     top = `
       <div class="recs-board-topline"><span class="recs-label">Most likely</span>${time}</div>
       <p class="recs-board-pick">${esc(first.label)}</p>
-      <p class="recs-board-chance"><span><b>${esc(recsWords(first))}</b> <span class="recs-pct">· ${chancePercent(first.chance)}</span></span>${odds}</p>`;
+      <p class="recs-board-chance"><span><b>${esc(recsChance(first))}</b></span>${odds}</p>`;
   } else if (recsPriced(block)) {
     top = `<div class="recs-board-topline"><span class="recs-label">Explore the match</span>${time}</div>
       <p class="recs-note">Nothing stands out here. Every option can still be added.</p>`;
@@ -646,7 +651,7 @@ function beforeKickoffListOn(payload, search) {
 
 function renderBeforeKickoffCard(f, homeEmblem, awayEmblem, leagueName) {
   const block = f.beforeKickoff;
-  const row = item => `<li><span class="bk-pick">${esc(item.label)}</span><span class="bk-chance">${esc(chanceWords(item.chance))} · ${chancePercent(item.chance)}</span></li>`;
+  const row = item => `<li><span class="bk-pick">${esc(item.label)}</span><span class="bk-chance">${esc(chanceText(item.chance))}</span></li>`;
   const list = (title, items) => (items.length
     ? `<div class="bk-section"><span class="recs-label">${title}</span><ul class="bk-list">${items.map(row).join('')}</ul></div>` : '');
   const checked = block ? recsClock(block.readAt) : '';
@@ -781,7 +786,7 @@ function assistantNextPick(next) {
   const pick = next.pick;
   if (!pick?.label) return next.note ? `<p class="ra-next quiet">${esc(next.note)}${link}</p>` : '';
   const chance = pick.chance == null || !Number.isFinite(Number(pick.chance)) ? ''
-    : `, ${pick.chance < 0.25 ? 'a long shot, ' : ''}${chanceWords(pick.chance)}`;
+    : `, ${pick.chance < 0.25 ? 'a long shot: ' : ''}${chanceText(pick.chance)}`;
   const price = recsPrice(pick.typical_price);
   return `<p class="ra-next">Spix's pick for that match: <mark class="ra-mark">${esc(pick.label)}</mark>${chance}${price ? `, at ${price}` : ''}.${link}</p>`;
 }
@@ -1694,8 +1699,7 @@ const slip = {
     document.getElementById('slipChance').classList.toggle('hidden', chance === null);
     if (chance !== null) {
       document.getElementById('slipChanceLabel').textContent = n === 1 ? 'Chance it lands' : n === 2 ? 'Chance both land' : `Chance all ${n} land`;
-      document.getElementById('slipChanceWords').textContent = chanceWords(chance);
-      document.getElementById('slipChancePct').textContent = chancePercent(chance);
+      document.getElementById('slipChanceWords').textContent = chancePercent(chance);
     }
     const check = document.getElementById('slipCheck');
     check.textContent = "Check the price in your bookmaker's app before you place it.";

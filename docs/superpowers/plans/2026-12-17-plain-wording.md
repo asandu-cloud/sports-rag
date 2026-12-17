@@ -18,7 +18,7 @@ loads after `app.js` and uses the same helpers. The backend, the payloads and ev
 
 | Task | Status | Start | Done | Tests |
 |---|---|---|---|---|
-| 1. Chances as "64% chance" | In progress | | | |
+| 1. Chances as "64% chance" | Done | 02b6063 | (this commit) | 28 JS files pass |
 | 2. The "i" on the match page cards | Not started | | | |
 | 3. Plain verdicts and row names | Not started | | | |
 | 4. The home page | Not started | | | |

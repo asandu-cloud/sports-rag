@@ -6234,3 +6234,6 @@ change. The owner approved the design on 17 Dec. Plan: `docs/superpowers/plans/2
 tasks: chances, the "i", verdicts and rows, the home page). The home page was shown side by side in the same mockup
 (section 4); the owner approved it on 17 Dec, with the week's record line in counts ("expected about 176 to come in.
 179 did."), as the Value line already reads.
+- Task 1 done: chances read "64% chance" on the match page, Explore the match, the board, the Live tab, the slip
+  (one figure: "Chance both land 48%"), the Fixtures tab and the Research Assistant; a long shot reads "A long shot: 17%
+  chance". Tags `plain-20261217a` (app.js, fixtures-tab.js, style.css). 28 JS test files pass.

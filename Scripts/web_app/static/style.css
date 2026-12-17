@@ -1579,7 +1579,6 @@ button.fixture-teams:hover { color: var(--accent-l); }
   font-variant-numeric: tabular-nums;
 }
 .slip-chance-words mark { background: var(--marker); color: var(--on-marker); padding: 0 .22em; border-radius: 2px; }
-.slip-chance-pct { grid-column: 2; justify-self: end; color: var(--text3); font-size: 14px; font-variant-numeric: tabular-nums; }
 .slip-foot.no-total .slip-stake-wrap,
 .slip-foot.no-total .slip-quick-stakes,
 .slip-foot.no-total .slip-payout-row { display: none; }

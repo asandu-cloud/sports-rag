@@ -9,16 +9,17 @@ const helpersStart = source.indexOf('// ----- Pure render helpers');
 const helpersEnd = source.indexOf('// ----- End of pure render helpers -----');
 assert.ok(helpersStart >= 0 && helpersEnd > helpersStart);
 const h = Function('esc', source.slice(helpersStart, helpersEnd)
-  + 'return { chanceWords, renderRecommendations, renderMarketExplorer, renderRecsBoardCard, recsValueLeg, recsStepperPairs, recommendationsFor };')(esc);
+  + 'return { chanceText, recsChance, renderRecommendations, renderMarketExplorer, renderRecsBoardCard, recsValueLeg, recsStepperPairs, recommendationsFor };')(esc);
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 
-// Chance in words: the nearest plain fraction.
-assert.equal(h.chanceWords(0.76), 'about 3 in 4');
-assert.equal(h.chanceWords(0.17), 'about 1 in 6');
-assert.equal(h.chanceWords(0.52), 'about 1 in 2');
-assert.equal(h.chanceWords(0.02), 'about 1 in 50');
-assert.equal(h.chanceWords(0.98), 'about 49 in 50');
+// A chance is one figure with its name (D157): "64% chance", 1% to 99%; a long shot says so first.
+assert.equal(h.chanceText(0.64), '64% chance');
+assert.equal(h.chanceText(0.004), '1% chance');
+assert.equal(h.chanceText(0.999), '99% chance');
+assert.equal(h.recsChance({ chance: 0.17, long_shot: true }), 'A long shot: 17% chance');
+assert.equal(h.recsChance({ chance: 0.2 }), 'A long shot: 20% chance');
+assert.equal(h.recsChance({ chance: 0.3, long_shot: false }), '30% chance');
 
 const option = (market, side, line, label, chance, price) => ({ market, side, line, label, chance, typical_price: price, long_shot: chance < 0.25 });
 const over25 = option('goals', 'over', 2.5, 'Over 2.5 goals', 0.661, 1.46);
@@ -55,7 +56,8 @@ const page = h.renderRecommendations(fixture);
 // Most likely: label, chance in words with the percentage beside it, the typical price, the why, Add.
 assert.match(page, /Most likely/);
 assert.match(page, /Prices as of \d\d:\d\d/);
-assert.match(text(page), /Under 11\.5 corners about 3 in 4 72%/);
+assert.match(text(page), /Under 11\.5 corners 72% chance/);
+assert.doesNotMatch(page, /about \d+ in \d+|recs-pct/);
 assert.match(page, />1\.32</);
 assert.match(page, /Spix expects about 8\.7 corners\./);
 assert.ok(count(page, 'data-recs-add=') >= 4, 'every pick has an Add button');
@@ -85,7 +87,7 @@ assert.match(text(unpricedValue), /Bodo\/Glimt −1\.5/);
 assert.doesNotMatch(unpricedValue, /0\.00|or better|1 in 200/);
 const longValue = h.renderRecommendations({ ...fixture, recommendations: { ...block,
   value: [{ position: 1, market: 'moneyline', pick: 'Home', chance: 0.155, worth_it_at: 6.59 }] } });
-assert.match(text(longValue), /A long shot, about 1 in 6 · 16%/);
+assert.match(text(longValue), /A long shot: 16% chance/);
 
 const noValue = h.renderRecommendations({ ...fixture, recommendations: { ...block, value: [] } });
 assert.match(noValue, /No value picks on this match today\. The prices are about right\./);
@@ -94,12 +96,14 @@ assert.match(noValue, /No value picks on this match today\. The prices are about
 const result = h.renderMarketExplorer(fixture, { open: 'moneyline' });
 for (const chip of ['Result', 'Goals', 'Both teams to score', 'Handicap', 'Corners']) assert.match(result, new RegExp(`>${chip}<`));
 assert.equal(count(result, 'class="recs-tile'), 3);
-assert.equal(count(text(result).toLowerCase(), 'a long shot, about 1 in 5'), 1);
+assert.equal(count(text(result).toLowerCase(), 'a long shot'), 1);
+assert.match(text(result), /A long shot: \d+% chance/);
+assert.doesNotMatch(text(result), /% chance · \d+%/);
 assert.match(result, /Nothing stands out here\. Every option can still be added\./);
 
 // Goals open on Spix's suggestion's line, with the pick marked; the stepper moves along the lines.
 const goals = h.renderMarketExplorer(fixture, { open: 'goals' });
-assert.match(text(goals), /Spix's pick here: Over 2\.5 goals, about 2 in 3\./);
+assert.match(text(goals), /Spix's pick here: Over 2\.5 goals, 66% chance\./);
 assert.match(text(goals), /2\.5 goals Line 2 of 3/);
 assert.equal(count(goals, 'recs-pickmark'), 1);
 assert.equal(count(goals, 'data-recs-add='), 2);
@@ -134,7 +138,7 @@ assert.doesNotMatch(h.renderRecommendations(hostile), /<script>/);
 // The board card: the first Most likely pick, and the count of suggestions (markets with one, plus value picks).
 const board = h.renderRecsBoardCard(fixture, '', '');
 assert.match(board, /Most likely/);
-assert.match(text(board), /Under 11\.5 corners about 3 in 4 · 72% Odds 1\.32/);
+assert.match(text(board), /Under 11\.5 corners 72% chance Odds 1\.32/);
 // The odds tile (D125): one line, the word and the price; no price, no tile.
 assert.match(board, /<span class="recs-odds"><span class="recs-odds-l">Odds<\/span><span class="recs-fig">1\.32<\/span><\/span><\/p>/);
 const noPriceCard = h.renderRecsBoardCard({ ...fixture, recommendations: { ...block, most_likely: [{ ...block.most_likely[0], typical_price: null }] } }, '', '');
@@ -245,7 +249,8 @@ s.clear();
 addGoal('over', 2.5, 0.3);
 s.add('Match B', 'Draw', 4, 'Result', { fixtureId: 'B', leg: { market: 'moneyline', side: 'draw', line: null, chance: 0.2 }, grid });
 assert.ok(Math.abs(j.slipChance(s.legs) - 0.06) < 1e-9);
-assert.equal(el('slipChanceWords').textContent, 'about 1 in 17');
+assert.equal(el('slipChanceWords').textContent, '6%');
+assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../web_app/static/index.html'), 'utf8'), /slipChancePct/, 'the slip says the chance once');
 assert.equal(el('slipChanceLabel').textContent, 'Chance both land');
 assert.equal(el('slipOdds').textContent, '6.00', 'one leg per match: the prices multiply');
 assert.equal(el('slipFoot').classList.contains('no-total'), false);

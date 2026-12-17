@@ -205,5 +205,5 @@ assert.doesNotMatch(css, /data-fixtures/);
 assert.doesNotMatch(source, /dataset\.fixtures|probe\(|switchTab\('fixtures'\)/);
 const html = fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8');
 assert.match(html, /\/static\/fixtures-tab\.css\?v=fx-20261214a/);
-assert.match(html, /\/static\/fixtures-tab\.js\?v=fx-20261214a/);
+assert.match(html, /\/static\/fixtures-tab\.js\?v=plain-20261217a/);
 console.log('fixtures tab always there: ok');

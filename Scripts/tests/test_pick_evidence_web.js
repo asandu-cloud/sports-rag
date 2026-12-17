@@ -128,7 +128,7 @@ assert.equal(count(after, 'class="recs-verdict"'), 3);
 assert.equal(count(after, 'class="recs-detail"'), 2, 'an empty detail is left out');
 assert.equal(count(after, 'data-recs-evidence='), 8);
 const first = after.slice(after.indexOf('<article class="recs-card">'), after.indexOf('</article>'));
-assert.match(text(first), /^Handicap Brentford \+1\.5 about 5 in 6 82% All three groups agree\. Brentford won 4, drew 1 and lost 7 of their 12 matches at similar odds\. Past matches at similar odds Won/);
+assert.match(text(first), /^Handicap Brentford \+1\.5 82% chance All three groups agree\. Brentford won 4, drew 1 and lost 7 of their 12 matches at similar odds\. Past matches at similar odds Won/);
 assert.match(text(first), /Brighton's 3 win odds 1\.85–1\.99 3 of 3 Brentford's 2 win odds 3\.40–4\.21 2 of 2 2 league matches closest home and away odds 1 of 2/);
 assert.match(first, /data-recs-evidence="0:home"[^>]*aria-label="Brighton's 3: 3 of 3\. See the matches"/);
 assert.match(first, /data-recs-evidence="0:league"/);
