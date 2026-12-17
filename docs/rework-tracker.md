@@ -6286,3 +6286,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   their documentation; a Feb 2024 lookup found no fixture and used 1 of December's 250 requests), Priced like this for
   the new markets, and a model bench fitted on football-data's 2012–2024 half-time, corners and cards results and judged
   against the bookmakers on 2026.
+- Owner approved the design 17 Dec ("then you start working"). Double chance is priced from its own market (bet 12),
+  as the design says. Plan: `docs/superpowers/plans/2026-12-17-new-markets.md`, 9 tasks. The new bets travel on the
+  event apart from the bookmakers list today's extractors read, and the read keeps them in one priced-only result, so
+  nothing current can pick them up. The two `.env` lines wait for release day, on the server.
