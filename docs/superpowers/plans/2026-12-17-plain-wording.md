@@ -21,13 +21,15 @@ loads after `app.js` and uses the same helpers. The backend, the payloads and ev
 | 1. Chances as "64% chance" | Not started | | | |
 | 2. The "i" on the match page cards | Not started | | | |
 | 3. Plain verdicts and row names | Not started | | | |
+| 4. The home page | Not started | | | |
 
 ## Global Constraints
 
 - Display only: no number, pick, payload, backend or `.env` change.
 - Public copy rules: no win promises, no tipster words, "statistical models" not "AI".
-- The home page (hero packs and wins reel, `home-hero.js`, `home-wins.js`) keeps `chanceWords()` and its wording:
-  landing-page changes need options side by side first (CLAUDE.md). `chanceWords()` therefore stays.
+- The home page changes too (Task 4): the owner approved it from the mockup's section 4 on 17 Dec, with the record
+  line in counts (option B). `chanceWords()` is removed in Task 4, once nothing calls it.
+- `landing-preview/` (the old landing staging copy, not served by the website) is left as it is.
 - Every commit that changes a served file bumps its cache tag. This build's tags: `app.js?v=plain-20261217a`,
   `style.css?v=plain-20261217a`, `fixtures-tab.js?v=plain-20261217a` (then `…b`, `…c` per later commit).
 - Each task has a start commit ("Start plain-wording task N: …", progress row "In progress") and a done commit
@@ -44,6 +46,7 @@ loads after `app.js` and uses the same helpers. The backend, the payloads and ev
 3. Two "i" buttons on one page must open only their own text (ids unique per card); Task 2 tests two cards.
 4. A Value pick that is a long shot must read "A long shot: 17% chance", and say "long shot" once; Task 1 tests it.
 5. The Fixtures tab must show a pick's chance once ("64% chance · verdict"), not "64% chance · 64%"; Task 1 tests it.
+6. A week's record with no `expected_wins` must still read sensibly (from `said × picks`); Task 4 tests it.
 
 ---
 
@@ -253,6 +256,70 @@ git add Scripts/web_app/static/app.js Scripts/web_app/static/fixtures-tab.js Scr
   Scripts/tests/test_pick_evidence_web.js Scripts/tests/test_fixtures_panel_web.js \
   docs/superpowers/plans/2026-12-17-plain-wording.md docs/rework-tracker.md
 git commit -m "Done plain-wording task 3: past-match verdicts and rows in plain words (<n> JS files, D157)"
+```
+
+
+### Task 4: The home page
+
+**Files:**
+- Modify: `Scripts/web_app/static/index.html:91-133` (the three example cards: text and aria-labels), tags at 449–450
+- Modify: `Scripts/web_app/static/home-hero.js:61` (the page passes `chancePercent`), comment at 1–4
+- Modify: `Scripts/web_app/static/home-wins.js` (`homeWinsRecord`, `homeWinsCard`, `homeWinsShow`)
+- Modify: `Scripts/web_app/static/app.js` (remove `chanceWords`)
+- Test: `Scripts/tests/test_home_hero_web.js`, `test_home_wins_web.js`, `test_recommendations_web.js`,
+  `test_fixtures_panel_web.js`
+
+**Interfaces:**
+- Consumes: `chancePercent` (exists), `chanceText` (Task 1).
+- Produces: `homeWinsShow`'s helper object `h` with `percent` only (no `words`); `homeWinsRecord`'s Most likely
+  sentence: `made <b>N Most likely picks</b> and expected about E to come in. <b>W did</b>.`
+
+- [ ] **Step 1: Write the failing tests**
+
+```js
+// test_home_hero_web.js: the run shows percentages
+const steps = hero.homeHeroSteps(chancePercent);
+assert.deepEqual(steps.map(s => s.chance), ['92%', '82%', '70%', '58%', '45%', '33%', '70%']);
+assert.match(html, /<b data-chance="0\.6116">61%<\/b><span>chance<\/span>/);
+assert.match(html, /aria-label="Corners: Over 8\.5 corners, 70% chance, typical price 1\.36"/);
+assert.doesNotMatch(html, /about \d+ in \d+/);
+// test_home_wins_web.js
+assert.match(record, /made <b>353 Most likely picks<\/b> and expected about \d+ to come in\. <b>\d+ did<\/b>\./);
+assert.match(value, /<b>\d+%<\/b><span>chance: a long shot<\/span>/);
+assert.match(value, /Over 5\.5 goals, a long shot, \d+% chance, typical price/);
+assert.match(likely, /<b>\d+%<\/b><span>chance<\/span>/);
+// a record without expected_wins: 10 picks said at 0.65 gives 6.5, read "about 6 or 7"
+assert.match(record10, /expected about 6 or 7 to come in/);
+// test_recommendations_web.js and test_fixtures_panel_web.js: chanceWords is gone
+assert.ok(!source.includes('function chanceWords'));
+```
+
+(Use each fixture's real figures.)
+
+- [ ] **Step 2: Run them to make sure they fail**
+
+Run: `for f in Scripts/tests/test_home_{hero,wins}_web.js; do /usr/local/bin/node "$f" || echo "FAIL $f"; done`
+Expected: FAIL on both.
+
+- [ ] **Step 3: Implement**
+  - `index.html`: each card's `<b>` reads its `data-chance` as a percentage (61%, 70%, 51%); aria-labels
+    "…, 61% chance, typical price 1.57" (and 70%, 51%).
+  - `home-hero.js`: the page's loop gets `chancePercent`.
+  - `home-wins.js`: `homeWinsShow` drops `words`; cards show `h.percent(p.chance)`; the aria-label says
+    `${longShot ? 'a long shot, ' : ''}${h.percent(p.chance)} chance`; the record line uses `expected_wins`, falling
+    back to `said × picks`, through `homeWinsAbout`.
+  - `app.js`: delete `chanceWords`; the tests that imported it import `chancePercent` or `chanceText`.
+  - Bump `home-hero.js` to `home-20261217a`, `home-wins.js` to `wins-20261217a`, `app.js` to `plain-20261217d`.
+
+- [ ] **Step 4: Run all JS tests and the Python suite** (as Task 3 Step 4). Expected: `all-ok`, suite passes.
+
+- [ ] **Step 5: Screenshots (hero and reel, 1440 and 390, light and dark), then commit and report**
+
+```bash
+git add Scripts/web_app/static/index.html Scripts/web_app/static/home-hero.js Scripts/web_app/static/home-wins.js \
+  Scripts/web_app/static/app.js Scripts/tests/test_home_{hero,wins}_web.js Scripts/tests/test_recommendations_web.js \
+  Scripts/tests/test_fixtures_panel_web.js docs/superpowers/plans/2026-12-17-plain-wording.md docs/rework-tracker.md
+git commit -m "Done plain-wording task 4: the home page reads chances as percentages, the record in counts (<n> JS files, D157)"
 ```
 
 Report to the owner (screenshots, tests, "no migration, no `.env` line, the website restarts with the release")
