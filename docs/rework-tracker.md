@@ -6290,3 +6290,10 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   as the design says. Plan: `docs/superpowers/plans/2026-12-17-new-markets.md`, 9 tasks. The new bets travel on the
   event apart from the bookmakers list today's extractors read, and the read keeps them in one priced-only result, so
   nothing current can pick them up. The two `.env` lines wait for release day, on the server.
+- 18 Dec, the owner asked for the three pieces beside it to be planned before building: the OddsPapi backfill
+  (`docs/superpowers/plans/2026-12-18-oddspapi-history-backfill.md`, 4 tasks; OddsPapi carries every new market,
+  halves as `p1`/`p2`; one probe call decides 130 or about 480 billable requests; raw histories never cached),
+  Priced like this for the new markets (`2026-12-18-priced-like-this-new-markets.md`, 4 tasks; past chances from real
+  prices of the same bet, about a year of history) and the model bench (`2026-12-18-new-markets-bench.md`, 5 tasks;
+  half-split, market-split and team-counts models, D77's pass mark, judged once on 2026). All four plans and the
+  revert point are in the "Spix New Markets Plans" doc (https://claude.ai/artifact/EWPbwqGbaTDZzSV86x2Vwy).
