@@ -42,7 +42,7 @@ Written 17 Dec. Build started 19 Dec (owner), inline.
 | 1 | Catalogue and switch | Done | a88dc6c, done commit | 26 tests; suite 3,871 passed, 5 skipped. 19 markets on 19 bet ids (the table; the plan's "18" was a miscount) |
 | 2 | The odds call keeps the new bets | Done | 9c03a10, done commit | 4 tests; suite 3,892 passed, 5 skipped. `bookmakers` and every extractor unchanged with the switch on |
 | 3 | The read stores them | Done | a478d30, done commit | 5 tests; suite 3,897 passed, 5 skipped; golden unchanged (54 fixtures) |
-| 4 | Options from prices | Not started | | |
+| 4 | Options from prices | In progress | | |
 | 5 | The card's wide list, double chance, the picks | Not started | | |
 | 6 | Shadow rule and picks test | Not started | | |
 | 7 | Reel and dashboard grading | Not started | | |
