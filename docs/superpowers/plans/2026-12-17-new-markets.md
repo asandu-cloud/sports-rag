@@ -33,13 +33,13 @@ OK.
 
 ## Status
 
-Written 17 Dec. Nothing built yet.
+Written 17 Dec. Build started 19 Dec (owner), inline.
 
 ## Progress
 
 | Task | What | Status | Commits | Tests and outcome |
 |---|---|---|---|---|
-| 1 | Catalogue and switch | Not started | | |
+| 1 | Catalogue and switch | In progress | | |
 | 2 | The odds call keeps the new bets | Not started | | |
 | 3 | The read stores them | Not started | | |
 | 4 | Options from prices | Not started | | |
