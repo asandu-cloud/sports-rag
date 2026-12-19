@@ -6304,3 +6304,29 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   prices of the same bet, about a year of history) and the model bench (`2026-12-18-new-markets-bench.md`, 5 tasks;
   half-split, market-split and team-counts models, D77's pass mark, judged once on 2026). All four plans and the
   revert point are in the "Spix New Markets Plans" doc (https://claude.ai/artifact/EWPbwqGbaTDZzSV86x2Vwy).
+- 19 Dec, the frontend's reading of `pick-evidence.v2` checked with the backend before it builds the approved display:
+  confirmed, with corners prices from 9 Oct (not 6 Oct; 902 matches on the server to 18 Dec) and the window start
+  shown from the value (2024-08-01 this season). For the new markets, a pick will carry its own `since` and no stat
+  (plan `2026-12-18-priced-like-this-new-markets.md` task 3 updated).
+- New-markets build started 19 Dec (owner's go), inline. Task 1 done: `Scripts/data_platform/new_markets.py` holds the
+  catalogue (19 markets on 19 API-Football bet ids, six families), raw selections to sides and back to the bet the
+  price table stores (away handicap flipped as for bet 4), and plain-word labels. `SPIX_NEW_MARKETS` (off, on;
+  default off) joins `engine_switches`, so every read records it. Nothing reads the catalogue yet. 26 tests; suite
+  3,871 passed, 5 skipped.
+- OddsPapi backfill task 1 done (built before new-markets task 2, so the listing can use December's quota):
+  `services/oddspapi_history.py` turns a match's price history into the price table's rows, each bookmaker's last
+  active price before kickoff, in API-Football's bet ids and words. On OddsPapi's own market list it reaches all 24
+  bets (the 19 new ones plus today's five; 509 markets). No request made. 5 tests; suite 3,876 passed, 5 skipped.
+- OddsPapi backfill task 2 done: its own file (`Index/oddspapi_history.sqlite3`: matches, windows, prices, done,
+  billable), our finished fixtures read inside `data_access()`, and the match listing: one `/v4/fixtures` list per
+  competition and window not listed before, counted against the month's cap before it is asked; a fixture is
+  matched only on exactly one hit. Tested with a fake client; no request made. 6 tests; suite 3,882 passed, 5 skipped.
+- OddsPapi backfill task 3 done: `python -m Scripts.data_platform oddspapi-history --since 2026-01-01 --cap <n>`
+  lists, then fetches each match's history with `fresh` (never cached), saving its rows and its done line together;
+  a rerun repeats no billable call; "no history" is recorded, any other error stops the run after what is saved.
+  The key is loaded from `.env` by the command and never printed (tested). It needs a cached `/v4/markets` answer
+  and never buys one. Not run: the probe and the run wait for the owner's OK. 5 tests; suite 3,887 passed, 5 skipped.
+- 20 Dec, the owner's OK: `/v4/account` (free) showed 38 of 250 used in December; one `/v4/fixtures` probe for the
+  Premier League over 31 days was accepted (57 matches), so `--window-days 31` lists 2026 in about 150 requests;
+  39 of 250 used after. Fix found with it: a window still running is now listed only once it is over, so its later
+  matches are not left out. 1 test; suite 3,888 passed, 5 skipped.

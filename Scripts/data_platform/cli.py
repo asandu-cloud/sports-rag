@@ -247,6 +247,43 @@ def cmd_shadow_picks(args) -> int:
     return 0
 
 
+def cmd_oddspapi_history(args) -> int:
+    """Past prices from OddsPapi for the new markets (D158): list, then fetch; the key is never printed."""
+    import os
+
+    from dotenv import load_dotenv
+
+    from . import oddspapi
+    from .services import oddspapi_history as oh
+    from .services.refresh_coordination import RefreshBusy
+
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+    key = os.environ.get("ODDSPAPI_API_KEY")
+    if not key:
+        print("[oddspapi-history] ODDSPAPI_API_KEY is not set.")
+        return 2
+    catalogue = oh.load_catalogue()
+    if not catalogue:
+        print("[oddspapi-history] No cached /v4/markets answer; the run never pays for the market list unasked.")
+        return 2
+    try:
+        fixtures = oh.our_fixtures(args.since, args.until or oh.NOW().date().isoformat())
+    except RefreshBusy as exc:
+        print(f"[oddspapi-history] {exc}")
+        return 1
+    conn = oh.open_store(args.out or oh.DEFAULT_PATH)
+    try:
+        out = oh.run(conn, oh.make_client(key, args.cap), fixtures, catalogue, cap=args.cap,
+                     window_days=args.window_days, books=args.books, limit=args.limit)
+    except (oddspapi.OddsPapiError, oddspapi.BudgetExceeded) as exc:  # their messages never hold the URL or key
+        print(f"[oddspapi-history] stopped: {exc}. What was fetched is kept; a rerun carries on.")
+        return 1
+    finally:
+        conn.close()
+    print("[oddspapi-history] " + ", ".join(f"{k} {v}" for k, v in out.items()))
+    return 0
+
+
 def cmd_home_wins(args) -> int:
     from .services import home_wins
     from .services.refresh_coordination import RefreshBusy
@@ -897,6 +934,16 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("shadow-picks", help="Record each candidate rule's picks, shown nowhere (phase 0, D156)")
     p.add_argument("--out", type=Path, help="Where to write it; default Index/shadow_picks.sqlite3")
     p.set_defaults(func=cmd_shadow_picks)
+
+    p = sub.add_parser("oddspapi-history", help="Fetch OddsPapi's past prices for the new markets (D158)")
+    p.add_argument("--since", default="2026-01-01", help="First kickoff date (OddsPapi keeps nothing earlier)")
+    p.add_argument("--until", help="Last kickoff date; default today")
+    p.add_argument("--cap", type=int, required=True, help="Billable requests allowed this calendar month")
+    p.add_argument("--window-days", type=int, default=7, help="Days per OddsPapi fixture list")
+    p.add_argument("--books", choices=("all", "four"), default="all", help="All 8 bookmakers, or Pinnacle and 3")
+    p.add_argument("--limit", type=int, help="Fetch at most this many matches")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/oddspapi_history.sqlite3")
+    p.set_defaults(func=cmd_oddspapi_history)
 
     p = sub.add_parser("home-wins", help="Rebuild the home page's wins reel file (read only)")
     _add_common_args(p)

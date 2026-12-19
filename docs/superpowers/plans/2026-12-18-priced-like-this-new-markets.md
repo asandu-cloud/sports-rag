@@ -91,10 +91,12 @@ A new file, `Index/priced_markets.sqlite3`, holds one row per past match and bet
 - Produces: `_pick_evidence` accepts any market in `new_markets.MARKETS`: each group's rows are the past matches
   where `from_view(pick, view)` was priced, `chance` = that stored chance, `won` = the stored result (voids left
   out). The detail line and the means are None for a new market (the card shows the verdict and the groups only).
-  `evidence.since` = the earliest date in the file.
+  A new-market pick's own `evidence.since` (on `most_likely[i].evidence`) = the earliest date in the file; the card's
+  `block.evidence.since` stays today's window start, so the five markets are unchanged. Agreed with the frontend on
+  19 Dec: it reads the pick's `since` when present, else the card's. Matches carry no stat for a new market (Yes/No).
 
 - [ ] Failing tests: `test_new_market_pick_gets_groups`, `test_unpriced_past_match_left_out`,
-  `test_pick_needs_two_groups`, `test_five_markets_unchanged`, `test_since_is_the_real_start`.
+  `test_pick_needs_two_groups`, `test_five_markets_unchanged`, `test_since_is_the_real_start` (on the pick, not the card).
 - [ ] Fail, implement, pass, suite, golden check unchanged, Done commit.
 
 ### Task 4: Refresh step and check
