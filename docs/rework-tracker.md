@@ -6308,3 +6308,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   confirmed, with corners prices from 9 Oct (not 6 Oct; 902 matches on the server to 18 Dec) and the window start
   shown from the value (2024-08-01 this season). For the new markets, a pick will carry its own `since` and no stat
   (plan `2026-12-18-priced-like-this-new-markets.md` task 3 updated).
+- New-markets build started 19 Dec (owner's go), inline. Task 1 done: `Scripts/data_platform/new_markets.py` holds the
+  catalogue (19 markets on 19 API-Football bet ids, six families), raw selections to sides and back to the bet the
+  price table stores (away handicap flipped as for bet 4), and plain-word labels. `SPIX_NEW_MARKETS` (off, on;
+  default off) joins `engine_switches`, so every read records it. Nothing reads the catalogue yet. 26 tests; suite
+  3,871 passed, 5 skipped.

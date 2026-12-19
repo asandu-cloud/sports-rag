@@ -39,7 +39,7 @@ Written 17 Dec. Build started 19 Dec (owner), inline.
 
 | Task | What | Status | Commits | Tests and outcome |
 |---|---|---|---|---|
-| 1 | Catalogue and switch | In progress | | |
+| 1 | Catalogue and switch | Done | a88dc6c, done commit | 26 tests; suite 3,871 passed, 5 skipped. 19 markets on 19 bet ids (the table; the plan's "18" was a miscount) |
 | 2 | The odds call keeps the new bets | Not started | | |
 | 3 | The read stores them | Not started | | |
 | 4 | Options from prices | Not started | | |
