@@ -6343,3 +6343,9 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   typical price; half lines only; a line needs 2 bookmakers pricing every side). On the 20 latest matches of a copy
   of the price table, every new market gives options on all 20, cards on 5 (its prices come late). Not shown
   anywhere yet. 9 tests; suite 3,906 passed.
+- New-markets task 5 done: a read that recorded `SPIX_NEW_MARKETS=on` gets the wide list in its
+  `recommendations.v1` block (`options_list: wide.v1`, version unchanged): the new markets beside today's five,
+  double chance in the ±0.5 handicap's place, new markets marked "More likely" (`spix_leans` false). Likeliest
+  still picks from today's five plus double chance; fairest picks from every market, one bet a family, checked on
+  first-half and second-half scores. Older reads get exactly today's block (tested). 17 tests; suite 3,923
+  passed; golden no changes across 54 fixtures.
