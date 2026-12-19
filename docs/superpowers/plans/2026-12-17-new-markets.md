@@ -44,7 +44,7 @@ Written 17 Dec. Build started 19 Dec (owner), inline.
 | 3 | The read stores them | Done | a478d30, done commit | 5 tests; suite 3,897 passed, 5 skipped; golden unchanged (54 fixtures) |
 | 4 | Options from prices | Done | b7ccc1a, done commit | 9 tests; suite 3,906 passed, 5 skipped. 20 real matches: every market fills 20/20 but cards 5/20 |
 | 5 | The card's wide list, double chance, the picks | Done | 2e9933e, done commit | 17 tests; suite 3,923 passed, 5 skipped; golden unchanged (54 fixtures) |
-| 6 | Shadow rule and picks test | Not started | | |
+| 6 | Shadow rule and picks test | In progress | | |
 | 7 | Reel and dashboard grading | Not started | | |
 | 8 | Bet tracker | Not started | | |
 | 9 | Size and load check, frontend request | Not started | | |
