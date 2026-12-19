@@ -4,8 +4,9 @@ The live job (``live_feed``) already asks API-Football for each public-league ma
 both elevens are named, then every minute while it is played. Its answers carry the line-ups, which it trims away; this
 archive keeps them first, in its own file (``Index/lineups.sqlite3``, never ``platform.db``). A version is written when
 both elevens are named and they differ from the last version kept (starters, bench, formation, coach), with when it
-was seen and the match's status then, so a late change before kickoff stays visible. Nothing is pruned, no request is
-added, and nothing on the site reads it yet. ``SPIX_LINEUPS_ARCHIVE=off`` stops it without a release.
+was seen and the match's status then, so a late change before kickoff stays visible. The players are compared as sets:
+API-Football reorders the lists in play. Once a match has started, only a first sighting is kept. Nothing is pruned, no
+request is added, and nothing on the site reads it yet. ``SPIX_LINEUPS_ARCHIVE=off`` stops it without a release.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 from .lineups import elevens
 
 ROOT = Path(__file__).resolve().parents[3]
+NOT_STARTED = frozenset({"NS", "TBD"})
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lineups (event_id TEXT NOT NULL, version INTEGER NOT NULL, seen_at TEXT NOT NULL,
     kickoff_utc TEXT, status_short TEXT, home_team_id INTEGER, away_team_id INTEGER, sides_json TEXT NOT NULL,
@@ -39,6 +41,18 @@ def _team_id(item: Mapping[str, Any], side: str) -> Optional[int]:
     team = ((item.get("teams") or {}).get(side) or {}) if isinstance(item.get("teams"), Mapping) else {}
     value = team.get("id") if isinstance(team, Mapping) else None
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _players(players: Any) -> List[str]:
+    return sorted(json.dumps(p, sort_keys=True) for p in players or [])
+
+
+def _same(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """Whether two versions name the same players, formation and coach, in any order."""
+    def key(sides):
+        return {name: {**side, "start_xi": _players(side.get("start_xi")), "bench": _players(side.get("bench"))}
+                for name, side in sides.items() if isinstance(side, Mapping)}
+    return key(a) == key(b)
 
 
 class LineupArchive:
@@ -65,13 +79,13 @@ class LineupArchive:
             if not sides:
                 continue
             body = json.dumps(sides, sort_keys=True)
+            status = ((fixture.get("status") or {}).get("short") if isinstance(fixture.get("status"), Mapping)
+                      else None)
             with self.conn:
                 last = self.conn.execute("SELECT version, sides_json FROM lineups WHERE event_id = ? "
                                          "ORDER BY version DESC LIMIT 1", (event_id,)).fetchone()
-                if last and last[1] == body:
+                if last and (status not in NOT_STARTED or _same(json.loads(last[1]), sides)):
                     continue
-                status = ((fixture.get("status") or {}).get("short") if isinstance(fixture.get("status"), Mapping)
-                          else None)
                 self.conn.execute("INSERT INTO lineups VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                                   (event_id, (last[0] if last else 0) + 1, stamp, fixture.get("date"), status,
                                    _team_id(item, "home"), _team_id(item, "away"), body))

@@ -6216,6 +6216,13 @@ line yet.
   price table now takes the newest snapshot's kickoff (1 test; no match on the Mac copy changed). Suite 3,842
   passed, 5 skipped; golden "no changes across 54 fixtures". On the server, the four new refresh steps add about
   2 minutes to the first refresh (built from 6 Oct) and seconds after; the files grow about 2–2.5 GB a year.
+- Server check, 19 Dec: line-ups saved for 66 matches since 17 Dec (18 Conference League matches that night), each
+  first version from before kickoff. 104 more versions came after kickoff: 69 the same players reordered (API-Football
+  reorders the lists in play), 35 changed in play. Refreshes on 18 and 19 Dec took 13 minutes, as before phase 0; the
+  five new steps about 39 s together (`priced_history_file` 32 s; its first build on 17 Dec took 12.9 minutes).
+- Fix phase-0 task 1 (19 Dec, the orchestrator's go): versions are compared as sets of players, and once a match has
+  started only a first sighting is kept. 3 tests; suite 3,845 passed, 5 skipped. Rides with the next release; no `.env`
+  line; `spix-fixtures-live` restarts with the release.
 
 **D157 — Plain wording for chances and past-match verdicts (17 Dec; owner; frontend, D-number from the
 orchestrator).** Members said they don't understand chances written as fractions ("about 3 in 4") or the verdicts
