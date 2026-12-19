@@ -429,6 +429,7 @@ Check the switches with `Scripts.rag_ingest.core.engine_switches.snapshot()`:
 - `SPIX_CONFIDENCE_LABELS`
 - `SPIX_CARDS_REFERENCE`
 - `SPIX_BEST_BETS`
+- `SPIX_NEW_MARKETS` (D158; off by default, on adds the wider list of markets)
 
 The tests pin every switch to its default (`Scripts/tests/conftest.py`). After a switch changes, the website must be
 restarted.

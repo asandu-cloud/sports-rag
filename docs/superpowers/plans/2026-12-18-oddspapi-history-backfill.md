@@ -18,6 +18,15 @@ bet ids and selections. Raw histories are never cached (they run to about 10 MB 
 
 **Spec:** `docs/superpowers/specs/2026-12-17-new-markets-design.md` section 8.1 (D158).
 
+## Progress
+
+| Task | What | Status | Commits | Tests and outcome |
+|---|---|---|---|---|
+| 1 | Translate a history into rows | Done | 66a7ac1, done commit | 5 tests; suite 3,876 passed, 5 skipped. The cached /v4/markets maps 509 markets onto all 24 bet ids |
+| 2 | The file and the match list | Done | 647430f, done commit | 6 tests; suite 3,882 passed, 5 skipped. Windows counted from 1 Jan 2026; a failed list is not recorded as listed |
+| 3 | The run | Done | cb1bd3a, done commit | 5 tests; suite 3,887 passed, 5 skipped. `--books four` = Pinnacle, Bet365 (ES), 1xBet, William Hill |
+| 4 | Coverage and agreement report | Not started | | |
+
 ## Global Constraints
 
 - OddsPapi keeps nothing before 1 Jan 2026 on any plan; the free plan's history covers finished matches only.
