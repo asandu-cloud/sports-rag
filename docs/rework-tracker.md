@@ -6317,3 +6317,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   `services/oddspapi_history.py` turns a match's price history into the price table's rows, each bookmaker's last
   active price before kickoff, in API-Football's bet ids and words. On OddsPapi's own market list it reaches all 24
   bets (the 19 new ones plus today's five; 509 markets). No request made. 5 tests; suite 3,876 passed, 5 skipped.
+- OddsPapi backfill task 2 done: its own file (`Index/oddspapi_history.sqlite3`: matches, windows, prices, done,
+  billable), our finished fixtures read inside `data_access()`, and the match listing: one `/v4/fixtures` list per
+  competition and window not listed before, counted against the month's cap before it is asked; a fixture is
+  matched only on exactly one hit. Tested with a fake client; no request made. 6 tests; suite 3,882 passed, 5 skipped.

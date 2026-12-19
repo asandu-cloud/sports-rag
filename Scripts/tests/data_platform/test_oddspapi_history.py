@@ -85,3 +85,130 @@ def test_unknown_market_ignored():
     assert cat["5020"][0] == 6 and cat["5020"][2] == 1.5
     bodies = {"pinnacle": body("pinnacle", {9000: {9000: [entry(10, 1.9)]}, 77777: {1: [entry(10, 2.0)]}})}
     assert oh.rows(bodies, cat, KICKOFF) == []
+
+
+# Task 2: the file and the match list. A fake client stands in for OddsPapi; nothing reaches the network.
+import sqlite3
+from datetime import timedelta
+
+from data_platform import oddspapi
+
+
+class FakeClient:
+    def __init__(self, theirs=None, *, fail=()):
+        self.theirs, self.fail, self.calls, self.cache = theirs or {}, set(fail), [], set()
+
+    def cached(self, path, **params):
+        return (path, tuple(sorted(params.items()))) in self.cache
+
+    def get(self, path, **params):
+        key = (path, tuple(sorted(params.items())))
+        if key not in self.cache:
+            self.calls.append(params)
+        if params["tournamentId"] in self.fail:
+            raise oddspapi.OddsPapiError(path, 500, None)
+        self.cache.add(key)
+        return [t for t in self.theirs.get(params["tournamentId"], [])
+                if params["from"] <= t["startTime"] <= params["to"]]
+
+
+def ours(fixture_id, league, day, home, away, hour=15):
+    return {"fixture_id": fixture_id, "league": league, "kickoff": datetime(2026, 1, day, hour, tzinfo=timezone.utc),
+            "home": home, "away": away}
+
+
+def theirs(odds_id, day, home, away, hour=15):
+    return {"fixtureId": odds_id, "startTime": f"2026-01-{day:02d}T{hour:02d}:00:00Z", "participant1Name": home,
+            "participant2Name": away}
+
+
+def store():
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(oh.SCHEMA)
+    return conn
+
+
+NOW = datetime(2026, 12, 20, 10, tzinfo=timezone.utc)
+
+
+def test_one_list_per_league_and_window():
+    fixtures = [ours(1, "EPL", 3, "Arsenal", "Chelsea"), ours(2, "EPL", 4, "Everton", "Fulham"),
+                ours(3, "EPL", 17, "Leeds", "Wolves"), ours(4, "LaLiga", 3, "Getafe", "Sevilla")]
+    client = FakeClient({17: [theirs("a", 3, "Arsenal FC", "Chelsea FC"), theirs("b", 4, "Everton", "Fulham"),
+                              theirs("c", 17, "Leeds United", "Wolverhampton")],
+                         8: [theirs("d", 3, "Getafe CF", "Sevilla FC")]})
+    conn = store()
+    out = oh.match(conn, client, fixtures, cap=100, window_days=7, now=NOW)
+    assert len(client.calls) == 3 and {c["tournamentId"] for c in client.calls} == {17, 8}
+    assert out == {"listed": 3, "matched": 4, "unmatched": 0, "failed": 0, "stopped_at_cap": False}
+    assert dict(conn.execute("SELECT fixture_id, oddspapi_id FROM matches")) == {1: "a", 2: "b", 3: "c", 4: "d"}
+    assert conn.execute("SELECT used FROM billable WHERE month = '2026-12'").fetchone() == (3,)
+
+
+def test_cap_stops_before_the_next_billable_call():
+    fixtures = [ours(i, "EPL", day, f"H{i}", f"A{i}") for i, day in enumerate((3, 10, 17), 1)]
+    conn = store()
+    conn.execute("INSERT INTO billable VALUES ('2026-12', 1)")
+    client = FakeClient()
+    out = oh.match(conn, client, fixtures, cap=3, window_days=7, now=NOW)
+    assert len(client.calls) == 2 and out["stopped_at_cap"] is True and out["listed"] == 2
+    assert conn.execute("SELECT used FROM billable WHERE month = '2026-12'").fetchone() == (3,)
+    later = oh.match(conn, FakeClient(), fixtures, cap=3, window_days=7, now=NOW + timedelta(days=12))
+    assert later["listed"] == 1 and later["stopped_at_cap"] is False  # January's quota carries on
+
+
+def test_unmatched_fixture_is_counted_not_guessed():
+    fixtures = [ours(1, "EPL", 3, "Wolves", "Spurs")]
+    client = FakeClient({17: [theirs("x", 3, "Wolverhampton", "Brentford"), theirs("y", 3, "Leeds", "Tottenham")]})
+    conn = store()
+    out = oh.match(conn, client, fixtures, cap=100, window_days=7, now=NOW)
+    assert out["matched"] == 0 and out["unmatched"] == 1
+    assert conn.execute("SELECT count(*) FROM matches").fetchone() == (0,)
+
+
+def test_listed_window_not_asked_again():
+    fixtures = [ours(1, "EPL", 3, "Arsenal", "Chelsea")]
+    conn = store()
+    oh.match(conn, FakeClient({17: [theirs("a", 3, "Arsenal", "Chelsea")]}), fixtures, cap=100, window_days=7, now=NOW)
+    again = FakeClient()
+    out = oh.match(conn, again, fixtures, cap=100, window_days=7, now=NOW)
+    assert again.calls == [] and out["listed"] == 0 and out["matched"] == 0
+    assert conn.execute("SELECT used FROM billable").fetchone() == (1,)
+
+
+def test_failed_list_is_not_recorded_as_listed():
+    fixtures = [ours(1, "EPL", 3, "Arsenal", "Chelsea")]
+    conn = store()
+    out = oh.match(conn, FakeClient(fail={17}), fixtures, cap=100, window_days=7, now=NOW)
+    assert out["failed"] == 1 and conn.execute("SELECT count(*) FROM windows").fetchone() == (0,)
+
+
+def test_our_fixtures_reads_inside_the_gate(session_factory):
+    from contextlib import contextmanager
+
+    from data_platform.models import Competition, Fixture, Season, Team
+
+    with session_factory() as s:
+        epl = Competition(code="EPL", name="Premier League", api_football_id=39, competition_type="domestic_league")
+        other = Competition(code="MLS", name="MLS", api_football_id=253, competition_type="domestic_league")
+        s.add_all([epl, other]); s.flush()
+        season = Season(competition_id=epl.id, year=2025, label="2025/26")
+        mls = Season(competition_id=other.id, year=2026, label="2026")
+        a, b = Team(name="Arsenal", api_football_id=42), Team(name="Chelsea", api_football_id=49)
+        s.add_all([season, mls, a, b]); s.flush()
+        for api_id, comp, seas, day, status in ((10, epl, season, 3, "FT"), (11, epl, season, 4, "PST"),
+                                                (12, other, mls, 3, "FT"), (13, epl, season, 30, "FT")):
+            s.add(Fixture(api_football_id=api_id, competition_id=comp.id, season_id=seas.id, home_team_id=a.id,
+                          away_team_id=b.id, status=status, kickoff_utc=datetime(2026, 1, day, 15, tzinfo=timezone.utc)))
+        s.commit()
+    entered = []
+
+    @contextmanager
+    def gate():
+        entered.append(True)
+        yield
+
+    found = oh.our_fixtures("2026-01-01", "2026-01-20", gate=gate, session_factory=session_factory)
+    assert entered == [True]
+    assert [(f["fixture_id"], f["league"], f["home"], f["away"]) for f in found] == [(10, "EPL", "Arsenal", "Chelsea")]
+    assert found[0]["kickoff"] == datetime(2026, 1, 3, 15, tzinfo=timezone.utc)
