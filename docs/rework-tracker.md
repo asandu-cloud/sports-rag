@@ -6330,3 +6330,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   Premier League over 31 days was accepted (57 matches), so `--window-days 31` lists 2026 in about 150 requests;
   39 of 250 used after. Fix found with it: a window still running is now listed only once it is over, so its later
   matches are not left out. 1 test; suite 3,888 passed, 5 skipped.
+- New-markets task 2 done: with `SPIX_NEW_MARKETS=on`, the odds call (and its re-fetch) keeps the 19 new bets
+  on the event as plain rows (`extra_markets`: bookmaker, bet id, selection, line, price), split by the price
+  table's parser. `bookmakers` is untouched, so every extractor and the legacy candidate builder give the same
+  output on and off (tested). Off, the event is exactly as before. No new request. 4 tests; suite 3,892 passed.
