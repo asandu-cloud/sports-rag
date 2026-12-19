@@ -6334,3 +6334,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   on the event as plain rows (`extra_markets`: bookmaker, bet id, selection, line, price), split by the price
   table's parser. `bookmakers` is untouched, so every extractor and the legacy candidate builder give the same
   output on and off (tested). Off, the event is exactly as before. No new request. 4 tests; suite 3,892 passed.
+- New-markets task 3 done: with the switch on, a read keeps the event's new-market prices as one extra result
+  (`priced_markets`, no projection, "unavailable", the rows in its context). It is added after the statistical
+  cache check, so it never clears the cache; the compiler never selects it and the card builds with it (tested).
+  Off, or no rows, the read is as before. 5 tests; suite 3,897 passed; golden no changes across 54 fixtures.
