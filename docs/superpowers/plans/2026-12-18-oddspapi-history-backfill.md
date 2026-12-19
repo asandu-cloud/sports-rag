@@ -18,6 +18,15 @@ bet ids and selections. Raw histories are never cached (they run to about 10 MB 
 
 **Spec:** `docs/superpowers/specs/2026-12-17-new-markets-design.md` section 8.1 (D158).
 
+## Progress
+
+| Task | What | Status | Commits | Tests and outcome |
+|---|---|---|---|---|
+| 1 | Translate a history into rows | In progress | | |
+| 2 | The file and the match list | Not started | | |
+| 3 | The run | Not started | | |
+| 4 | Coverage and agreement report | Not started | | |
+
 ## Global Constraints
 
 - OddsPapi keeps nothing before 1 Jan 2026 on any plan; the free plan's history covers finished matches only.
