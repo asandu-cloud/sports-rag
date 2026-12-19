@@ -173,3 +173,94 @@ def test_an_awarded_match_has_the_owners_note():
     awarded = evaluate(leg("goals", "over", 2.5), match_state(row(status="AWD", goals=(3, 0))))
     assert awarded["state"] == "unknown"
     assert awarded["note"] == "Awarded without a full match: Spix can't settle this leg."
+
+
+def halves(status, minute, goals, halftime=None, fulltime=(None, None), corners=(5, 3)):
+    """A /fixtures answer with the half-time score API-Football gives once the first half is over."""
+    answer = row(status=status, minute=minute, goals=goals, fulltime=fulltime, corners=corners)
+    answer["score"]["halftime"] = {"home": halftime[0], "away": halftime[1]} if halftime else \
+        {"home": None, "away": None}
+    return answer
+
+
+def state_of(market, side, line, answer, settled=True):
+    from data_platform.services.bet_tracker_rules import evaluate, match_state
+
+    return evaluate(leg(market, side, line), match_state(answer), settled=settled)["state"]
+
+
+def test_first_half_leg_settles_at_half_time():
+    """D158: a first-half leg is decided at half time, and the second half never changes it."""
+    assert state_of("h1_goals", "under", 1.5, halves("1H", 30, (1, 0))) == "live"
+    assert state_of("h1_goals", "under", 1.5, halves("HT", 45, (1, 0), halftime=(1, 0))) == "won"
+    assert state_of("h1_goals", "under", 1.5, halves("2H", 80, (3, 2), halftime=(1, 0))) == "won"
+    assert state_of("h1_goals", "over", 0.5, halves("1H", 20, (0, 1))) == "won"  # an Over already won
+    assert state_of("h1_moneyline", "home", None, halves("1H", 40, (1, 0))) == "live"
+    assert state_of("h1_moneyline", "home", None, halves("2H", 50, (1, 1), halftime=(1, 0))) == "won"
+    assert state_of("h1_btts", "yes", None, halves("FT", 90, (2, 2), halftime=(2, 0), fulltime=(2, 2))) == "lost"
+    assert state_of("h1_spreads", "away", 0.5, halves("HT", 45, (0, 0), halftime=(0, 0))) == "won"
+    # no half-time score yet: wait while the match runs, unknown once it ends without one
+    assert state_of("h1_home_goals", "over", 0.5, halves("2H", 60, (1, 0))) == "live"
+    assert state_of("h1_home_goals", "over", 0.5, halves("FT", 90, (1, 0), fulltime=(1, 0))) == "unknown"
+
+
+def test_second_half_leg_ignores_first_half_goals():
+    assert state_of("h2_goals", "over", 0.5, halves("HT", 45, (2, 1), halftime=(2, 1))) == "live"
+    assert state_of("h2_goals", "over", 0.5, halves("2H", 70, (2, 2), halftime=(2, 1))) == "won"
+    assert state_of("h2_goals", "under", 1.5, halves("2H", 70, (2, 2), halftime=(2, 1))) == "live"
+    assert state_of("h2_moneyline", "away", None,
+                    halves("FT", 90, (2, 2), halftime=(2, 1), fulltime=(2, 2))) == "won"
+    assert state_of("h2_away_goals", "under", 0.5,
+                    halves("FT", 90, (2, 1), halftime=(2, 1), fulltime=(2, 1))) == "won"
+    assert state_of("h2_btts", "no", None, halves("1H", 30, (1, 1))) == "live"
+
+
+def test_double_chance_settles_at_full_time():
+    assert state_of("double_chance", "home_draw", None, halves("2H", 85, (1, 1), halftime=(0, 1))) == "live"
+    assert state_of("double_chance", "home_draw", None,
+                    halves("FT", 90, (1, 1), halftime=(0, 1), fulltime=(1, 1))) == "won"
+    assert state_of("double_chance", "home_away", None,
+                    halves("FT", 90, (1, 1), halftime=(0, 1), fulltime=(1, 1))) == "lost"
+
+
+def test_team_over_decided_early():
+    assert state_of("away_goals", "over", 1.5, halves("2H", 60, (0, 2), halftime=(0, 1))) == "won"
+    assert state_of("home_goals", "under", 0.5, halves("1H", 10, (1, 0))) == "lost"
+    assert state_of("home_goals", "under", 0.5, halves("2H", 80, (0, 3), halftime=(0, 1))) == "live"
+    assert state_of("home_corners", "over", 4.5, halves("2H", 60, (0, 0), halftime=(0, 0), corners=(5, 1))) == "won"
+    assert state_of("corners_spreads", "away", 1.5,
+                    halves("FT", 90, (0, 0), halftime=(0, 0), fulltime=(0, 0), corners=(5, 4)), settled=False) == "live"
+    assert state_of("corners_spreads", "away", 1.5,
+                    halves("FT", 90, (0, 0), halftime=(0, 0), fulltime=(0, 0), corners=(5, 4))) == "won"
+
+
+def test_highest_half_waits_for_full_time():
+    assert state_of("highest_half", "second", None, halves("2H", 88, (1, 3), halftime=(1, 0))) == "live"
+    assert state_of("highest_half", "second", None,
+                    halves("FT", 90, (1, 3), halftime=(1, 0), fulltime=(1, 3))) == "won"
+    assert state_of("highest_half", "equal", None,
+                    halves("FT", 90, (1, 1), halftime=(1, 0), fulltime=(1, 1))) == "won"
+
+
+def test_new_markets_supported_and_labelled():
+    from data_platform import new_markets
+    from data_platform.services.bet_tracker_rules import label, supported
+
+    for market, spec in new_markets.MARKETS.items():
+        line = 1.5 if spec["has_line"] else None
+        assert supported(leg(market, spec["sides"][0], line)), market
+    assert not supported(leg("h1_goals", "over", None)) and not supported(leg("double_chance", "home", None))
+    assert label(leg("h1_goals", "over", 1.5), "Everton", "Wolves") == "Over 1.5 goals in the first half"
+    assert label(leg("double_chance", "home_draw", None), "Everton", "Wolves") == "Everton or draw"
+
+
+def test_replay_agrees_with_grader(tmp_path):
+    """The replay feeds a match minute by minute through the real tracker; every new-market leg ends as
+    ``market_results.grade`` settles it on the same match."""
+    from Scripts.ops import bet_tracker_replay as replay
+    from Scripts.tests.test_bet_tracker_replay import match
+
+    result = replay.replay(match(), own_goal_for_event_team=True, folder=tmp_path)
+    new = [c for c in result["checks"] if c.get("new_market")]
+    assert len(new) == len(replay.NEW_LEGS) and all(c["agrees"] is True for c in new)
+    assert all(c["agrees"] is not False for c in result["checks"])

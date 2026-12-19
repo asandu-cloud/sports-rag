@@ -11,7 +11,10 @@ from __future__ import annotations
 import statistics
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
-from rag_ingest.core import engine_switches
+try:
+    from rag_ingest.core import engine_switches
+except ImportError:  # run from the repo root (the jobs, the website): Scripts is a package there
+    from Scripts.rag_ingest.core import engine_switches
 
 SWITCH = "SPIX_NEW_MARKETS"
 

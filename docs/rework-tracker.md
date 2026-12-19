@@ -6359,3 +6359,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   grade as before. The owner dashboard names every new market in plain words and grades double chance and team
   goals; first-half, second-half, new corners and cards picks wait there with a reason, because the dashboard
   keeps no half-time score or cards yet (open item). 6 tests; suite 3,933 passed.
+- New-markets task 8 done: the bet tracker follows every new market. A first-half leg is decided at half time
+  (`score.halftime`), a second-half leg counts only the goals after it, a team's total counts that team, and double
+  chance and the highest-scoring half settle at full time; an Over already won is decided early, as today. The
+  replay tool follows one leg of each new market and agrees with the price table's grading on all 18 (test match).
+  7 tests; suite 3,940 passed.
