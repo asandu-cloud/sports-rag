@@ -6304,3 +6304,16 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   prices of the same bet, about a year of history) and the model bench (`2026-12-18-new-markets-bench.md`, 5 tasks;
   half-split, market-split and team-counts models, D77's pass mark, judged once on 2026). All four plans and the
   revert point are in the "Spix New Markets Plans" doc (https://claude.ai/artifact/EWPbwqGbaTDZzSV86x2Vwy).
+
+**D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
+D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
+approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in
+the plain-wording look of D157): each Most likely pick's own rows of past matches where the same bet was priced like
+tonight, each tagged "Backs it", "As priced" or "Against it" against what the price said, one plain sentence built from
+those tags ("Past matches went about as the price said."), row ranges as chances ("12 matches at 69–71%", the
+design's default; the owner did not choose odds), and a sheet with each match's chance. Backend confirmed the
+`pick-evidence.v2` reading on 19 Dec (corners history from 9 Oct; a new-market pick may carry its own `since` and null
+`detail`/`means`). Design: `docs/superpowers/specs/2026-12-19-priced-like-this-display-design.md`; plan:
+`docs/superpowers/plans/2026-12-19-priced-like-this-display.md` (3 tasks). Built behind `SPIX_PICK_EVIDENCE=priced`;
+live stays `on` and its card is unchanged. A link-only `?preview=priced` sample (like D84) shows backend's real v2
+card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the owner's own OK.
