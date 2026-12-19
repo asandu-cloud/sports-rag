@@ -46,7 +46,7 @@ def test_each_rule_is_recorded_per_read(tmp_path):
 
     out = tmp_path / "shadow.sqlite3"
     counts = shadow_picks.record(out, matches_path=matches_file(tmp_path))
-    assert counts == {"reads": 1, "picks": 6}
+    assert counts == {"reads": 1, "picks": 9}  # three rules (D158 added fairest-wide)
     found = shadow(out)
     options = [o for m in MARKETS for o in m["options"]]
     likeliest = rec.most_likely(rec.suggestion(m["options"]) for m in MARKETS)
@@ -67,7 +67,7 @@ def test_a_read_is_recorded_once(tmp_path):
     out, source = tmp_path / "shadow.sqlite3", matches_file(tmp_path)
     assert shadow_picks.record(out, matches_path=source)["reads"] == 1
     assert shadow_picks.record(out, matches_path=source) == {"reads": 0, "picks": 0}
-    assert len(shadow(out)) == 6
+    assert len(shadow(out)) == 9
 
 
 def test_a_new_rule_is_recorded_for_reads_already_seen(tmp_path):
@@ -80,7 +80,7 @@ def test_a_new_rule_is_recorded_for_reads_already_seen(tmp_path):
     assert shadow_picks.record(out, matches_path=source, rules=rules) == {"reads": 1, "picks": 1}
     with sqlite3.connect(out) as db:
         assert db.execute("SELECT rule, picks FROM recorded ORDER BY rule").fetchall() == [
-            ("corners_only", 1), ("fairest", 3), ("likeliest", 3)]
+            ("corners_only", 1), ("fairest", 3), ("fairest-wide", 3), ("likeliest", 3)]
 
 
 def test_the_command_records_and_a_failure_is_a_warning(tmp_path, monkeypatch, capsys):
@@ -94,3 +94,42 @@ def test_the_command_records_and_a_failure_is_a_warning(tmp_path, monkeypatch, c
     assert "5 reads recorded, 28 picks" in capsys.readouterr().out
     monkeypatch.setattr(shadow_picks, "record", lambda path: 1 / 0)
     assert cli.main(["shadow-picks"]) == 1
+
+
+WIDE = MARKETS + [
+    {"market": "double_chance", "options": [option("double_chance", "home_draw", None, 0.74, 1.35),
+                                            option("double_chance", "home_away", None, 0.70, 1.42),
+                                            option("double_chance", "draw_away", None, 0.56, 1.78)]},
+    {"market": "h1_goals", "options": [option("h1_goals", "over", 0.5, 0.71, 1.40),
+                                       option("h1_goals", "under", 0.5, 0.29, 3.45)]},
+]
+
+
+def test_fairest_wide_recorded_per_read(tmp_path):
+    """D158: ``fairest-wide`` picks over every market the read stored, one bet a family."""
+    from data_platform import recommendations as rec
+    from data_platform.services import match_before_kickoff, shadow_picks
+
+    path = tmp_path / "prices.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript(match_before_kickoff.SCHEMA)
+        db.execute("INSERT INTO matches (fixture_id, kickoff_utc, last_read_id, markets_json, built_at) "
+                   "VALUES (7, '2026-12-20T15:00:00+00:00', 9300, ?, 'x')", (json.dumps(WIDE),))
+    out = tmp_path / "shadow.sqlite3"
+    shadow_picks.record(out, matches_path=path)
+    wide = rec.best_bets((o for m in WIDE for o in m["options"]), wide=True)
+    assert wide and [r[4:7] for r in shadow(out) if r[2] == "fairest-wide"] == [
+        (o["market"], o["side"], o["line"]) for o in wide]
+    assert {r[4] for r in shadow(out) if r[2] == "fairest-wide"} & {"double_chance", "h1_goals"}
+
+
+def test_fairest_stays_on_five_markets():
+    from data_platform import recommendations as rec
+    from data_platform.services import shadow_picks
+
+    fairest = shadow_picks.RULES["fairest"](WIDE)
+    assert fairest == rec.best_bets(o for m in MARKETS for o in m["options"])
+    assert {o["market"] for o in fairest} <= set(rec.MARKETS)
+    likeliest = shadow_picks.RULES["likeliest"](WIDE)
+    assert {o["market"] for o in likeliest} <= set(rec.LIKELIEST_WIDE)
+    assert shadow_picks.RULES["likeliest"](MARKETS) == rec.most_likely(rec.suggestion(m["options"]) for m in MARKETS)

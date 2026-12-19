@@ -6349,3 +6349,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   still picks from today's five plus double chance; fairest picks from every market, one bet a family, checked on
   first-half and second-half scores. Older reads get exactly today's block (tested). 17 tests; suite 3,923
   passed; golden no changes across 54 fixtures.
+- New-markets task 6 done: the shadow recording gains `fairest-wide` (every market the read stored, one bet a
+  family); `fairest` stays on today's five markets, so the two differ from the release on. The picks test gains
+  rule `fairest-wide` (version 1): its fresh block adds each match's new markets from the price table's prices
+  before kickoff, graded with the price table's results, beside likeliest and fairest. No run on the Mac; the
+  fresh run is the release check, on the server. 4 tests; suite 3,927 passed.
