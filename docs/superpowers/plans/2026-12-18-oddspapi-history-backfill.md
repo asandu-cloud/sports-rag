@@ -24,7 +24,7 @@ bet ids and selections. Raw histories are never cached (they run to about 10 MB 
 |---|---|---|---|---|
 | 1 | Translate a history into rows | Done | 66a7ac1, done commit | 5 tests; suite 3,876 passed, 5 skipped. The cached /v4/markets maps 509 markets onto all 24 bet ids |
 | 2 | The file and the match list | Done | 647430f, done commit | 6 tests; suite 3,882 passed, 5 skipped. Windows counted from 1 Jan 2026; a failed list is not recorded as listed |
-| 3 | The run | Not started | | |
+| 3 | The run | In progress | | |
 | 4 | Coverage and agreement report | Not started | | |
 
 ## Global Constraints
