@@ -23,7 +23,7 @@ bet ids and selections. Raw histories are never cached (they run to about 10 MB 
 | Task | What | Status | Commits | Tests and outcome |
 |---|---|---|---|---|
 | 1 | Translate a history into rows | Done | 66a7ac1, done commit | 5 tests; suite 3,876 passed, 5 skipped. The cached /v4/markets maps 509 markets onto all 24 bet ids |
-| 2 | The file and the match list | Not started | | |
+| 2 | The file and the match list | In progress | | |
 | 3 | The run | Not started | | |
 | 4 | Coverage and agreement report | Not started | | |
 
