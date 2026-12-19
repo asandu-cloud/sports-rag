@@ -139,7 +139,8 @@ def match(conn: sqlite3.Connection, client, fixtures: Iterable[Mapping[str, Any]
           now: Optional[datetime] = None) -> Dict[str, Any]:
     """Find each fixture's OddsPapi id: one ``/v4/fixtures`` list per competition and window not listed before,
     each new list counted against this month's ``cap`` before it is asked (an answer already cached costs
-    nothing). A fixture is matched only when ``oddspapi.match_fixtures`` finds exactly one; the rest are counted."""
+    nothing). A window is listed only once it is over. A fixture is matched only when ``oddspapi.match_fixtures``
+    finds exactly one; the rest are counted."""
     now = now or datetime.now(timezone.utc)
     month = now.strftime("%Y-%m")
     groups: Dict[Tuple[str, str], Dict[str, Any]] = {}
@@ -149,9 +150,12 @@ def match(conn: sqlite3.Connection, client, fixtures: Iterable[Mapping[str, Any]
         start, frm, to = _window(f["kickoff"], window_days)
         groups.setdefault((f["league"], start), {"from": frm, "to": to, "fixtures": []})["fixtures"].append(f)
     listed = {tuple(r) for r in conn.execute("SELECT league, start FROM windows")}
-    out = {"listed": 0, "matched": 0, "unmatched": 0, "failed": 0, "stopped_at_cap": False}
+    out = {"listed": 0, "matched": 0, "unmatched": 0, "failed": 0, "waiting": 0, "stopped_at_cap": False}
     for (league, start), group in sorted(groups.items(), key=lambda g: (g[0][1], g[0][0])):
         if (league, start) in listed:
+            continue
+        if oddspapi.utc(group["to"]) > now:  # still running: listed once over, so no later match is left out
+            out["waiting"] += 1
             continue
         params = {"tournamentId": oddspapi.TOURNAMENTS[league], "from": group["from"], "to": group["to"]}
         billable = not client.cached(FIXTURES, **params)

@@ -142,7 +142,7 @@ def test_one_list_per_league_and_window():
     conn = store()
     out = oh.match(conn, client, fixtures, cap=100, window_days=7, now=NOW)
     assert len(client.calls) == 3 and {c["tournamentId"] for c in client.calls} == {17, 8}
-    assert out == {"listed": 3, "matched": 4, "unmatched": 0, "failed": 0, "stopped_at_cap": False}
+    assert out == {"listed": 3, "matched": 4, "unmatched": 0, "failed": 0, "waiting": 0, "stopped_at_cap": False}
     assert dict(conn.execute("SELECT fixture_id, oddspapi_id FROM matches")) == {1: "a", 2: "b", 3: "c", 4: "d"}
     assert conn.execute("SELECT used FROM billable WHERE month = '2026-12'").fetchone() == (3,)
 
@@ -314,3 +314,15 @@ def test_output_has_no_key(monkeypatch, tmp_path, capsys):
     out = capsys.readouterr()
     assert seen["key"] == secret and code == 1
     assert secret not in out.out + out.err and "apiKey" not in out.out + out.err
+
+
+def test_window_not_ended_waits():
+    """A window still running is not listed (its later matches would never be matched); it is listed once over."""
+    fixtures = [ours(1, "EPL", 3, "Arsenal", "Chelsea"), ours(2, "EPL", 17, "Leeds", "Wolves")]
+    client = FakeClient({17: [theirs("a", 3, "Arsenal", "Chelsea"), theirs("c", 17, "Leeds", "Wolves")]})
+    conn = store()
+    out = oh.match(conn, client, fixtures, cap=100, window_days=7, now=datetime(2026, 1, 17, 20, tzinfo=timezone.utc))
+    assert out["listed"] == 1 and out["waiting"] == 1 and len(client.calls) == 1
+    later = oh.match(conn, client, fixtures, cap=100, window_days=7, now=datetime(2026, 1, 24, tzinfo=timezone.utc))
+    assert later["listed"] == 1 and later["waiting"] == 0
+    assert dict(conn.execute("SELECT fixture_id, oddspapi_id FROM matches")) == {1: "a", 2: "c"}

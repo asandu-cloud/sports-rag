@@ -6326,3 +6326,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   a rerun repeats no billable call; "no history" is recorded, any other error stops the run after what is saved.
   The key is loaded from `.env` by the command and never printed (tested). It needs a cached `/v4/markets` answer
   and never buys one. Not run: the probe and the run wait for the owner's OK. 5 tests; suite 3,887 passed, 5 skipped.
+- 20 Dec, the owner's OK: `/v4/account` (free) showed 38 of 250 used in December; one `/v4/fixtures` probe for the
+  Premier League over 31 days was accepted (57 matches), so `--window-days 31` lists 2026 in about 150 requests;
+  39 of 250 used after. Fix found with it: a window still running is now listed only once it is over, so its later
+  matches are not left out. 1 test; suite 3,888 passed, 5 skipped.
