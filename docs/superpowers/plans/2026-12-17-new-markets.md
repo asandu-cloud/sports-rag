@@ -47,7 +47,7 @@ Written 17 Dec. Build started 19 Dec (owner), inline.
 | 6 | Shadow rule and picks test | Done | fcaeceb, done commit | 4 tests; suite 3,927 passed, 5 skipped. No locked or fresh run on the Mac |
 | 7 | Reel and dashboard grading | Done | 522a4f1, done commit | 6 tests; suite 3,933 passed, 5 skipped. Dashboard: half, corners and cards picks wait |
 | 8 | Bet tracker | Done | 75b383d, done commit | 7 tests; suite 3,940 passed, 5 skipped. Replay: 18 new-market legs agree with the grader |
-| 9 | Size and load check, frontend request | In progress | | |
+| 9 | Size and load check, frontend request | Done | 23c704b, done commit | 2 tests; suite 3,942 passed, 5 skipped; golden unchanged. Packed read +4.6 KB, card +2.8 ms (54 matches) |
 
 ## Global Constraints
 

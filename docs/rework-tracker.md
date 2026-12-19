@@ -6364,3 +6364,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   chance and the highest-scoring half settle at full time; an Over already won is decided early, as today. The
   replay tool follows one leg of each new market and agrees with the price table's grading on all 18 (test match).
   7 tests; suite 3,940 passed.
+- New-markets task 9 done: `python -m Scripts.ops.new_markets_check` evaluates stored matches with the switch off and
+  on (set inline, never `.env`). On the 54 golden matches with that day's prices: each read version grows about
+  4.6 KB packed (median 62.2 to 66.8 KB) and the card builds in about 16 ms instead of 13; every new market had
+  options on all 54, cards on 40. The design gains section 7.5.1, the exact block fields for the frontend, with a
+  real wide block beside it. 2 tests; suite 3,942 passed; golden unchanged with the switches off.
