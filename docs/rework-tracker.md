@@ -6313,3 +6313,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   price table stores (away handicap flipped as for bet 4), and plain-word labels. `SPIX_NEW_MARKETS` (off, on;
   default off) joins `engine_switches`, so every read records it. Nothing reads the catalogue yet. 26 tests; suite
   3,871 passed, 5 skipped.
+- OddsPapi backfill task 1 done (built before new-markets task 2, so the listing can use December's quota):
+  `services/oddspapi_history.py` turns a match's price history into the price table's rows, each bookmaker's last
+  active price before kickoff, in API-Football's bet ids and words. On OddsPapi's own market list it reaches all 24
+  bets (the 19 new ones plus today's five; 509 markets). No request made. 5 tests; suite 3,876 passed, 5 skipped.
