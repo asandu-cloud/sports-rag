@@ -6321,3 +6321,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   billable), our finished fixtures read inside `data_access()`, and the match listing: one `/v4/fixtures` list per
   competition and window not listed before, counted against the month's cap before it is asked; a fixture is
   matched only on exactly one hit. Tested with a fake client; no request made. 6 tests; suite 3,882 passed, 5 skipped.
+- OddsPapi backfill task 3 done: `python -m Scripts.data_platform oddspapi-history --since 2026-01-01 --cap <n>`
+  lists, then fetches each match's history with `fresh` (never cached), saving its rows and its done line together;
+  a rerun repeats no billable call; "no history" is recorded, any other error stops the run after what is saved.
+  The key is loaded from `.env` by the command and never printed (tested). It needs a cached `/v4/markets` answer
+  and never buys one. Not run: the probe and the run wait for the owner's OK. 5 tests; suite 3,887 passed, 5 skipped.

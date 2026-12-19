@@ -180,3 +180,89 @@ def match(conn: sqlite3.Connection, client, fixtures: Iterable[Mapping[str, Any]
         out["matched"] += len(found)
         out["unmatched"] += len(group["fixtures"]) - len(found)
     return out
+
+
+HISTORY = "/v4/historical-odds"
+FOUR = ("pinnacle", "bet365.es", "1xbet", "williamhill")
+DEFAULT_PATH = oddspapi.CACHE.parent / "oddspapi_history.sqlite3"
+LISTS = oddspapi.CACHE / "history-lists"  # the fixture lists only; price histories are never cached
+
+
+def NOW() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def book_groups(books: str) -> List[List[str]]:
+    """Pinnacle alone, the others three a request (OddsPapi's limit), as ``oddspapi.histories`` asks."""
+    slugs = FOUR if books == "four" else tuple(oddspapi.BOOKS.values())
+    others = sorted(set(slugs) - {"pinnacle"}, key=slugs.index)
+    return [["pinnacle"]] + [others[i:i + 3] for i in range(0, len(others), 3)]
+
+
+def _history(client, odds_id: str, groups: List[List[str]]) -> Optional[Dict[str, Any]]:
+    """``{slug: body}`` from ``client.fresh``; None when OddsPapi has no history for any group (404 NOT_FOUND)."""
+    bodies, missing = {}, 0
+    for group in groups:
+        try:
+            body = client.fresh(HISTORY, fixtureId=odds_id, bookmakers=",".join(group))
+        except oddspapi.OddsPapiError as exc:
+            if exc.code != "NOT_FOUND":
+                raise
+            missing += 1
+            continue
+        bodies.update({slug: body if isinstance(body, dict) else {} for slug in group})
+    return None if missing == len(groups) else bodies
+
+
+def run(conn: sqlite3.Connection, client, fixtures: List[Mapping[str, Any]], catalogue: Mapping[str, tuple], *,
+        cap: int, window_days: int = 7, books: str = "all", limit: Optional[int] = None,
+        now: Optional[datetime] = None, log=print) -> Dict[str, Any]:
+    """List, then fetch each matched match not done yet: its rows and its ``done`` line in one transaction, a count
+    line every 50 matches. An error answer other than "no history" stops the run (raised) after what is saved."""
+    now = now or NOW()
+    out = {**match(conn, client, fixtures, cap=cap, window_days=window_days, now=now),
+           "priced": 0, "no_history": 0, "rows": 0}
+    done = {r[0] for r in conn.execute("SELECT fixture_id FROM done")}
+    wanted = {f["fixture_id"] for f in fixtures}
+    todo = [(fid, oid, kickoff) for fid, oid, kickoff in
+            conn.execute("SELECT fixture_id, oddspapi_id, kickoff_utc FROM matches ORDER BY kickoff_utc, fixture_id")
+            if fid in wanted and fid not in done]
+    groups = book_groups(books)
+    for n, (fixture_id, odds_id, kickoff) in enumerate(todo[:limit] if limit is not None else todo, 1):
+        bodies = _history(client, odds_id, groups)
+        found = rows(bodies or {}, catalogue, datetime.fromisoformat(kickoff))
+        status = "no_history" if bodies is None else "priced"
+        with conn:
+            conn.executemany("INSERT INTO prices VALUES (?, ?, ?, ?, ?, ?, ?)", [(fixture_id, *r) for r in found])
+            conn.execute("INSERT INTO done VALUES (?, ?, ?, ?)", (fixture_id, status, len(found), NOW().isoformat()))
+        out[status] += 1
+        out["rows"] += len(found)
+        if n % 50 == 0:
+            log(f"[oddspapi-history] {n} of {len(todo)}: priced {out['priced']}, no history {out['no_history']}, "
+                f"rows {out['rows']}, billable this month {_used(conn, now.strftime('%Y-%m'))}")
+    out["billable_used"] = _used(conn, now.strftime("%Y-%m"))
+    return out
+
+
+def make_client(key: str, cap: int):
+    """A client whose fixture lists are cached apart; its own budget leaves the month's cap to ``match``."""
+    client = oddspapi.OddsPapiClient(key, LISTS, compress=True)
+    client.budget = client._usage()["billable"] + cap
+    return client
+
+
+def load_catalogue() -> Optional[Dict[str, tuple]]:
+    """The market list from a cached ``/v4/markets`` answer (the price confirmation's or the studies'); None if none
+    is cached, so the run never pays for it unasked."""
+    for folder in (oddspapi.CACHE / "confirmation", oddspapi.CACHE):
+        if folder.is_dir():
+            client = oddspapi.OddsPapiClient("", folder)
+            if client.cached("/v4/markets"):
+                return catalogue(client.get("/v4/markets"))
+    return None
+
+
+def open_store(path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(path), timeout=10)
+    conn.executescript(SCHEMA)
+    return conn

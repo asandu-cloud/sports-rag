@@ -2,6 +2,8 @@
 the price table's rows, in API-Football's bet ids and words. No network: bodies are built here in OddsPapi's shape."""
 from __future__ import annotations
 
+import pytest
+
 from datetime import datetime, timezone
 
 from data_platform import new_markets
@@ -212,3 +214,103 @@ def test_our_fixtures_reads_inside_the_gate(session_factory):
     assert entered == [True]
     assert [(f["fixture_id"], f["league"], f["home"], f["away"]) for f in found] == [(10, "EPL", "Arsenal", "Chelsea")]
     assert found[0]["kickoff"] == datetime(2026, 1, 3, 15, tzinfo=timezone.utc)
+
+
+# Task 3: the run. Histories come from ``fresh`` (never cached); a rerun repeats nothing.
+class HistoryClient(FakeClient):
+    def __init__(self, theirs=None, histories=None, *, missing=(), broken=()):
+        super().__init__(theirs)
+        self.histories, self.missing, self.broken = histories or {}, set(missing), set(broken)
+        self.fresh_calls, self.cached_history = [], False
+
+    def get(self, path, **params):
+        if path == "/v4/historical-odds":
+            self.cached_history = True
+        return super().get(path, **params)
+
+    def fresh(self, path, **params):
+        assert path == "/v4/historical-odds"
+        self.fresh_calls.append(params)
+        fid = params["fixtureId"]
+        if fid in self.missing:
+            raise oddspapi.OddsPapiError(path, 404, {"error": {"code": "NOT_FOUND"}})
+        if fid in self.broken:
+            raise oddspapi.OddsPapiError(path, 403, {"error": {"code": "RESTRICTED_ACCESS"}})
+        slugs = params["bookmakers"].split(",")
+        return {"bookmakers": {s: b["bookmakers"][s] for s, b in self.histories.get(fid, {}).items() if s in slugs}}
+
+
+def _jan(day, hour=15):
+    return datetime(2026, 1, day, hour, tzinfo=timezone.utc)
+
+
+def _history(day):
+    before = (_jan(day) - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+    return {"pinnacle": body("pinnacle", {5020: {5020: [{"createdAt": before, "price": 2.0, "active": True}],
+                                                  5021: [{"createdAt": before, "price": 1.8, "active": True}]}})}
+
+
+def _run_setup(**client_kw):
+    fixtures = [ours(1, "EPL", 3, "Arsenal", "Chelsea"), ours(2, "EPL", 4, "Everton", "Fulham")]
+    client = HistoryClient({17: [theirs("a", 3, "Arsenal", "Chelsea"), theirs("b", 4, "Everton", "Fulham")]},
+                           {"a": _history(3), "b": _history(4)}, **client_kw)
+    return fixtures, client
+
+
+def test_rerun_repeats_no_billable_call():
+    fixtures, client = _run_setup()
+    conn, lines = store(), []
+    first = oh.run(conn, client, fixtures, oh.catalogue(CATALOGUE), cap=10, now=NOW, log=lines.append)
+    assert first["priced"] == 2 and first["rows"] == 4 and first["billable_used"] == 1
+    assert len(client.fresh_calls) == 8  # Pinnacle alone, then the other 7 three a call: 4 calls a match
+    again = HistoryClient()
+    second = oh.run(conn, again, fixtures, oh.catalogue(CATALOGUE), cap=10, now=NOW, log=lines.append)
+    assert again.calls == [] and again.fresh_calls == [] and second["priced"] == 0
+    assert conn.execute("SELECT count(*) FROM prices").fetchone() == (4,)
+    assert dict(conn.execute("SELECT fixture_id, rows FROM done")) == {1: 2, 2: 2}
+
+
+def test_histories_never_cached():
+    fixtures, client = _run_setup()
+    oh.run(store(), client, fixtures, oh.catalogue(CATALOGUE), cap=10, books="four", now=NOW, log=lambda _: None)
+    assert client.cached_history is False
+    assert [c["bookmakers"] for c in client.fresh_calls[:2]] == ["pinnacle", "bet365.es,1xbet,williamhill"]
+
+
+def test_no_history_is_recorded_not_fatal():
+    fixtures, client = _run_setup(missing={"a"})
+    conn = store()
+    out = oh.run(conn, client, fixtures, oh.catalogue(CATALOGUE), cap=10, now=NOW, log=lambda _: None)
+    assert out["no_history"] == 1 and out["priced"] == 1
+    assert dict(conn.execute("SELECT fixture_id, status FROM done")) == {1: "no_history", 2: "priced"}
+
+
+def test_other_error_stops_the_run_after_saving_what_is_done():
+    fixtures, client = _run_setup(broken={"b"})
+    conn = store()
+    with pytest.raises(oddspapi.OddsPapiError):
+        oh.run(conn, client, fixtures, oh.catalogue(CATALOGUE), cap=10, now=NOW, log=lambda _: None)
+    assert dict(conn.execute("SELECT fixture_id, status FROM done")) == {1: "priced"}
+
+
+def test_output_has_no_key(monkeypatch, tmp_path, capsys):
+    from data_platform import cli
+
+    secret = "sk-test-0123456789abcdef"
+    monkeypatch.setenv("ODDSPAPI_API_KEY", secret)
+    fixtures, client = _run_setup(broken={"b"})
+    seen = {}
+
+    def make_client(key, cap):
+        seen["key"] = key
+        return client
+
+    monkeypatch.setattr(oh, "make_client", make_client)
+    monkeypatch.setattr(oh, "load_catalogue", lambda: oh.catalogue(CATALOGUE))
+    monkeypatch.setattr(oh, "our_fixtures", lambda since, until, **kw: fixtures)
+    monkeypatch.setattr(oh, "NOW", lambda: NOW)
+    code = cli.main(["oddspapi-history", "--since", "2026-01-01", "--until", "2026-01-31", "--cap", "5",
+                     "--out", str(tmp_path / "h.sqlite3")])
+    out = capsys.readouterr()
+    assert seen["key"] == secret and code == 1
+    assert secret not in out.out + out.err and "apiKey" not in out.out + out.err
