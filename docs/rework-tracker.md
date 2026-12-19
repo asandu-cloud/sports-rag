@@ -6304,3 +6304,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   prices of the same bet, about a year of history) and the model bench (`2026-12-18-new-markets-bench.md`, 5 tasks;
   half-split, market-split and team-counts models, D77's pass mark, judged once on 2026). All four plans and the
   revert point are in the "Spix New Markets Plans" doc (https://claude.ai/artifact/EWPbwqGbaTDZzSV86x2Vwy).
+- 19 Dec, the frontend's reading of `pick-evidence.v2` checked with the backend before it builds the approved display:
+  confirmed, with corners prices from 9 Oct (not 6 Oct; 902 matches on the server to 18 Dec) and the window start
+  shown from the value (2024-08-01 this season). For the new markets, a pick will carry its own `since` and no stat
+  (plan `2026-12-18-priced-like-this-new-markets.md` task 3 updated).
