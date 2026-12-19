@@ -8,7 +8,8 @@ gets +1, so the away side's line is flipped both ways, as ``odds_provider`` does
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
+import statistics
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from rag_ingest.core import engine_switches
 
@@ -148,3 +149,79 @@ def label(market: str, side: str, line: Optional[float], home: str, away: str) -
         return {"first": "More goals in the first half", "second": "More goals in the second half",
                 "equal": "Same goals in each half"}[side]
     raise ValueError(f"not a new market: {market!r}")
+
+
+def rows_from_result(canonical_results: Iterable[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """The rows a read's ``priced_markets`` result keeps (task 3); [] when the read has none."""
+    for result in canonical_results or []:
+        if ((result or {}).get("market") or {}).get("key") == "priced_markets":
+            return list(((result.get("context") or {}).get("priced_rows")) or [])
+    return []
+
+
+def _power(prices: List[float], total: float) -> List[float]:
+    """Power margin removal to a chosen sum: 1 for a market's exclusive sides, 2 for double chance (each match
+    outcome sits in two of its three sides)."""
+    from .devig import _bisect
+
+    implied = [1 / p for p in prices]
+    k = _bisect(lambda k: sum(q ** k for q in implied) - total, 1e-6, 50.0)
+    fair = [q ** k for q in implied]
+    return [q * total / sum(fair) for q in fair]
+
+
+def _half(line: Optional[float]) -> bool:
+    return line is not None and abs(abs(float(line)) % 1 - 0.5) < 1e-9
+
+
+def options(rows: Iterable[Mapping[str, Any]], *, home: str, away: str) -> Dict[str, List[Dict[str, Any]]]:
+    """Every option of each new market the rows price, in today's option shape: lines ascending (a handicap by the
+    home side's line, each side with its own), sides in the catalogue's order. A line is kept only when at least
+    ``fair_prices.MIN_BOOKS`` bookmakers price all its sides; half lines only."""
+    from . import fair_prices
+    from .recommendations import LONG_SHOT
+
+    # market -> stored line -> bookmaker -> side -> best price; market -> bookmaker -> [(side, own line, price)]
+    lines: Dict[str, Dict[Any, Dict[str, Dict[str, float]]]] = {}
+    books: Dict[str, Dict[str, List[tuple]]] = {}
+    for r in rows or []:
+        option = option_of(r.get("bet_id"), r.get("selection"), r.get("line"))
+        try:
+            price = float(r.get("price"))
+        except (TypeError, ValueError):
+            continue
+        if option is None or price < 1.01:
+            continue
+        market, side = option["market"], option["side"]
+        spec = MARKETS[market]
+        stored = None if not spec["has_line"] else float(r["line"])
+        if spec["has_line"] and not _half(stored):
+            continue
+        book = str(r.get("bookmaker") or "")
+        sides = lines.setdefault(market, {}).setdefault(stored, {}).setdefault(book, {})
+        sides[side] = max(price, sides.get(side, 0.0))
+        books.setdefault(market, {}).setdefault(book, []).append((side, option["line"], price))
+    found: Dict[str, List[Dict[str, Any]]] = {}
+    for market in MARKETS:
+        spec, out = MARKETS[market], []
+        total = 2.0 if spec["kind"] == "double_chance" else 1.0
+        for stored in sorted(lines.get(market, {}), key=lambda line: -1e9 if line is None else line):
+            full = [quotes for quotes in lines[market][stored].values() if all(s in quotes for s in spec["sides"])]
+            if len(full) < fair_prices.MIN_BOOKS:
+                continue
+            fair = [_power([quotes[s] for s in spec["sides"]], total) for quotes in full]
+            entries = []
+            for index, side in enumerate(spec["sides"]):
+                line = -stored if spec["kind"] == "handicap" and side == "away" else stored
+                price = fair_prices.typical_price(books[market], market, side, line)
+                if price is None:
+                    break
+                chance = statistics.median(f[index] for f in fair)
+                entries.append({"market": market, "side": side, "line": line,
+                                "label": label(market, side, line, home, away), "chance": chance,
+                                "typical_price": price, "long_shot": chance < LONG_SHOT})
+            else:
+                out.extend(entries)
+        if out:
+            found[market] = out
+    return found

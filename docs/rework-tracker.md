@@ -6338,3 +6338,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   (`priced_markets`, no projection, "unavailable", the rows in its context). It is added after the statistical
   cache check, so it never clears the cache; the compiler never selects it and the card builds with it (tested).
   Off, or no rows, the read is as before. 5 tests; suite 3,897 passed; golden no changes across 54 fixtures.
+- New-markets task 4 done: `new_markets.options` turns the prices into options in today's shape (chance from each
+  bookmaker's sides devigged together by the power method, median across bookmakers, 2 for double chance; today's
+  typical price; half lines only; a line needs 2 bookmakers pricing every side). On the 20 latest matches of a copy
+  of the price table, every new market gives options on all 20, cards on 5 (its prices come late). Not shown
+  anywhere yet. 9 tests; suite 3,906 passed.
