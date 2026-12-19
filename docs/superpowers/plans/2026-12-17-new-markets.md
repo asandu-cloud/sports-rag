@@ -45,7 +45,7 @@ Written 17 Dec. Build started 19 Dec (owner), inline.
 | 4 | Options from prices | Done | b7ccc1a, done commit | 9 tests; suite 3,906 passed, 5 skipped. 20 real matches: every market fills 20/20 but cards 5/20 |
 | 5 | The card's wide list, double chance, the picks | Done | 2e9933e, done commit | 17 tests; suite 3,923 passed, 5 skipped; golden unchanged (54 fixtures) |
 | 6 | Shadow rule and picks test | Done | fcaeceb, done commit | 4 tests; suite 3,927 passed, 5 skipped. No locked or fresh run on the Mac |
-| 7 | Reel and dashboard grading | In progress | | |
+| 7 | Reel and dashboard grading | Done | 522a4f1, done commit | 6 tests; suite 3,933 passed, 5 skipped. Dashboard: half, corners and cards picks wait |
 | 8 | Bet tracker | Not started | | |
 | 9 | Size and load check, frontend request | Not started | | |
 

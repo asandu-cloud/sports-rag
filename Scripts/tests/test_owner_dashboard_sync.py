@@ -252,3 +252,18 @@ def test_value_picks_are_read_inside_the_gate_through_a_read_only_connection(pla
         with pytest.raises(OperationalError, match="readonly"):
             session.execute(text("CREATE TABLE written (a INTEGER)"))
     assert "written" not in {row[0] for row in sqlite3.connect(platform).execute("SELECT name FROM sqlite_master")}
+
+
+def test_new_market_picks_grade_or_wait():
+    """D158: a full-time catalogue pick is graded; a half, corners or cards pick waits with a reason, never an error."""
+    from Scripts.ops.owner_dashboard import report, sync
+    from Scripts.data_platform import new_markets
+
+    match = {"status": "FT", "home_goals": 1, "away_goals": 1, "corners_home": 5, "corners_away": 4}
+    assert sync._outcome({"market": "double_chance", "side": "home_draw", "line": None}, match) == ("hit", None)
+    assert sync._outcome({"market": "away_goals", "side": "over", "line": 1.5}, match) == ("miss", None)
+    outcome, reason = sync._outcome({"market": "h1_goals", "side": "over", "line": 0.5}, match)
+    assert outcome is None and reason
+    assert sync._outcome({"market": "cards", "side": "over", "line": 4.5}, match)[0] is None
+    assert all(name in report.MARKETS for name in new_markets.MARKETS)
+    assert report.MARKETS["h1_goals"] == "Goals in the first half"

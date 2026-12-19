@@ -6354,3 +6354,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   rule `fairest-wide` (version 1): its fresh block adds each match's new markets from the price table's prices
   before kickoff, graded with the price table's results, beside likeliest and fairest. No run on the Mac; the
   fresh run is the release check, on the server. 4 tests; suite 3,927 passed.
+- New-markets task 7 done: the home page reel grades a new market's pick as the price table settles its bet, with
+  the half-time score and cards now loaded from the match's events in the same gated read; today's five markets
+  grade as before. The owner dashboard names every new market in plain words and grades double chance and team
+  goals; first-half, second-half, new corners and cards picks wait there with a reason, because the dashboard
+  keeps no half-time score or cards yet (open item). 6 tests; suite 3,933 passed.

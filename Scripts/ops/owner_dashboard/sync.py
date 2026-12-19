@@ -14,7 +14,7 @@ from functools import partial
 from pathlib import Path
 from typing import Dict, Iterable, List
 
-from Scripts.data_platform import fair_prices as fp, read_json_codec, recommendations, scorecard
+from Scripts.data_platform import fair_prices as fp, new_markets, read_json_codec, recommendations, scorecard
 from Scripts.data_platform.calibration_data import _time
 from Scripts.data_platform.services.refresh_coordination import RefreshBusy, data_access
 
@@ -129,12 +129,17 @@ def _store_facts(conn, fixture_api_id: str, facts: dict) -> None:
                      + values)
 
 
+FULL_TIME_NEW = frozenset({"double_chance", "home_goals", "away_goals"})  # D158: settled on the full-time score
+
+
 def _outcome(pick, match):
     """("hit" | "miss", None) for a graded Most likely pick, else (None, why it waits)."""
     if match["status"] in ("AET", "PEN"):
         return None, "extra time"  # the stored score includes extra time; these markets settle on 90 minutes
     if match["status"] != "FT":
         return None, "not final"
+    if pick["market"] in new_markets.MARKETS and pick["market"] not in FULL_TIME_NEW:
+        return None, "needs the half-time score or the cards, which the dashboard does not keep yet"
     if pick["market"] == "corners":
         if match["corners_home"] is None or match["corners_away"] is None:
             return None, "corners not in yet"
