@@ -6216,6 +6216,13 @@ line yet.
   price table now takes the newest snapshot's kickoff (1 test; no match on the Mac copy changed). Suite 3,842
   passed, 5 skipped; golden "no changes across 54 fixtures". On the server, the four new refresh steps add about
   2 minutes to the first refresh (built from 6 Oct) and seconds after; the files grow about 2–2.5 GB a year.
+- Server check, 19 Dec: line-ups saved for 66 matches since 17 Dec (18 Conference League matches that night), each
+  first version from before kickoff. 104 more versions came after kickoff: 69 the same players reordered (API-Football
+  reorders the lists in play), 35 changed in play. Refreshes on 18 and 19 Dec took 13 minutes, as before phase 0; the
+  five new steps about 39 s together (`priced_history_file` 32 s; its first build on 17 Dec took 12.9 minutes).
+- Fix phase-0 task 1 (19 Dec, the orchestrator's go): versions are compared as sets of players, and once a match has
+  started only a first sighting is kept. 3 tests; suite 3,845 passed, 5 skipped. Rides with the next release; no `.env`
+  line; `spix-fixtures-live` restarts with the release.
 
 **D157 — Plain wording for chances and past-match verdicts (17 Dec; owner; frontend, D-number from the
 orchestrator).** Members said they don't understand chances written as fractions ("about 3 in 4") or the verdicts
@@ -6264,3 +6271,36 @@ together, still each with the owner's OK on the release and on any switch change
 down first: the release tag and the switches it ran with. For the new markets and the fairest rule (D158) that is
 main a396c95, release fe89520 (`prod-2026-12-17-0100`) and `SPIX_BEST_BETS=likeliest`. The scorecard keeps running.
 CLAUDE.md's "The stage rule" section is replaced by "Releasing pick changes".
+
+**D158 — New markets and the fairest picks: design (17 Dec; owner; backend).** Design
+`docs/superpowers/specs/2026-12-17-new-markets-design.md`, waiting for the owner's approval before any code. Revert
+point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100`), `SPIX_BEST_BETS=likeliest`.
+- The owner's choices: every market looked at on 17 Dec joins the options except draw no bet ("that one I don't
+  want"): total cards, team goals, team corners, the corners handicap, first- and second-half goals, result and both
+  teams to score, the first-half handicap, team goals per half and the highest-scoring half. Double chance replaces the
+  ±0.5 handicap ("It's the same bet"); the other handicap lines stay. The fairest rule (D129) goes live over the wider
+  list. All in one release (D159).
+- Measured on phase 0's price table (1,165 matches, Oct–Dec): first-half goals 100% of matches, 9 bookmakers, 6.7%
+  kept; team goals 100%, 7, 7.1%; team corners 94%, 5, 8.6%; total cards 60%, 4, 6.9%. Double chance's bookmakers keep a
+  median 6.1% against 5.2% on the ±0.5 handicap (open point). Team cards, clean sheet and win to nil have 1–2
+  bookmakers and stay out.
+- Built behind a new `SPIX_NEW_MARKETS` (off): the read keeps the new bet ids from the odds call it already makes (no
+  extra requests), each priced by the bookmakers' consensus with no Spix projection; "Explore the match" shows them
+  with "More likely" (as cards, D61). The golden check stays unchanged with the switches off.
+- The ±0.5 handicap is 14% of Most likely's shadow picks and 18% of the fairest rule's (754 reads on the server), so
+  the swap changes real picks.
+- Beside it, no live change: an OddsPapi backfill from 1 Jan 2026 (their history starts there on every plan, per
+  their documentation; a Feb 2024 lookup found no fixture and used 1 of December's 250 requests), Priced like this for
+  the new markets, and a model bench fitted on football-data's 2012–2024 half-time, corners and cards results and judged
+  against the bookmakers on 2026.
+- Owner approved the design 17 Dec ("then you start working"). Double chance is priced from its own market (bet 12),
+  as the design says. Plan: `docs/superpowers/plans/2026-12-17-new-markets.md`, 9 tasks. The new bets travel on the
+  event apart from the bookmakers list today's extractors read, and the read keeps them in one priced-only result, so
+  nothing current can pick them up. The two `.env` lines wait for release day, on the server.
+- 18 Dec, the owner asked for the three pieces beside it to be planned before building: the OddsPapi backfill
+  (`docs/superpowers/plans/2026-12-18-oddspapi-history-backfill.md`, 4 tasks; OddsPapi carries every new market,
+  halves as `p1`/`p2`; one probe call decides 130 or about 480 billable requests; raw histories never cached),
+  Priced like this for the new markets (`2026-12-18-priced-like-this-new-markets.md`, 4 tasks; past chances from real
+  prices of the same bet, about a year of history) and the model bench (`2026-12-18-new-markets-bench.md`, 5 tasks;
+  half-split, market-split and team-counts models, D77's pass mark, judged once on 2026). All four plans and the
+  revert point are in the "Spix New Markets Plans" doc (https://claude.ai/artifact/EWPbwqGbaTDZzSV86x2Vwy).

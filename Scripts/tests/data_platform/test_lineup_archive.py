@@ -53,6 +53,33 @@ def test_a_changed_eleven_is_a_new_version(tmp_path):
     assert 99 not in [p["api_player_id"] for p in first["sides"]["home"]["start_xi"]]
 
 
+def test_same_players_in_another_order_are_not_a_new_version(tmp_path):
+    store = archive(tmp_path)
+    store.record([named(bench_extra=[{"player": {"id": 51, "name": "S51"}}])], BEFORE)
+    shuffled = named(bench_extra=[{"player": {"id": 51, "name": "S51"}}])
+    for side in shuffled["lineups"]:
+        side["startXI"].reverse()
+        side["substitutes"].reverse()
+    assert store.record([shuffled], BEFORE + timedelta(minutes=10)) == 0
+    assert len(store.versions("100")) == 1
+
+
+def test_no_new_version_once_the_match_has_started(tmp_path):
+    store = archive(tmp_path)
+    store.record([named()], BEFORE)
+    played = named(status="1H")
+    played["lineups"][0]["startXI"][3] = {"player": {"id": 99, "name": "P99"}}
+    assert store.record([played], KICKOFF + timedelta(minutes=20)) == 0
+    assert len(store.versions("100")) == 1
+
+
+def test_elevens_first_seen_after_kickoff_are_kept(tmp_path):
+    store = archive(tmp_path)
+    assert store.record([named(status="1H")], KICKOFF + timedelta(minutes=3)) == 1
+    [found] = store.versions("100")
+    assert found["status_short"] == "1H"
+
+
 def test_half_named_is_not_stored(tmp_path):
     store = archive(tmp_path)
     row = named()
