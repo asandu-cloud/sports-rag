@@ -6428,3 +6428,8 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   either. Screenshots on 8100 at 1440 light and dark and 390 (no sideways scroll), port stopped after. Live unchanged:
   the v1 card, its board card and all 9 sheets render byte-identical HTML on main and on this branch; style.css only
   adds rules. app.js at `priced-20261219c`. 31 JS files pass; suite 3,943 passed, 5 skipped.
+- Wording (owner, 20 Dec; backend): on `pick-evidence.v2` cards the detail line says "at this price", as the rows do
+  ("Aston Villa won 10, drew none and lost 2 of their 12 matches at this price."; a draw pick's "league matches at this
+  price were drawn"). v1 keeps "at similar odds". The saved preview card
+  (`static/preview/pick-evidence-priced-card.json`) still has the old words until the frontend refreshes it. 1 test;
+  suite 3,983 passed; golden unchanged.
