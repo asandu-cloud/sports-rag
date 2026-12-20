@@ -6411,6 +6411,10 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   table's on 47,377 of 47,503 (every goals and half market; corners 10 differ; cards 116 of 1,684, so cards are
   reported apart). The bench's football-data file stops at 8 Nov 2026 and needs its 2026/27 files refreshed before the
   run. 3 tests; suite 3,988 passed.
+- New-markets bench task 2 done: `game_read/half_shares.json` (committed), each league's first-half goal share (home and
+  away, 2019–2024: 0.43–0.46 everywhere) and the extra spread of one team's corners and cards around its own mean
+  (2017–2024; corners alpha 0.06–0.09, cards 0 in the Premier League and Championship, up to 0.11 in the Eredivisie).
+  3 tests; suite 3,991 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

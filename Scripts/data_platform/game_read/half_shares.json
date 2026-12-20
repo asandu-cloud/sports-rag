@@ -1,0 +1,84 @@
+{
+ "competitions": {
+  "BelgianProLeague": {
+   "cards_alpha": 0.0374,
+   "corners_alpha": 0.0681,
+   "h1_share_away": 0.4444,
+   "h1_share_home": 0.4448,
+   "matches": 1769
+  },
+  "Bundesliga": {
+   "cards_alpha": 0.0306,
+   "corners_alpha": 0.0659,
+   "h1_share_away": 0.4636,
+   "h1_share_home": 0.4469,
+   "matches": 1835
+  },
+  "Championship": {
+   "cards_alpha": 0.0,
+   "corners_alpha": 0.0563,
+   "h1_share_away": 0.4304,
+   "h1_share_home": 0.4493,
+   "matches": 3312
+  },
+  "EPL": {
+   "cards_alpha": 0.0,
+   "corners_alpha": 0.0839,
+   "h1_share_away": 0.4447,
+   "h1_share_home": 0.4604,
+   "matches": 2280
+  },
+  "Eredivisie": {
+   "cards_alpha": 0.1113,
+   "corners_alpha": 0.0932,
+   "h1_share_away": 0.4448,
+   "h1_share_home": 0.4368,
+   "matches": 1762
+  },
+  "LaLiga": {
+   "cards_alpha": 0.0366,
+   "corners_alpha": 0.0641,
+   "h1_share_away": 0.4327,
+   "h1_share_home": 0.4516,
+   "matches": 2280
+  },
+  "Ligue1": {
+   "cards_alpha": 0.0285,
+   "corners_alpha": 0.0752,
+   "h1_share_away": 0.4549,
+   "h1_share_home": 0.4548,
+   "matches": 2031
+  },
+  "PrimeiraLiga": {
+   "cards_alpha": 0.0531,
+   "corners_alpha": 0.0824,
+   "h1_share_away": 0.4516,
+   "h1_share_home": 0.4515,
+   "matches": 1836
+  },
+  "SerieA": {
+   "cards_alpha": 0.0118,
+   "corners_alpha": 0.0839,
+   "h1_share_away": 0.4433,
+   "h1_share_home": 0.4355,
+   "matches": 2280
+  },
+  "SuperLig": {
+   "cards_alpha": 0.0984,
+   "corners_alpha": 0.0698,
+   "h1_share_away": 0.4379,
+   "h1_share_home": 0.4406,
+   "matches": 2139
+  }
+ },
+ "seasons": {
+  "dispersion": [
+   2017,
+   2024
+  ],
+  "shares": [
+   2019,
+   2024
+  ]
+ }
+}
