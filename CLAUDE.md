@@ -411,7 +411,9 @@ on it. The Discord bot still runs the old engine until A7.
   v1 cards are unchanged; `/app?preview=priced` shows a real v2 card. **Released 20 Dec at e838bd7 (tag
   `prod-2026-12-20-1825`); the owner set `SPIX_PICK_EVIDENCE=priced` and restarted the website at 22:27 EET.**
   Checked on the server: the EPL and LaLiga cards for 21 Dec carry `pick-evidence.v2`, every Most likely pick with
-  rows. Way back: `SPIX_PICK_EVIDENCE=on` and a website restart. D158 Plan 3 (9a8187a) is merged, not released.
+  rows. Way back: `SPIX_PICK_EVIDENCE=on` and a website restart. Released 20 Dec 22:47 EET at ac63ffd (tag
+  `prod-2026-12-20-2047`, owner): D158 Plan 3 (Priced like this for the new markets; its refresh step runs only with
+  `SPIX_NEW_MARKETS=on`) and v2's detail line saying "at this price" (owner, 20 Dec; v1 keeps "at similar odds").
   Tasks 2–9 merged 20 Dec (06b7577), not released, all off: the wide list, the fairest-wide shadow rule, and the
   reel and tracker grading the new markets; a read grows about 4.6 KB packed. The backfill's first run stopped at
   04:18 EET on a 429 after 489 of 4,044 matches (361 priced); OddsPapi's history starts 13 Jan 2026, so this season
