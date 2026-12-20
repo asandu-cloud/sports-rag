@@ -6373,3 +6373,34 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   in the bet tracker could be decided early on one feed answer; the guard that waits for two agreeing answers
   (Man City v Leeds, 2 Dec) now covers every corners market. Suite 3,943 passed. Noted, not changed: a read made
   with the switch on but without new-market prices drops the ±0.5 handicap with no double chance in its place.
+
+**D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
+D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
+approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in
+the plain-wording look of D157): each Most likely pick's own rows of past matches where the same bet was priced like
+tonight, each tagged "Backs it", "As priced" or "Against it" against what the price said, one plain sentence built from
+those tags ("Past matches went about as the price said."), row ranges as chances ("12 matches at 69–71%", the
+design's default; the owner did not choose odds), and a sheet with each match's chance. Backend confirmed the
+`pick-evidence.v2` reading on 19 Dec (corners history from 9 Oct; a new-market pick may carry its own `since` and null
+`detail`/`means`). Design: `docs/superpowers/specs/2026-12-19-priced-like-this-display-design.md`; plan:
+`docs/superpowers/plans/2026-12-19-priced-like-this-display.md` (3 tasks). Built behind `SPIX_PICK_EVIDENCE=priced`;
+live stays `on` and its card is unchanged. A link-only `?preview=priced` sample (like D84) shows backend's real v2
+card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the owner's own OK.
+- Task 1 done (20 Dec, owner's go): with `pick-evidence.v2` each Most likely pick shows its own rows, tagged Backs it
+  / As priced / Against it, "12 matches at 69–71%", the count with "price said 8.4" and the price's mark on the bar,
+  one sentence from the tags, and the legend under the heading; a pick without rows reads "Not enough past matches
+  priced like this yet." (corners add "Corners prices go back only to 9 Oct."). A row that does not add up shows the
+  note. v1 cards unchanged (their test passes; "In line with the price." now reads "Past matches went about as the
+  price said."). app.js and style.css at `priced-20261219a`. 31 JS files pass; suite 3,943 passed, 5 skipped.
+- Task 2 done: a Priced like this row opens its sheet: "<row name> at this price", which matches and since when
+  ("Villarreal's league matches since August 2024 where this bet was priced closest to this match's chance of 70%"),
+  the tally with what the price said, one line by tag, and each match with its chance, the foot adding them up ("12
+  matches · said 8.4 · 9 came in"). A pick's own `since` wins over the card's; corners start no earlier than 9 Oct
+  2026 ("since 9 Oct 2026"); a market outside today's five has no number column. app.js at `priced-20261219b`,
+  style.css at `priced-20261219b`. 31 JS files pass; suite 3,943 passed, 5 skipped.
+- Task 3 done: `/app?preview=priced` puts backend's real v2 card (Brighton v Brentford, 8 Nov, written with
+  `SPIX_PICK_EVIDENCE=priced`; copied to `static/preview/pick-evidence-priced-card.json`) on today's board, labelled
+  as a preview, as `?preview=evidence` does with the v1 card; the query wins over the session, `?preview=off` ends
+  either. Screenshots on 8100 at 1440 light and dark and 390 (no sideways scroll), port stopped after. Live unchanged:
+  the v1 card, its board card and all 9 sheets render byte-identical HTML on main and on this branch; style.css only
+  adds rules. app.js at `priced-20261219c`. 31 JS files pass; suite 3,943 passed, 5 skipped.
