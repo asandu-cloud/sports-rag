@@ -16,6 +16,18 @@ here touches the live site or `platform.db`; football-data's file is opened read
 **Spec:** `docs/superpowers/specs/2026-12-17-new-markets-design.md` section 8.3 (D158); bench rules:
 `docs/superpowers/specs/2026-11-06-game-read-engine-design.md` (D77).
 
+## Progress
+
+Building the code started 20 Dec (owner: build now, run once the backfill has landed).
+
+| Task | What | Status | Commits | Tests and outcome |
+|---|---|---|---|---|
+| 1 | 2026's bets with their market chance and result | In progress | | |
+| 2 | Half shares and dispersion | Not started | | |
+| 3 | The models | Not started | | |
+| 4 | Scoring and the report | Not started | | |
+| 5 | The run | Waiting for the backfill | | |
+
 ## Global Constraints
 
 - Fitting uses 2012–2024 only: half-time goals for every match; corners and cards from 2017 (about 67–69% before).
