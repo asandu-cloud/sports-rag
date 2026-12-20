@@ -58,7 +58,7 @@ on it. The Discord bot still runs the old engine until A7.
 - **Cobalt palette live 9 Nov (D80).** Cobalt `#0246A4` replaced the turf green, lime cream `#D5F097` the
   highlighter, and mint cream `#F2FFFA` is the light ground; the dark theme uses a light cobalt `#88B4F2`. Since
   9 Nov evening the dark theme is "cobalt night" (D85): near-black greys with a faint cobalt tint (`--bg #111316`)
-  and mint cream text. Cache tags are `plain-20261217c` (style.css, fixtures-tab.js; D157), `plain-20261217d` (app.js; D157), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
+  and mint cream text. Cache tags are `priced-20261219b` (style.css; D160), `priced-20261219c` (app.js; D160), `plain-20261217c` (fixtures-tab.js; D157), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
   `research-20261204a` (the research files; D145, D107, D111, D112, D114, D116–D118, D121, D133, D134), `loaders-20261124a` (loaders.js/.css; D112, D113, D132) and `night-20261109a` (theme.js). Open for the owner: the steel blue of the Away segment and the "preliminary" label now sits close to
   the cobalt.
 - **Home page opening live 11 Nov (D98, owner).** "Every match, read for you", with three tilted packs from the
@@ -406,11 +406,16 @@ on it. The Discord bot still runs the old engine until A7.
   `Index/oddspapi_history.sqlite3`). The owner OK'd one backfill run on the server before 31 Dec (cap 170 of
   December's 250 requests, then about 20 hours of free fetching). It also carries the line-up archive fix (sets of
   players, one sighting after kickoff). Way back for D158: release fe89520, tag `prod-2026-12-17-0100`,
-  `SPIX_BEST_BETS=likeliest`. Priced like this display (D160, frontend) waits for the owner's plan review.
+  `SPIX_BEST_BETS=likeliest`. Priced like this display (D160, frontend; owner approved the mockup 19 Dec) merged
+  20 Dec (94e8530), not released: v2 cards get rows tagged Backs it / As priced / Against it with a sheet per row;
+  v1 cards (live `on`) are unchanged; `/app?preview=priced` shows a real v2 card. It shows to members only after the
+  release and the owner's `SPIX_PICK_EVIDENCE=priced` line.
   Tasks 2–9 merged 20 Dec (06b7577), not released, all off: the wide list, the fairest-wide shadow rule, and the
   reel and tracker grading the new markets; a read grows about 4.6 KB packed. The backfill's first run stopped at
   04:18 EET on a 429 after 489 of 4,044 matches (361 priced); OddsPapi's history starts 13 Jan 2026, so this season
-  only. It is being rerun as part of the same approved run (no new billable requests until the December windows close).
+  only. A rerun was limited again (616 of 4,044 done, 488 priced): OddsPapi's free plan looks capped at a few thousand
+  history calls a day. Owner, 20 Dec: fetch the rest 300 matches a day with all books (`--limit 300`, by hand as
+  spix, about 12 days, no release). No history at all for the highest-scoring half or second-half team goals.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).

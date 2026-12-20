@@ -61,4 +61,27 @@ saved.recommendations.most_likely.forEach((item, i) => item.evidence.groups.forE
   assert.notEqual(h.renderEvidenceSheet(f, `${i}:${group.key}`), '', `${i}:${group.key}`);
 }));
 
+// ?preview=priced (D160): the same match as Priced like this would draw it, before the switch. The query wins over
+// the session; off clears either.
+assert.equal(h.previewMode('?preview=priced', null), 'priced');
+assert.equal(h.previewMode('', 'priced'), 'priced');
+assert.equal(h.previewMode('?preview=evidence', 'priced'), 'evidence');
+assert.equal(h.previewMode('?preview=priced', 'evidence'), 'priced');
+assert.equal(h.previewMode('?preview=off', 'priced'), null);
+
+// Its saved card is backend's real v2 card for the same match, written by the production code.
+const pricedSaved = JSON.parse(fs.readFileSync(path.join(__dirname, '../web_app/static/preview/pick-evidence-priced-card.json'), 'utf8'));
+assert.equal(pricedSaved.fixture.home_team, 'Brighton');
+assert.equal(pricedSaved.fixture.away_team, 'Brentford');
+assert.equal(pricedSaved.recommendations.evidence.version, 'pick-evidence.v2');
+const pricedMoved = h.previewMatchCard(pricedSaved, now);
+const pf = { id: pricedMoved.fixture.event_id, league: 'EPL', home: 'Brighton', away: 'Brentford', recommendations: h.recommendationsFor(pricedMoved, '') };
+const pricedPage = h.renderRecommendations(pf, { leagueName: code => ({ EPL: 'Premier League' })[code] || code });
+assert.ok(text(pricedPage).includes('How often it came in at this price'));
+assert.equal(count(pricedPage, 'class="recs-legend"'), 1);
+assert.ok(text(pricedPage).includes('Not enough past matches priced like this yet. Corners prices go back only to 9 Oct.'));
+pricedSaved.recommendations.most_likely.forEach((item, i) => (item.evidence?.groups || []).forEach(group => {
+  assert.notEqual(h.renderEvidenceSheet(pf, `${i}:${group.key}`), '', `priced ${i}:${group.key}`);
+}));
+
 console.log('preview match web: ok');

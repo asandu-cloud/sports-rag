@@ -1291,6 +1291,27 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-ev-count .icon { color: var(--text3); }
 .recs-ev-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--chart-track); overflow: hidden; }
 .recs-ev-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+/* Priced like this (D160): a tag on each row, what the price said under the count, and its mark on the bar. */
+.recs-ev-head .recs-ev-cap:last-child { white-space: nowrap; }
+.recs-ev-row.is-priced { padding-bottom: 11px; }
+.recs-ev-row.is-priced .recs-ev-name b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.recs-ev-name .recs-ev-tag, .recs-legend .recs-ev-tag {
+  font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-stretch: var(--label-stretch);
+  padding: 1px 6px; border-radius: 2px; white-space: nowrap; line-height: 1.4;
+}
+.recs-ev-tag.is-backs { background: var(--marker); color: var(--on-marker); }
+.recs-ev-tag.is-against { background: var(--amber-dim); color: var(--amber); }
+.recs-ev-tag.is-priced { color: var(--text3); padding-left: 0; padding-right: 0; }
+.recs-ev-count.is-priced { display: inline-grid; justify-items: end; line-height: 1.25; }
+.recs-ev-top { display: inline-flex; align-items: center; gap: 4px; }
+.recs-ev-said { font-size: 13px; color: var(--text3); }
+.recs-ev-bar.is-priced { position: relative; overflow: visible; }
+.recs-ev-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.recs-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; font-size: 13px; color: var(--text3); }
+.recs-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.recs-legend-bar { width: 18px; height: 4px; border-radius: 2px; background: var(--accent); }
+.recs-legend-mark { width: 2px; height: 12px; border-radius: 1px; background: var(--text); }
+.recs-waiting { margin: 0; flex: 1; font-size: 14px; color: var(--text3); }
 
 /* The sample match (D84, ?preview=evidence): says plainly that it is a past match shown as a preview. */
 .preview-note {
@@ -1334,6 +1355,8 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-sheet-table td.no { color: var(--text3); }
 .recs-sheet-yn { display: inline-flex; align-items: center; gap: 4px; }
 .recs-sheet-table td.yes .icon { color: var(--accent); }
+/* Priced like this: the foot adds up what the price said. */
+.recs-sheet-table tfoot td { border-top: 1px solid var(--border); border-bottom: none; font-weight: 700; background: var(--surface2); white-space: nowrap; }
 .recs-sheet-season { color: var(--text3); font-size: 13px; }
 .recs-sheet-when, .recs-sheet-ask-short { display: none; }
 /* On phones the date moves under the match and the last column is headed "Won?", so the price, score and answer

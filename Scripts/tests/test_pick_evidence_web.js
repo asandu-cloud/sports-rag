@@ -130,7 +130,7 @@ assert.equal(h.plainVerdict("The groups don't settle it."), "Past matches don't 
 assert.equal(h.plainVerdict('All three groups lean against it.'), 'Past matches went against this bet.');
 assert.equal(h.plainVerdict('Both groups lean against it.'), 'Past matches went against this bet.');
 assert.equal(h.plainVerdict('Two of the three groups lean against it.'), 'Most past matches went against this bet.');
-assert.equal(h.plainVerdict('In line with the price.'), 'In line with the price.');
+assert.equal(h.plainVerdict('In line with the price.'), 'Past matches went about as the price said.');
 assert.equal(h.plainVerdict(''), '');
 
 // With the evidence: the story first, then each pick's verdict, detail and rows instead of its "why".
