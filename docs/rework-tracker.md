@@ -6415,6 +6415,12 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   away, 2019–2024: 0.43–0.46 everywhere) and the extra spread of one team's corners and cards around its own mean
   (2017–2024; corners alpha 0.06–0.09, cards 0 in the Premier League and Championship, up to 0.11 in the Eredivisie).
   3 tests; suite 3,991 passed.
+- New-markets bench task 3 done: three models in `game_read/models/`: `half-split.v1` (the bench's Dixon–Coles
+  ratings, full-time goal means split by each league's first-half shares), `market-split.v1` (the market's own
+  full-time goal model from football-data's prices, split the same way) and `team-counts.v1` (each team's corners and
+  cards for and against, weighted to recent matches, negative binomial). Each walks forward day by day and prices any
+  line its market offered. Not scored on 2026 yet: that year is kept for the one named run. 4 tests; suite 3,995
+  passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
