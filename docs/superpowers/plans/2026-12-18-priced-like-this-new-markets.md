@@ -22,7 +22,7 @@ A new file, `Index/priced_markets.sqlite3`, holds one row per past match and bet
 | Task | What | Status | Commits | Tests |
 |---|---|---|---|---|
 | 1 | A bet seen from the other side | Done | e8fdd52, done commit | 22 tests; suite 3,965 passed, 5 skipped |
-| 2 | The past-chances file | Not started | | |
+| 2 | The past-chances file | In progress | | |
 | 3 | Groups for a new-market pick | Not started | | |
 | 4 | Refresh step and check | Not started | | |
 
