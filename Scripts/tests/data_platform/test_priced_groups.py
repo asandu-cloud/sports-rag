@@ -172,3 +172,19 @@ def test_build_v2_outside_domestic_or_one_group_gives_no_evidence(card_fixture, 
     assert out["evidence"] is None and out["picks"] == {}
     assert pg.build_v2(card_fixture["block"], card_fixture["fixture"], history=history_fixture, team_ids=None,
                        figures={})["evidence"] is None
+
+
+def test_build_v2_detail_says_at_this_price(card_fixture, history_fixture):
+    """Owner, 20 Dec: v2's detail line matches its rows ("at this price"); v1 keeps "at similar odds"."""
+    from data_platform import pick_evidence
+
+    out = pg.build_v2(card_fixture["block"], card_fixture["fixture"], history=history_fixture, team_ids=(10, 20),
+                      figures={})
+    record = out["picks"][1]["detail"]  # the handicap pick: the team's record
+    assert record.startswith("T10 won ") and "matches at this price." in record and "similar odds" not in record
+    league = [{**r, "venue": None} for r in history_fixture[:12]]
+    draw = {"market": "moneyline", "side": "draw", "line": None, "chance": 0.3}
+    groups = [{"key": "league", "rows": league}]
+    assert pick_evidence.detail(draw, groups, [], "T10", "T20", at="at this price").endswith(
+        "league matches at this price were drawn.")
+    assert pick_evidence.detail(draw, groups, [], "T10", "T20").endswith("league matches at similar odds were drawn.")
