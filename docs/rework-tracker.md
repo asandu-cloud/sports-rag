@@ -6369,3 +6369,7 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   4.6 KB packed (median 62.2 to 66.8 KB) and the card builds in about 16 ms instead of 13; every new market had
   options on all 54, cards on 40. The design gains section 7.5.1, the exact block fields for the frontend, with a
   real wide block beside it. 2 tests; suite 3,942 passed; golden unchanged with the switches off.
+- New-markets final review (self-review, 21 Dec): one fix. A team's corners leg (home, away, corners handicap)
+  in the bet tracker could be decided early on one feed answer; the guard that waits for two agreeing answers
+  (Man City v Leeds, 2 Dec) now covers every corners market. Suite 3,943 passed. Noted, not changed: a read made
+  with the switch on but without new-market prices drops the ±0.5 handicap with no double chance in its place.
