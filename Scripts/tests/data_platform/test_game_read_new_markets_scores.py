@@ -12,6 +12,8 @@ from Scripts.data_platform.game_read import new_markets_scores as ns
 from Scripts.data_platform.game_read.new_markets_data import Bet
 from Scripts.ops import game_read_bench
 
+PATHS = ("--price-table", "pt.sqlite3", "--oddspapi", "papi.sqlite3")
+
 
 def bets(n=400, market="h1_goals", start=date(2026, 1, 3)):
     out = []
@@ -57,7 +59,30 @@ def test_locked_year_runs_once_per_version(tmp_path, monkeypatch):
     assert ns.already_run(ledger, ["market", "half-split.v1", "team-counts.v1"]) == ["half-split.v1"]
     monkeypatch.setattr(game_read_bench, "LEDGER", ledger)
     monkeypatch.setattr(game_read_bench, "_bench_code_changes", lambda: "")
-    assert game_read_bench.main(["new-markets", "--models", "half-split", "--out", str(tmp_path / "x")]) == 2  # unnamed
-    assert game_read_bench.main(["new-markets", "--models", "half-split", "--confirm-locked",
+    assert game_read_bench.main(["new-markets", "--models", "half-split", *PATHS, "--out", str(tmp_path / "x")]) == 2  # unnamed
+    assert game_read_bench.main(["new-markets", "--models", "half-split", "--confirm-locked", *PATHS,
                                  "--out", str(tmp_path / "x")]) == 2  # already run
     assert not (tmp_path / "x").exists()
+
+
+def test_run_reads_the_files_it_is_given(tmp_path, monkeypatch):
+    """The live price table and backfill sit on the server: the run takes copies' paths, never a stale default."""
+    from Scripts.data_platform.game_read import new_markets_data
+
+    class Stop(Exception):
+        pass
+
+    seen = {}
+
+    def bets(rows, **kwargs):
+        seen.update(kwargs)
+        raise Stop
+
+    monkeypatch.setattr(game_read_bench, "LEDGER", tmp_path / "locked-runs.jsonl")
+    monkeypatch.setattr(game_read_bench, "_bench_code_changes", lambda: "")
+    monkeypatch.setattr(new_markets_data, "load", lambda: [])
+    monkeypatch.setattr(new_markets_data, "bets", bets)
+    with pytest.raises(Stop):
+        game_read_bench.main(["new-markets", "--confirm-locked", "--price-table", str(tmp_path / "pt.sqlite3"),
+                              "--oddspapi", str(tmp_path / "papi.sqlite3"), "--out", str(tmp_path / "x")])
+    assert seen == {"price_table_path": tmp_path / "pt.sqlite3", "oddspapi_path": tmp_path / "papi.sqlite3"}

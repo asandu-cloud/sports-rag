@@ -6428,6 +6428,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   and an Opportunities table. It refuses to run unnamed, on uncommitted code, or for a version already scored on 2026,
   and stops if the market against itself does not score zero. 4 tests; suite 3,999 passed. Task 5 (the one run)
   waits for the backfill and a refreshed football-data file.
+- New-markets bench final review (self-review): the run now requires `--price-table` and `--oddspapi`, fresh copies of
+  the server's two price files, so it can never read the Mac's stale ones. 1 test; suite 4,000 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

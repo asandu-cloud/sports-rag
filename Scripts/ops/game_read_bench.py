@@ -4,7 +4,8 @@
         --out Research/game-read-bench-<date>
     python -m Scripts.ops.game_read_bench export-stats   # once, outside refresh hours (phase 2)
     python -m Scripts.ops.game_read_bench new-markets --models market,half-split,market-split,team-counts \
-        --confirm-locked --out Research/new-markets-bench-<date>   # D158: once per model version, on 2026
+        --confirm-locked --price-table <copy> --oddspapi <copy> --out Research/new-markets-bench-<date>
+        # D158: once per model version, on 2026, from fresh copies of the server's two price files
 
 Every run scores the zero line (``market``) and the control line (``control``) first. When the zero line does not
 score zero, the bench is wrong: the run stops with exit code 2 and writes nothing.
@@ -364,7 +365,7 @@ def new_markets(args) -> int:
 
     started, clock = datetime.now(timezone.utc), time.perf_counter()
     rows = new_markets_data.load()
-    bets = new_markets_data.bets(rows)
+    bets = new_markets_data.bets(rows, price_table_path=args.price_table, oddspapi_path=args.oddspapi)
     wanted = {b.match_id for b in bets}
     results = {"market": new_markets_scores.score(bets, lambda b: b.chance)}
     zero = new_markets_scores.zero_line(results["market"])
@@ -428,6 +429,10 @@ def main(argv=None) -> int:
     fresh.add_argument("--models", type=lambda text: [n for n in text.split(",") if n], default=["market"],
                        help="comma-separated: half-split, market-split, team-counts; the market always runs first")
     fresh.add_argument("--confirm-locked", action="store_true", help="name this run as the one run on 2026")
+    fresh.add_argument("--price-table", type=Path, required=True,
+                       help="a fresh copy of the server's Index/price_table.sqlite3 (the Mac's own is stale since 7 Dec)")
+    fresh.add_argument("--oddspapi", type=Path, required=True,
+                       help="a fresh copy of the server's Index/oddspapi_history.sqlite3")
     fresh.add_argument("--out", type=Path, required=True)
     fresh.set_defaults(command=new_markets)
     export = commands.add_parser("export-stats", help="export the matches' statistics from our database, once")
