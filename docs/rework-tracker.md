@@ -6404,6 +6404,32 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   and second-half btts come from William Hill alone, cards from Pinnacle alone, and corners have two bookmakers on the
   same line on only 12 matches, so the backfill adds little there. Bet365 (ES) returns nothing. No overlap with the
   price table yet (it starts 6 Oct). 2 tests; suite 3,985 passed.
+- New-markets bench (plan 2026-12-18-new-markets-bench; owner, 20 Dec: build now, run once the backfill has landed).
+  Task 1 done: `game_read/new_markets_data.py` gives every 2026 bench match's new-market bets with the market's chance
+  (price table first, OddsPapi after) and the result graded on football-data's own score, half-time score, corners and
+  cards (yellow 1, red 2). On 20 Dec's copies: 62,050 bets on 913 matches; football-data's grades agree with the price
+  table's on 47,377 of 47,503 (every goals and half market; corners 10 differ; cards 116 of 1,684, so cards are
+  reported apart). The bench's football-data file stops at 8 Nov 2026 and needs its 2026/27 files refreshed before the
+  run. 3 tests; suite 3,988 passed.
+- New-markets bench task 2 done: `game_read/half_shares.json` (committed), each league's first-half goal share (home and
+  away, 2019–2024: 0.43–0.46 everywhere) and the extra spread of one team's corners and cards around its own mean
+  (2017–2024; corners alpha 0.06–0.09, cards 0 in the Premier League and Championship, up to 0.11 in the Eredivisie).
+  3 tests; suite 3,991 passed.
+- New-markets bench task 3 done: three models in `game_read/models/`: `half-split.v1` (the bench's Dixon–Coles
+  ratings, full-time goal means split by each league's first-half shares), `market-split.v1` (the market's own
+  full-time goal model from football-data's prices, split the same way) and `team-counts.v1` (each team's corners and
+  cards for and against, weighted to recent matches, negative binomial). Each walks forward day by day and prices any
+  line its market offered. Not scored on 2026 yet: that year is kept for the one named run. 4 tests; suite 3,995
+  passed.
+- New-markets bench task 4 done: `python -m Scripts.ops.game_read_bench new-markets --models
+  market,half-split,market-split,team-counts --confirm-locked --out Research/new-markets-bench-<date>` scores each
+  model against the bookmakers on 2026, market by market: log loss against the market's on the same bets with its
+  interval, D77's verdict (none under 300 bets), the Most likely hit rate against the chance said, the value return,
+  and an Opportunities table. It refuses to run unnamed, on uncommitted code, or for a version already scored on 2026,
+  and stops if the market against itself does not score zero. 4 tests; suite 3,999 passed. Task 5 (the one run)
+  waits for the backfill and a refreshed football-data file.
+- New-markets bench final review (self-review): the run now requires `--price-table` and `--oddspapi`, fresh copies of
+  the server's two price files, so it can never read the Mac's stale ones. 1 test; suite 4,000 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

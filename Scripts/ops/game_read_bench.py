@@ -3,6 +3,9 @@
     python -m Scripts.ops.game_read_bench run --models market,control --block tuning \\
         --out Research/game-read-bench-<date>
     python -m Scripts.ops.game_read_bench export-stats   # once, outside refresh hours (phase 2)
+    python -m Scripts.ops.game_read_bench new-markets --models market,half-split,market-split,team-counts \
+        --confirm-locked --price-table <copy> --oddspapi <copy> --out Research/new-markets-bench-<date>
+        # D158: once per model version, on 2026, from fresh copies of the server's two price files
 
 Every run scores the zero line (``market``) and the control line (``control``) first. When the zero line does not
 score zero, the bench is wrong: the run stops with exit code 2 and writes nothing.
@@ -329,6 +332,72 @@ def run(args) -> int:
     return 0
 
 
+def _new_market_models():
+    from Scripts.data_platform.game_read.models import half_split, market_split, team_counts
+
+    return {"half-split": (lambda: half_split.HalfSplit(), half_split),
+            "market-split": (lambda: market_split.MarketSplit(), market_split),
+            "team-counts": (lambda: team_counts.TeamCounts(team_counts.counts_from()), team_counts)}
+
+
+def new_markets(args) -> int:
+    """D158: the new markets' models against the bookmakers on 2026's matches, once per model version."""
+    from Scripts.data_platform.game_read import new_markets_data, new_markets_scores
+
+    if not args.confirm_locked:
+        print("A new-markets run scores 2026, in the guarded blocks: add --confirm-locked. Each model version runs on "
+              "it once.", file=sys.stderr)
+        return 2
+    if changes := _bench_code_changes():
+        print(f"The bench code has uncommitted changes; a new-markets run needs committed code:\n{changes}",
+              file=sys.stderr)
+        return 2
+    available = _new_market_models()
+    names = [name for name in args.models if name != "market"]
+    unknown = [name for name in names if name not in available]
+    if unknown:
+        print(f"Unknown models: {', '.join(unknown)} (known: market, {', '.join(available)})", file=sys.stderr)
+        return 2
+    versions = {"market": "market", **{name: available[name][1].VERSION for name in names}}
+    if done := new_markets_scores.already_run(LEDGER, list(versions.values())):
+        print(f"Already scored on 2026, never rerun: {', '.join(done)}", file=sys.stderr)
+        return 2
+
+    started, clock = datetime.now(timezone.utc), time.perf_counter()
+    rows = new_markets_data.load()
+    bets = new_markets_data.bets(rows, price_table_path=args.price_table, oddspapi_path=args.oddspapi)
+    wanted = {b.match_id for b in bets}
+    results = {"market": new_markets_scores.score(bets, lambda b: b.chance)}
+    zero = new_markets_scores.zero_line(results["market"])
+    if not zero["passed"]:
+        print(f"The zero line did not score zero, so the bench is wrong; nothing written. {zero['checks']}",
+              file=sys.stderr)
+        return 2
+    matches = history.load_matches()
+    for name in names:
+        factory, module = available[name]
+        forecasts = {m.id: f for m, f in walkforward.run(factory(), matches, score_from=history.FRESH_FROM - 1)
+                     if m.id in wanted}
+        results[name] = new_markets_scores.score(
+            bets, lambda b, f=forecasts, chance=module.chance: chance(f.get(b.match_id), b.market, b.side, b.line))
+        print(f"{name}: {sum(r['bets'] for r in results[name].values()):,} bets scored "
+              f"({time.perf_counter() - clock:.0f} s)", flush=True)
+    summary = {"run": {"block": new_markets_scores.BLOCK, "time": started.strftime("%Y-%m-%d %H:%M UTC"),
+                       "commit": _commit(), "models": list(versions.values()), "bets": len(bets),
+                       "matches": len(wanted), "seconds": round(time.perf_counter() - clock)},
+               "zero_line": zero, "models": {versions[name]: found for name, found in results.items()}}
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=1, default=str) + "\n")
+    (args.out / "report.md").write_text(new_markets_scores.report(summary) + "\n")
+    LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    with LEDGER.open("a") as ledger:
+        ledger.write(json.dumps({"time": summary["run"]["time"], "block": new_markets_scores.BLOCK,
+                                 "models": list(versions.values()), "commit": summary["run"]["commit"],
+                                 "out": str(args.out)}) + "\n")
+    print(f"Wrote {args.out} in {summary['run']['seconds']} s")
+    return 0
+
+
 def export_stats(args) -> int:
     try:
         found = stats.export(args.out)
@@ -356,6 +425,16 @@ def main(argv=None) -> int:
     bench.add_argument("--leagues", nargs="*", default=None, help="competition names, e.g. EPL LaLiga")
     bench.add_argument("--out", type=Path, required=True)
     bench.set_defaults(command=run)
+    fresh = commands.add_parser("new-markets", help="score the new markets' models against the market on 2026 (D158)")
+    fresh.add_argument("--models", type=lambda text: [n for n in text.split(",") if n], default=["market"],
+                       help="comma-separated: half-split, market-split, team-counts; the market always runs first")
+    fresh.add_argument("--confirm-locked", action="store_true", help="name this run as the one run on 2026")
+    fresh.add_argument("--price-table", type=Path, required=True,
+                       help="a fresh copy of the server's Index/price_table.sqlite3 (the Mac's own is stale since 7 Dec)")
+    fresh.add_argument("--oddspapi", type=Path, required=True,
+                       help="a fresh copy of the server's Index/oddspapi_history.sqlite3")
+    fresh.add_argument("--out", type=Path, required=True)
+    fresh.set_defaults(command=new_markets)
     export = commands.add_parser("export-stats", help="export the matches' statistics from our database, once")
     export.add_argument("--out", type=Path, default=stats.STATS_DB)
     export.set_defaults(command=export_stats)
