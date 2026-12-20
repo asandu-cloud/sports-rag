@@ -6386,3 +6386,9 @@ design's default; the owner did not choose odds), and a sheet with each match's 
 `docs/superpowers/plans/2026-12-19-priced-like-this-display.md` (3 tasks). Built behind `SPIX_PICK_EVIDENCE=priced`;
 live stays `on` and its card is unchanged. A link-only `?preview=priced` sample (like D84) shows backend's real v2
 card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the owner's own OK.
+- Task 1 done (20 Dec, owner's go): with `pick-evidence.v2` each Most likely pick shows its own rows, tagged Backs it
+  / As priced / Against it, "12 matches at 69–71%", the count with "price said 8.4" and the price's mark on the bar,
+  one sentence from the tags, and the legend under the heading; a pick without rows reads "Not enough past matches
+  priced like this yet." (corners add "Corners prices go back only to 9 Oct."). A row that does not add up shows the
+  note. v1 cards unchanged (their test passes; "In line with the price." now reads "Past matches went about as the
+  price said."). app.js and style.css at `priced-20261219a`. 31 JS files pass; suite 3,943 passed, 5 skipped.

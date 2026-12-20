@@ -122,6 +122,7 @@ const PLAIN_VERDICTS = {
   'Only one group clearly agrees.': 'Some past matches back this bet.',
   'The groups are split.': 'Past matches point both ways.',
   "The groups don't settle it.": "Past matches don't settle it.",
+  'In line with the price.': 'Past matches went about as the price said.',
 };
 
 function plainVerdict(sentence) {
@@ -312,8 +313,103 @@ function recsEvidenceRow(index, row, league) {
         </button>`;
 }
 
+// ----- Priced like this (pick-evidence.v2, D160): past matches where the same bet was priced like tonight -----
+// Each pick carries its own rows, and each row is judged against what the price said for those matches.
+const PRICED_TAGS = { agrees: 'Backs it', in_line: 'As priced', leans_against: 'Against it' };
+const PRICED_TAG_CLASS = { agrees: 'is-backs', in_line: 'is-priced', leans_against: 'is-against' };
+
+// A pick's rows as sent; null unless the card is v2 and every row adds up.
+function recsPricedEvidence(block, item) {
+  if (block?.evidence?.version !== 'pick-evidence.v2') return null;
+  const own = item?.evidence;
+  if (!own || !Array.isArray(own.groups) || !own.groups.length) return null;
+  const sound = own.groups.every(row => Number.isInteger(row?.won) && Number.isInteger(row.of) && row.of > 0
+    && row.won >= 0 && row.won <= row.of && Array.isArray(row.matches) && row.matches.length === row.of
+    && typeof row.expected === 'number' && Number.isFinite(row.expected));
+  if (!sound) return null;
+  return {
+    verdict: String(own.verdict ?? ''),
+    detail: typeof own.detail === 'string' ? own.detail : '',
+    since: typeof own.since === 'string' ? own.since : null,
+    rows: own.groups,
+  };
+}
+
+// A v2 card's pick with nothing to show yet.
+function recsPricedWaiting(block, item) {
+  return block?.evidence?.version === 'pick-evidence.v2' && !recsPricedEvidence(block, item);
+}
+
+function recsPricedName(row, league) {
+  return row.team ? `${row.team}'s past matches` : `Similar ${league ? `${league} ` : 'league '}matches`;
+}
+
+// "60–68%", or one figure when both ends round the same.
+function recsPricedRange(from, to) {
+  const a = chancePercent(from);
+  const b = chancePercent(to);
+  return a === b ? a : `${a.slice(0, -1)}–${b}`;
+}
+
+// One sentence from the rows' tags; a tag not known gives the backend's own sentence.
+function pricedVerdict(rows, league, fallback) {
+  if (rows.some(row => !Object.prototype.hasOwnProperty.call(PRICED_TAGS, row.state))) return fallback;
+  const back = rows.filter(row => row.state === 'agrees');
+  const against = rows.filter(row => row.state === 'leans_against');
+  if (back.length === rows.length) return 'Past matches back this bet.';
+  if (against.length === rows.length) return 'Past matches went against this bet.';
+  if (!back.length && !against.length) return 'Past matches went about as the price said.';
+  if (back.length === 1 && !against.length) return `${recsPricedName(back[0], league)} back this bet.`;
+  if (against.length === 1 && !back.length) return `${recsPricedName(against[0], league)} went against this bet.`;
+  if (back.length > against.length) return 'Most past matches back this bet.';
+  if (against.length > back.length) return 'Most past matches went against this bet.';
+  return 'Past matches point both ways.';
+}
+
+function recsPricedTag(state) {
+  return Object.prototype.hasOwnProperty.call(PRICED_TAGS, state)
+    ? `<span class="recs-ev-tag ${PRICED_TAG_CLASS[state]}">${PRICED_TAGS[state]}</span>` : '';
+}
+
+function recsPricedRow(index, row, league) {
+  const name = recsPricedName(row, league);
+  const said = row.expected.toFixed(1);
+  const tag = PRICED_TAGS[row.state];
+  const range = Number.isFinite(row.chance_from) && Number.isFinite(row.chance_to)
+    ? ` at <span class="recs-ev-odds">${recsPricedRange(row.chance_from, row.chance_to)}</span>` : '';
+  const mark = Math.min(100, Math.max(0, 100 * row.expected / row.of)).toFixed(1);
+  return `
+        <button type="button" class="recs-ev-row is-priced" data-recs-evidence="${index}:${esc(row.key)}" aria-haspopup="dialog" aria-label="${esc(`${name}: came in ${row.won} of ${row.of}, the price said ${said}.${tag ? ` ${tag}.` : ''} See the matches`)}">
+          <span class="recs-ev-name"><b>${esc(name)} ${recsPricedTag(row.state)}</b><span>${row.of} ${row.of === 1 ? 'match' : 'matches'}${range}</span></span>
+          <span class="recs-ev-count is-priced"><span class="recs-ev-top"><b>${row.won}</b> of ${row.of} ${ICONS.chevron}</span><span class="recs-ev-said">price said ${said}</span></span>
+          <span class="recs-ev-bar is-priced" aria-hidden="true"><i style="width:${(100 * row.won / row.of).toFixed(1)}%"></i><span class="recs-ev-mark" style="left:${mark}%"></span></span>
+        </button>`;
+}
+
+function renderPricedNote(block, item, index, leagueName) {
+  const evidence = recsPricedEvidence(block, item);
+  if (!evidence) {
+    const corners = item.market === 'corners' ? ' Corners prices go back only to 9 Oct.' : '';
+    return `<p class="recs-waiting">Not enough past matches priced like this yet.${corners}</p>`;
+  }
+  const league = block.evidence.competition ? leagueName(block.evidence.competition) : '';
+  return `<div class="recs-evidence-note">
+        <p class="recs-verdict">${esc(pricedVerdict(evidence.rows, league, plainVerdict(evidence.verdict)))}</p>
+        ${evidence.detail ? `<p class="recs-detail">${esc(evidence.detail)}</p>` : ''}
+      </div>
+      <div class="recs-ev">
+        <p class="recs-ev-head"><span class="recs-ev-cap">How often it came in at this price</span><span class="recs-ev-cap">Came in</span></p>${evidence.rows.map(row => recsPricedRow(index, row, league)).join('')}
+      </div>`;
+}
+
+// What the bar and the tags mean, once under the Most likely heading.
+function renderPricedLegend() {
+  return `<p class="recs-legend"><span><i class="recs-legend-bar"></i>came in</span><span><i class="recs-legend-mark"></i>what the price said</span><span>${recsPricedTag('agrees')} beat the price by more than luck</span><span>${recsPricedTag('leans_against')} fell short by more than luck</span></p>`;
+}
+
 // The verdict and detail, then the rows; a pick without evidence keeps its "why" line.
 function renderRecsPickNote(block, item, index, leagueName = code => code) {
+  if (block?.evidence?.version === 'pick-evidence.v2') return renderPricedNote(block, item, index, leagueName);
   const evidence = recsPickEvidence(block, item);
   if (!evidence) return item.why ? `<p class="recs-why">${esc(item.why)}</p>` : '<p class="recs-why"></p>';
   const league = block.evidence.competition ? leagueName(block.evidence.competition) : '';
@@ -428,7 +524,7 @@ function renderRecommendations(f, view = {}) {
         ${clock ? `<span class="recs-asof">Prices as of ${clock}</span>` : ''}
       </div>
       ${priced
-        ? `<div class="recs-strip">${cards}</div>`
+        ? `${(block.most_likely || []).some(o => recsPricedEvidence(block, o)) ? renderPricedLegend() : ''}<div class="recs-strip">${cards}</div>`
         : '<p class="recs-note">The bookmakers haven\'t priced this match yet, so there are no suggestions. They usually appear a day or two before kick-off.</p>'}
     </section>`;
   if (!priced) return story + mostLikely;
