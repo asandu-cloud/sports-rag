@@ -6387,3 +6387,9 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   the team's own side; a match without that bet or a void one is left out; at least two groups, as today. The pick
   carries its own `since` (the file's start); the card's window and the five markets are unchanged. Groups carry no
   means or detail line. 6 tests; suite 3,977 passed; golden unchanged.
+- Priced-markets task 4 done: a best-effort refresh step `priced_markets_file` (`python -m Scripts.data_platform
+  priced-markets`) rebuilds `Index/priced_markets.sqlite3` each morning while `SPIX_PICK_EVIDENCE` is on or priced, after
+  the results are graded; a failure is a warning. `python -m Scripts.ops.priced_markets_check --out Research/<folder>`
+  reports, per new market on Oct–Dec 2026, how many stand-in picks got groups and, per verdict, how many came in against
+  the chance said (41 s on a copy of the real file; a report, not a gate). Needs a release, no `.env` line. 3 tests;
+  suite 3,980 passed; golden unchanged.
