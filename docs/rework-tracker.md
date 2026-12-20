@@ -6421,6 +6421,13 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   cards for and against, weighted to recent matches, negative binomial). Each walks forward day by day and prices any
   line its market offered. Not scored on 2026 yet: that year is kept for the one named run. 4 tests; suite 3,995
   passed.
+- New-markets bench task 4 done: `python -m Scripts.ops.game_read_bench new-markets --models
+  market,half-split,market-split,team-counts --confirm-locked --out Research/new-markets-bench-<date>` scores each
+  model against the bookmakers on 2026, market by market: log loss against the market's on the same bets with its
+  interval, D77's verdict (none under 300 bets), the Most likely hit rate against the chance said, the value return,
+  and an Opportunities table. It refuses to run unnamed, on uncommitted code, or for a version already scored on 2026,
+  and stops if the market against itself does not score zero. 4 tests; suite 3,999 passed. Task 5 (the one run)
+  waits for the backfill and a refreshed football-data file.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
