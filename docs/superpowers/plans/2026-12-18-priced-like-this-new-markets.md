@@ -17,6 +17,15 @@ A new file, `Index/priced_markets.sqlite3`, holds one row per past match and bet
 **Spec:** `docs/superpowers/specs/2026-12-17-new-markets-design.md` section 8.2 (D158); Priced like this:
 `docs/superpowers/specs/2026-12-16-spix-picks-design.md` section 5 (D156).
 
+## Progress
+
+| Task | What | Status | Commits | Tests |
+|---|---|---|---|---|
+| 1 | A bet seen from the other side | In progress | | |
+| 2 | The past-chances file | Not started | | |
+| 3 | Groups for a new-market pick | Not started | | |
+| 4 | Refresh step and check | Not started | | |
+
 ## Global Constraints
 
 - Shown only behind `SPIX_PICK_EVIDENCE=priced`; live stays `on` and unchanged. `pick-evidence.v2` keeps its version
