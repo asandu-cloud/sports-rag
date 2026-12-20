@@ -6398,3 +6398,9 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   matches · said 8.4 · 9 came in"). A pick's own `since` wins over the card's; corners start no earlier than 9 Oct
   2026 ("since 9 Oct 2026"); a market outside today's five has no number column. app.js at `priced-20261219b`,
   style.css at `priced-20261219b`. 31 JS files pass; suite 3,943 passed, 5 skipped.
+- Task 3 done: `/app?preview=priced` puts backend's real v2 card (Brighton v Brentford, 8 Nov, written with
+  `SPIX_PICK_EVIDENCE=priced`; copied to `static/preview/pick-evidence-priced-card.json`) on today's board, labelled
+  as a preview, as `?preview=evidence` does with the v1 card; the query wins over the session, `?preview=off` ends
+  either. Screenshots on 8100 at 1440 light and dark and 390 (no sideways scroll), port stopped after. Live unchanged:
+  the v1 card, its board card and all 9 sheets render byte-identical HTML on main and on this branch; style.css only
+  adds rules. app.js at `priced-20261219c`. 31 JS files pass; suite 3,943 passed, 5 skipped.

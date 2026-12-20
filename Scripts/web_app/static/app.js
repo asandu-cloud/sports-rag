@@ -548,12 +548,14 @@ function renderEvidenceSheet(f, ref, options = {}) {
 
 // ----- Sample match (D84): a link-only preview of the pick evidence while no club matches are on -----
 // ?preview=evidence puts a saved real card (Brighton v Brentford, 8 Nov, built by the production pick-evidence code)
-// on today's board for the browser session, labelled as a preview; ?preview=off ends it. Nothing is written anywhere.
+// on today's board for the browser session, labelled as a preview; ?preview=priced shows the same match as Priced like
+// this draws it (D160); ?preview=off ends it. Nothing is written anywhere.
+const PREVIEW_CARDS = { evidence: '/static/preview/pick-evidence-card.json', priced: '/static/preview/pick-evidence-priced-card.json' };
 function previewMode(search, stored) {
   const asked = new URLSearchParams(search || '').get('preview');
-  if (asked === 'evidence') return 'evidence';
   if (asked === 'off') return null;
-  return stored === 'evidence' ? 'evidence' : null;
+  if (Object.prototype.hasOwnProperty.call(PREVIEW_CARDS, asked)) return asked;
+  return Object.prototype.hasOwnProperty.call(PREVIEW_CARDS, stored) ? stored : null;
 }
 
 // The saved card moved to three hours from now, on the next half hour, so it shows as an upcoming match today.
@@ -3060,7 +3062,8 @@ const appModule = {
       || String(a.league).localeCompare(String(b.league)) || String(a.id).localeCompare(String(b.id)));
   },
 
-  // D84: the sample match is on for this browser session once ?preview=evidence was opened, until ?preview=off.
+  // D84: the sample match is on for this browser session once ?preview=evidence (or =priced, D160) was opened,
+  // until ?preview=off. Returns which one, or null.
   _previewOn() {
     let stored = null;
     try { stored = sessionStorage.getItem('spix-preview'); } catch (error) { /* storage blocked: the query alone decides */ }
@@ -3069,21 +3072,23 @@ const appModule = {
       if (mode) sessionStorage.setItem('spix-preview', mode);
       else sessionStorage.removeItem('spix-preview');
     } catch (error) { /* storage blocked */ }
-    return mode === 'evidence';
+    return mode;
   },
 
   // D84: the sample match for today's board, when the preview is on and its league is being shown.
   async _previewFixture(requestedLeagues) {
-    if (this.activeDate !== 0 || !this._previewOn()) return null;
-    if (this._previewCard === undefined) {
+    const mode = this.activeDate === 0 ? this._previewOn() : null;
+    if (!mode) return null;
+    this._previewCards = this._previewCards || {};
+    if (this._previewCards[mode] === undefined) {
       try {
-        const response = await fetch('/static/preview/pick-evidence-card.json');
-        this._previewCard = response.ok ? await response.json() : null;
+        const response = await fetch(PREVIEW_CARDS[mode]);
+        this._previewCards[mode] = response.ok ? await response.json() : null;
       } catch (error) {
-        this._previewCard = null;
+        this._previewCards[mode] = null;
       }
     }
-    const card = previewMatchCard(this._previewCard, new Date());
+    const card = previewMatchCard(this._previewCards[mode], new Date());
     if (!card || !requestedLeagues.some(league => league.id === card.fixture.league)) return null;
     return { ...this._normaliseMatchReadCard(card, card.fixture.league), isPreview: true };
   },
