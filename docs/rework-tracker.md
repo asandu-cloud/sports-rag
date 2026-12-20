@@ -6439,6 +6439,11 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   `Research/game-read-bench/downloads/2026-12-20/`, now to 14 Dec. The bench file was rebuilt against the server's
   finished fixtures (exported read-only inside the gate): 1,484 of 1,485 matches this season linked (was 1,084, to
   8 Nov); older seasons unchanged (49,714 matches, 3,041,084 prices). Refetch once more just before the one run.
+- Backfill paused 21 Dec 00:14 CET: after the release (25eda1c) a 5-match test and a 600 slice (owner's OK) priced 85
+  matches with the six answering bookmakers, then OddsPapi answered `/v4/historical-odds` with 403 RESTRICTED_ACCESS
+  (not a 429; the code of D142). Done 699 of 4,044 (571 priced, 128 no history); billable 118. The daily slice is
+  cancelled until the owner decides. Not checked whether the account is restricted (a `/v4/account` call needs the
+  owner's OK). If finished-match history is refused too, the true close (D146) cannot measure; no Value pick is waiting.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
