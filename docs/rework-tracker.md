@@ -6404,6 +6404,13 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   and second-half btts come from William Hill alone, cards from Pinnacle alone, and corners have two bookmakers on the
   same line on only 12 matches, so the backfill adds little there. Bet365 (ES) returns nothing. No overlap with the
   price table yet (it starts 6 Oct). 2 tests; suite 3,985 passed.
+- New-markets bench (plan 2026-12-18-new-markets-bench; owner, 20 Dec: build now, run once the backfill has landed).
+  Task 1 done: `game_read/new_markets_data.py` gives every 2026 bench match's new-market bets with the market's chance
+  (price table first, OddsPapi after) and the result graded on football-data's own score, half-time score, corners and
+  cards (yellow 1, red 2). On 20 Dec's copies: 62,050 bets on 913 matches; football-data's grades agree with the price
+  table's on 47,377 of 47,503 (every goals and half market; corners 10 differ; cards 116 of 1,684, so cards are
+  reported apart). The bench's football-data file stops at 8 Nov 2026 and needs its 2026/27 files refreshed before the
+  run. 3 tests; suite 3,988 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
