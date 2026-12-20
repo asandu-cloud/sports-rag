@@ -173,7 +173,7 @@ def _scored(rows: Sequence[Mapping[str, Any]]) -> int:
     return sum((r["home_goals"] if r["venue"] == "H" else r["away_goals"]) > 0 for r in rows)
 
 
-def _first_sentence(pick, groups, home, away) -> str:
+def _first_sentence(pick, groups, home, away, at: str = "at similar odds") -> str:
     market, side = pick["market"], pick["side"]
     by_key = {g["key"]: g["rows"] for g in groups}
     if market in ("goals", "corners"):
@@ -194,14 +194,13 @@ def _first_sentence(pick, groups, home, away) -> str:
     if side == "draw":
         rows = by_key.get("league") or []
         drawn = sum(r["home_goals"] == r["away_goals"] for r in rows)
-        return f"{drawn} of the {len(rows)} league matches at similar odds were drawn." if rows else ""
+        return f"{drawn} of the {len(rows)} league matches {at} were drawn." if rows else ""
     other = "away" if side == "home" else "home"
     for key in (side, other):
         if by_key.get(key):
             w, d, l = _record(by_key[key], key, key)
             team = home if key == "home" else away
-            return (f"{team} won {_count(w)}, drew {_count(d)} and lost {_count(l)} of their {w + d + l} matches at "
-                    "similar odds.")
+            return f"{team} won {_count(w)}, drew {_count(d)} and lost {_count(l)} of their {w + d + l} matches {at}."
     return ""
 
 
@@ -214,10 +213,11 @@ def _safer(pick: Mapping[str, Any], options: Sequence[Mapping[str, Any]]) -> Opt
 
 
 def detail(pick: Mapping[str, Any], groups: Sequence[Mapping[str, Any]], options: Sequence[Mapping[str, Any]],
-           home: str, away: str) -> str:
+           home: str, away: str, *, at: str = "at similar odds") -> str:
     """What the rows don't show: an average, a record or each side's scoring, then the safer line and its price.
-    At most ``DETAIL_WORDS`` words; a sentence that would break that is left out."""
-    sentences = [_first_sentence(pick, groups, home, away)]
+    At most ``DETAIL_WORDS`` words; a sentence that would break that is left out. ``at`` names the rows' matches:
+    v2 (Priced like this) says "at this price" (owner, 20 Dec)."""
+    sentences = [_first_sentence(pick, groups, home, away, at)]
     safer = _safer(pick, options)
     if safer:
         sentences.append(f"{safer['label']} is safer but pays only {safer['typical_price']:.2f}.")

@@ -192,7 +192,7 @@ def _pick_evidence(pick, history, league, team_ids, names, before, since, option
                       "means": pick_evidence.means(pick, view=g["key"], home=names[0], away=names[1]),
                       "matches": [_shown(r, won) for r, won in zip(g["rows"], g["results"])]})
     return {"verdict": verdict([g["state"] for g in shown]),
-            "detail": pick_evidence.detail(pick, groups, options, names[0], names[1]),
+            "detail": pick_evidence.detail(pick, groups, options, names[0], names[1], at="at this price"),
             "groups": shown, "combined": combined(groups, alpha=alpha)}
 
 

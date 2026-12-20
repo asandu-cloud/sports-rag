@@ -6434,3 +6434,8 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   note ("Corners prices go back only to 9 Oct.") covers the `corners` market only, and D158's `home_corners`,
   `away_corners` and `corners_spreads` are to get it when the new-markets display is built (orchestrator, 20 Dec).
   Merged 20 Dec (94e8530); release and the switch to `priced` wait for the owner.
+- Wording (owner, 20 Dec; backend): on `pick-evidence.v2` cards the detail line says "at this price", as the rows do
+  ("Aston Villa won 10, drew none and lost 2 of their 12 matches at this price."; a draw pick's "league matches at this
+  price were drawn"). v1 keeps "at similar odds". The saved preview card
+  (`static/preview/pick-evidence-priced-card.json`) still has the old words until the frontend refreshes it. 1 test;
+  suite 3,983 passed; golden unchanged.
