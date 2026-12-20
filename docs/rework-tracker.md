@@ -6430,6 +6430,15 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   waits for the backfill and a refreshed football-data file.
 - New-markets bench final review (self-review): the run now requires `--price-table` and `--oddspapi`, fresh copies of
   the server's two price files, so it can never read the Mac's stale ones. 1 test; suite 4,000 passed.
+- Backfill speed (owner asked, 20 Dec): `oddspapi-history` gains `--books answering` (the six bookmakers that answered on
+  the first 488 priced matches, three a request: 2 requests a match instead of 4; Bet365 (ES) and Marathonbet returned
+  nothing) and `--leagues` (only those competitions; the UEFA cups' 543 matches before 6 Oct serve neither the bench
+  nor Priced like this, which are domestic only). From 6 Oct the price table covers the bench, so `--until` can stop at
+  a short overlap for the agreement check. 2 tests; suite 4,002 passed. Needs a release before the server can use it.
+- Football-data 2026/27 refreshed (owner's OK, 20 Dec): the 10 files fetched again into
+  `Research/game-read-bench/downloads/2026-12-20/`, now to 14 Dec. The bench file was rebuilt against the server's
+  finished fixtures (exported read-only inside the gate): 1,484 of 1,485 matches this season linked (was 1,084, to
+  8 Nov); older seasons unchanged (49,714 matches, 3,041,084 prices). Refetch once more just before the one run.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

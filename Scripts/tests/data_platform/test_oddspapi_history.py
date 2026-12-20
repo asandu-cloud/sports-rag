@@ -326,3 +326,24 @@ def test_window_not_ended_waits():
     later = oh.match(conn, client, fixtures, cap=100, window_days=7, now=datetime(2026, 1, 24, tzinfo=timezone.utc))
     assert later["listed"] == 1 and later["waiting"] == 0
     assert dict(conn.execute("SELECT fixture_id, oddspapi_id FROM matches")) == {1: "a", 2: "c"}
+
+
+def test_answering_books_take_two_calls_a_match():
+    """Bet365 (ES) and Marathonbet returned nothing on the first 488 priced matches: the six that answer, three a
+    call, Pinnacle in the first (the backfill caches no history, so Pinnacle need not go alone)."""
+    fixtures, client = _run_setup()
+    out = oh.run(store(), client, fixtures, oh.catalogue(CATALOGUE), cap=10, books="answering", now=NOW,
+                 log=lambda _: None)
+    assert out["priced"] == 2 and out["rows"] == 4
+    assert [c["bookmakers"] for c in client.fresh_calls] == ["pinnacle,1xbet,williamhill", "sbobet,dafabet,betano"] * 2
+
+
+def test_leagues_limit_the_run_and_its_lists():
+    fixtures, client = _run_setup()
+    fixtures.append(ours(3, "UCL", 5, "Inter", "Porto"))
+    conn = store()
+    out = oh.run(conn, client, fixtures, oh.catalogue(CATALOGUE), cap=10, leagues=("EPL",), now=NOW,
+                 log=lambda _: None)
+    assert out["priced"] == 2
+    assert {c["tournamentId"] for c in client.calls} == {17}  # no UCL list asked
+    assert dict(conn.execute("SELECT fixture_id, status FROM done")) == {1: "priced", 2: "priced"}

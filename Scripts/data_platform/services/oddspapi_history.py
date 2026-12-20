@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from .. import oddspapi
 
@@ -188,6 +188,8 @@ def match(conn: sqlite3.Connection, client, fixtures: Iterable[Mapping[str, Any]
 
 HISTORY = "/v4/historical-odds"
 FOUR = ("pinnacle", "bet365.es", "1xbet", "williamhill")
+# The six that answered on the first 488 priced matches (20 Dec): Bet365 (ES) and Marathonbet returned nothing.
+ANSWERING = ("pinnacle", "1xbet", "williamhill", "sbobet", "dafabet", "betano")
 DEFAULT_PATH = oddspapi.CACHE.parent / "oddspapi_history.sqlite3"
 LISTS = oddspapi.CACHE / "history-lists"  # the fixture lists only; price histories are never cached
 
@@ -197,7 +199,10 @@ def NOW() -> datetime:
 
 
 def book_groups(books: str) -> List[List[str]]:
-    """Pinnacle alone, the others three a request (OddsPapi's limit), as ``oddspapi.histories`` asks."""
+    """Pinnacle alone, the others three a request (OddsPapi's limit), as ``oddspapi.histories`` asks; "answering" puts
+    the six that answer three a request with Pinnacle in the first (no history is cached here), two requests a match."""
+    if books == "answering":
+        return [list(ANSWERING[i:i + 3]) for i in range(0, len(ANSWERING), 3)]
     slugs = FOUR if books == "four" else tuple(oddspapi.BOOKS.values())
     others = sorted(set(slugs) - {"pinnacle"}, key=slugs.index)
     return [["pinnacle"]] + [others[i:i + 3] for i in range(0, len(others), 3)]
@@ -220,10 +225,13 @@ def _history(client, odds_id: str, groups: List[List[str]]) -> Optional[Dict[str
 
 def run(conn: sqlite3.Connection, client, fixtures: List[Mapping[str, Any]], catalogue: Mapping[str, tuple], *,
         cap: int, window_days: int = 7, books: str = "all", limit: Optional[int] = None,
-        now: Optional[datetime] = None, log=print) -> Dict[str, Any]:
+        leagues: Optional[Sequence[str]] = None, now: Optional[datetime] = None, log=print) -> Dict[str, Any]:
     """List, then fetch each matched match not done yet: its rows and its ``done`` line in one transaction, a count
-    line every 50 matches. An error answer other than "no history" stops the run (raised) after what is saved."""
+    line every 50 matches. An error answer other than "no history" stops the run (raised) after what is saved.
+    ``leagues`` keeps only those competitions' matches, and lists nothing for the others."""
     now = now or NOW()
+    if leagues is not None:
+        fixtures = [f for f in fixtures if f["league"] in leagues]
     out = {**match(conn, client, fixtures, cap=cap, window_days=window_days, now=now),
            "priced": 0, "no_history": 0, "rows": 0}
     done = {r[0] for r in conn.execute("SELECT fixture_id FROM done")}

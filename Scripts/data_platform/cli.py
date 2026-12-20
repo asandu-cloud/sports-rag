@@ -289,7 +289,7 @@ def cmd_oddspapi_history(args) -> int:
     conn = oh.open_store(args.out or oh.DEFAULT_PATH)
     try:
         out = oh.run(conn, oh.make_client(key, args.cap), fixtures, catalogue, cap=args.cap,
-                     window_days=args.window_days, books=args.books, limit=args.limit)
+                     window_days=args.window_days, books=args.books, limit=args.limit, leagues=args.leagues)
     except (oddspapi.OddsPapiError, oddspapi.BudgetExceeded) as exc:  # their messages never hold the URL or key
         print(f"[oddspapi-history] stopped: {exc}. What was fetched is kept; a rerun carries on.")
         return 1
@@ -959,7 +959,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--until", help="Last kickoff date; default today")
     p.add_argument("--cap", type=int, required=True, help="Billable requests allowed this calendar month")
     p.add_argument("--window-days", type=int, default=7, help="Days per OddsPapi fixture list")
-    p.add_argument("--books", choices=("all", "four"), default="all", help="All 8 bookmakers, or Pinnacle and 3")
+    p.add_argument("--books", choices=("all", "four", "answering"), default="all",
+                   help="All 8 bookmakers (4 requests a match), Pinnacle and 3 (2), or the 6 that answer (2)")
+    p.add_argument("--leagues", nargs="+", help="Only these competition codes, e.g. EPL LaLiga; default all")
     p.add_argument("--limit", type=int, help="Fetch at most this many matches")
     p.add_argument("--out", type=Path, help="Where to write it; default Index/oddspapi_history.sqlite3")
     p.set_defaults(func=cmd_oddspapi_history)
