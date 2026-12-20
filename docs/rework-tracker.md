@@ -6376,3 +6376,9 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
 - Priced-markets task 1 done (plan 2026-12-18-priced-like-this-new-markets): `new_markets.flip` and `from_view`
   read tonight's bet from the other team's side (a team's goals or corners become the other side's, double chance
   and handicaps swap sides, a handicap keeps its side's line; shared markets stay). 22 tests; suite 3,965 passed.
+- Priced-markets task 2 done: `services/priced_markets_store.py` builds `Index/priced_markets.sqlite3`, one row per
+  finished past match and new-market bet with its chance from that bet's prices (two bookmakers at least) and its
+  graded result; the price table wins over the OddsPapi backfill; built whole and swapped in. A scratch build on 20
+  Dec's copies: 1,487 matches, 108,362 rows, from 13 Jan 2026, 7 s. Open item: the backfill's Jan-Feb matches can't
+  be graded on half-time markets or cards (no half-time score stored before 20 Sep 2026); football-data's half-time
+  goals could fill it. 6 tests; suite 3,971 passed.
