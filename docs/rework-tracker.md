@@ -6395,6 +6395,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   suite 3,980 passed; golden unchanged.
 - Priced-markets final review (self-review): the check now counts only the domestic leagues, as cards do. 1 test; suite
   3,981 passed.
+- Priced-markets: the `priced_markets_file` refresh step now also waits for `SPIX_NEW_MARKETS=on` (orchestrator, 20 Dec):
+  nothing reads its file before, and it stays clear of the OddsPapi backfill's writes. 1 test; suite 3,982 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

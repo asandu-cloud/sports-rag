@@ -273,9 +273,11 @@ def build_refresh_plan(
         accepted_exit_codes=(0, 1),
     ))
 
-    if os.environ.get("SPIX_PICK_EVIDENCE", "").strip().lower() in ("on", "priced"):
+    if os.environ.get("SPIX_PICK_EVIDENCE", "").strip().lower() in ("on", "priced") \
+            and os.environ.get("SPIX_NEW_MARKETS", "").strip().lower() == "on":
         # Priced like this for the new markets (D158): each graded past match's new-market chances, from the price
-        # table and the OddsPapi backfill, in its own file. A failure is a warning: the website keeps yesterday's.
+        # table and the OddsPapi backfill, in its own file. Only while the new markets are on: nothing reads the file
+        # before. A failure is a warning: the website keeps yesterday's.
         plan.append(RefreshStage(
             name="priced_markets_file",
             description="Best effort: rebuild the new markets' past-chances file.",
