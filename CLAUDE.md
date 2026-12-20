@@ -420,6 +420,10 @@ on it. The Discord bot still runs the old engine until A7.
   only. A rerun was limited again (616 of 4,044 done, 488 priced): OddsPapi's free plan looks capped at a few thousand
   history calls a day. Owner, 20 Dec: fetch the rest 300 matches a day with all books (`--limit 300`, by hand as
   spix, about 12 days, no release). No history at all for the highest-scoring half or second-half team goals.
+  Owner, 20 Dec: faster run released at 25eda1c (tag `prod-2026-12-20-2252`): the 6 answering bookmakers in 2
+  requests a match, the 10 domestic leagues, up to 19 Oct (the price table covers later), 600 matches a day, done
+  about 24 Dec. Football-data's 2026/27 files were fetched 20 Dec (owner's OK to the backend) for the new-markets
+  bench (Plan 4, tasks 1–4 merged; its one 2026 run waits for the backfill).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
