@@ -24,7 +24,7 @@ A new file, `Index/priced_markets.sqlite3`, holds one row per past match and bet
 | 1 | A bet seen from the other side | Done | e8fdd52, done commit | 22 tests; suite 3,965 passed, 5 skipped |
 | 2 | The past-chances file | Done | c3cc0eb, done commit | 6 tests; suite 3,971 passed, 5 skipped. Scratch build: 1,487 matches, 108,362 rows, since 13 Jan 2026 |
 | 3 | Groups for a new-market pick | Done | 5e1abea, done commit | 6 tests; suite 3,977 passed, 5 skipped; golden unchanged |
-| 4 | Refresh step and check | Not started | | |
+| 4 | Refresh step and check | In progress | | |
 
 ## Global Constraints
 
