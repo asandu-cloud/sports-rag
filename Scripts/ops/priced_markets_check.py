@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
-from Scripts.data_platform import new_markets, priced_groups, recommendations
+from Scripts.data_platform import new_markets, pick_evidence, priced_groups, recommendations
 from Scripts.data_platform.services import priced_markets_store
 from Scripts.ops.owner_dashboard.report import MARKETS as NAMES
 
@@ -36,7 +36,7 @@ def run(path: Path, *, start: str = START, end: str = END) -> Dict[str, Dict[str
     for market in new_markets.MARKETS:
         by_match: Dict[int, List[dict]] = {}
         for row in chances[market]:
-            if start <= row["date"] <= end:
+            if start <= row["date"] <= end and row["competition"] in pick_evidence.DOMESTIC:  # as a card
                 by_match.setdefault(row["fixture_id"], []).append(row)
         found: Dict[str, Any] = {"picks": 0, "with_groups": 0, "verdicts": {}}
         for rows in by_match.values():

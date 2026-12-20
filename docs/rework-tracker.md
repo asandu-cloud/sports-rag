@@ -6393,3 +6393,5 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   reports, per new market on Oct–Dec 2026, how many stand-in picks got groups and, per verdict, how many came in against
   the chance said (41 s on a copy of the real file; a report, not a gate). Needs a release, no `.env` line. 3 tests;
   suite 3,980 passed; golden unchanged.
+- Priced-markets final review (self-review): the check now counts only the domestic leagues, as cards do. 1 test; suite
+  3,981 passed.

@@ -48,3 +48,12 @@ def test_check_reports_per_verdict(tmp_path):
     assert found["home_goals"] == {"picks": 0, "with_groups": 0, "verdicts": {}}
     text = check.report(found, start="2026-10-01", end="2026-12-31")
     assert "Goals in the first half" in text and "came in" in text
+
+
+def test_check_counts_only_the_leagues_a_card_gives_groups(tmp_path):
+    """Cards get Priced like this in the domestic leagues only; the check mirrors them."""
+    path = tmp_path / "priced_markets.sqlite3"
+    cup = [dict(r, competition="UCL", fixture_id=r["fixture_id"] + 100000) for r in rows()]
+    write(path, rows() + cup)
+    assert check.run(path, start="2026-10-01", end="2026-12-31")["h1_goals"]["picks"] == \
+        sum(1 for r in rows() if r["side"] == "over" and r["date"] >= "2026-10-01")
