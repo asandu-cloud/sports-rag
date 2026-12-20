@@ -49,7 +49,7 @@ real v2 card written by backend's production code.
 
 | Task | Status | Start | Done | Tests |
 |---|---|---|---|---|
-| 1. The card | Not started | | | |
+| 1. The card | In progress | | | |
 | 2. The sheet | Not started | | | |
 | 3. The sample and the screenshots | Not started | | | |
 
