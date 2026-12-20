@@ -50,7 +50,7 @@ real v2 card written by backend's production code.
 | Task | Status | Start | Done | Tests |
 |---|---|---|---|---|
 | 1. The card | Done | cf254d5 | (this commit) | 31 JS files pass; Python 3,943 passed, 5 skipped |
-| 2. The sheet | In progress | | | |
+| 2. The sheet | Done | 919344a | (this commit) | 31 JS files pass; Python 3,943 passed, 5 skipped |
 | 3. The sample and the screenshots | Not started | | | |
 
 ### Task 1: The card reads v2

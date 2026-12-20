@@ -1355,6 +1355,8 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-sheet-table td.no { color: var(--text3); }
 .recs-sheet-yn { display: inline-flex; align-items: center; gap: 4px; }
 .recs-sheet-table td.yes .icon { color: var(--accent); }
+/* Priced like this: the foot adds up what the price said. */
+.recs-sheet-table tfoot td { border-top: 1px solid var(--border); border-bottom: none; font-weight: 700; background: var(--surface2); white-space: nowrap; }
 .recs-sheet-season { color: var(--text3); font-size: 13px; }
 .recs-sheet-when, .recs-sheet-ask-short { display: none; }
 /* On phones the date moves under the match and the last column is headed "Won?", so the price, score and answer

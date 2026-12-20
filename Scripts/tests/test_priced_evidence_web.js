@@ -11,7 +11,7 @@ const helpersStart = source.indexOf('// ----- Pure render helpers');
 const helpersEnd = source.indexOf('// ----- End of pure render helpers -----');
 assert.ok(helpersStart >= 0 && helpersEnd > helpersStart);
 const h = Function('esc', source.slice(helpersStart, helpersEnd)
-  + 'return { renderRecommendations, pricedVerdict, recsPricedEvidence, recsPricedRange, recsPricedWaiting, plainVerdict };')(esc);
+  + 'return { renderRecommendations, pricedVerdict, recsPricedEvidence, recsPricedRange, recsPricedWaiting, plainVerdict, renderEvidenceSheet, pricedSinceText };')(esc);
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 const LEAGUES = { EPL: 'Premier League', LaLiga: 'LaLiga' };
@@ -164,4 +164,76 @@ const plainCard = h.renderRecommendations(fixture({ ...v2, evidence: undefined, 
 assert.equal(count(plainCard, 'Old why line.'), 3);
 assert.equal(count(plainCard, 'Not enough past matches'), 0);
 
-console.log('priced evidence card: ok');
+// ----- The sheet behind a row (task 2) -----
+// The bold count ends before its colon or full stop, so the text keeps no space there.
+const sheetText = html => text(html).replaceAll(' :', ':').replaceAll(' .', '.');
+const sheet = ref => sheetText(h.renderEvidenceSheet(fixture(v2), ref, { leagueName }));
+const inOrder = (haystack, parts) => parts.reduce((at, part) => {
+  const found = haystack.indexOf(part, at);
+  assert.ok(found >= 0, `missing or out of order: ${part}\nin: ${haystack}`);
+  return found + part.length;
+}, 0);
+const homeSheet = sheet('1:home');
+inOrder(homeSheet, [
+  'Evidence for Under 3.5 goals',
+  "Villarreal's past matches at this price",
+  "Villarreal's league matches since August 2024 where this bet was priced closest to this match's chance of 70%. In these matches it was priced at 69–71%.",
+  'This bet came in 9 times out of 12: the match had 3 or fewer goals. The price said about 8.4.',
+  'That is about what the price said.',
+  'Date Match Chance Goals Under 3.5? Came in?',
+]);
+assert.match(homeSheet, /v Celta .{0,40}? 71% 3 Yes/);
+assert.match(homeSheet, /at Osasuna .{0,40}? 69% 3 Yes/);
+assert.ok(homeSheet.includes('12 matches said 8.4 9 came in'), homeSheet);
+assert.ok(!homeSheet.includes('Scores are from'));
+assert.equal(count(h.renderEvidenceSheet(fixture(v2), '1:home', { leagueName }), '<tr>'), 1 + 12 + 1);
+assert.match(h.renderEvidenceSheet(fixture(v2), '1:home', { leagueName }), /id="recsSheetTitle"/);
+const leagueSheet = sheet('1:league');
+assert.ok(leagueSheet.includes("LaLiga matches since August 2024 where this bet was priced closest to this match's chance of 70%."));
+assert.ok(leagueSheet.includes('That is more than the price said, by more than luck explains for 40 matches.'));
+assert.ok(leagueSheet.includes('Similar LaLiga matches at this price'));
+assert.match(leagueSheet, /Celta v Girona .{0,40}? 71% 2 Yes/);
+const againstSheet = sheetText(h.renderEvidenceSheet(fixture(withGroups(v2, e => ({ ...e, groups: e.groups.map((g, i) => i === 0 ? { ...g, state: 'leans_against' } : g) }))), '1:home', { leagueName }));
+assert.ok(againstSheet.includes('That is fewer than the price said, by more than luck explains for 12 matches.'));
+// A result pick: scores from the team's side, and the line that says so.
+const resultBlock = { ...v2, most_likely: v2.most_likely.map((item, i) => i === 2 ? { ...item, evidence: { verdict: 'x', detail: '', groups } } : item) };
+const resultSheet = sheetText(h.renderEvidenceSheet(fixture(resultBlock), '2:home', { leagueName }));
+assert.ok(resultSheet.includes('Date Match Chance Score Villarreal to win? Came in?'), resultSheet);
+assert.match(resultSheet, /v Celta .{0,40}? 71% W 2–1 Yes/);
+assert.match(resultSheet, /at Osasuna .{0,40}? 69% L 1–2 Yes/);
+assert.ok(resultSheet.includes("Scores are from Villarreal's side: W 2–1 means Villarreal won 2–1."));
+assert.match(sheetText(h.renderEvidenceSheet(fixture(resultBlock), '2:league', { leagueName })), /Celta v Girona .{0,40}? 71% 1–1 Yes/);
+// Review Focus 2: no means, the tally ends after the count.
+const noMeans = sheetText(h.renderEvidenceSheet(fixture(withGroups(v2, e => ({ ...e, groups: e.groups.map(g => ({ ...g, means: null })) }))), '1:home', { leagueName }));
+assert.ok(noMeans.includes('This bet came in 9 times out of 12. The price said about 8.4.'), noMeans);
+// Review Focus 3: the pick's own start wins; a corners pick starts no earlier than 9 Oct 2026, with the day.
+assert.equal(h.pricedSinceText(v2, v2.most_likely[1]), 'since August 2024');
+const ownSince = withGroups(v2, e => ({ ...e, since: '2026-01-01' }));
+assert.equal(h.pricedSinceText(ownSince, ownSince.most_likely[1]), 'since January 2026');
+assert.ok(sheetText(h.renderEvidenceSheet(fixture(ownSince), '1:home', { leagueName })).includes("Villarreal's league matches since January 2026 where"));
+const cornersBlock = { ...v2, most_likely: v2.most_likely.map((item, i) => i === 0 ? { ...item, evidence: { verdict: 'x', detail: '', groups } } : item) };
+assert.equal(h.pricedSinceText(cornersBlock, cornersBlock.most_likely[0]), 'since 9 Oct 2026');
+const cornersSheet = sheetText(h.renderEvidenceSheet(fixture(cornersBlock), '0:home', { leagueName }));
+assert.ok(cornersSheet.includes("Villarreal's league matches since 9 Oct 2026 where"));
+assert.ok(cornersSheet.includes('Date Match Chance Corners Under 11.5? Came in?'));
+assert.match(cornersSheet, /v Celta .{0,40}? 71% 9 Yes/);
+assert.equal(h.pricedSinceText({ ...cornersBlock, evidence: { ...cornersBlock.evidence, since: '2026-11-01' } }, cornersBlock.most_likely[0]), 'since November 2026');
+assert.equal(h.pricedSinceText({ ...v2, evidence: { ...v2.evidence, since: 'soon' } }, v2.most_likely[1]), '');
+assert.ok(sheetText(h.renderEvidenceSheet(fixture({ ...v2, evidence: { ...v2.evidence, since: null } }), '1:home', { leagueName })).includes("Villarreal's league matches where this bet"));
+// Review Focus 4: no competition.
+assert.ok(sheetText(h.renderEvidenceSheet(fixture({ ...v2, evidence: { ...v2.evidence, competition: null } }), '1:league', { leagueName })).includes('League matches since August 2024 where'));
+// A market outside today's five: no number column, no scores line.
+const cardsBlock = { ...v2, most_likely: v2.most_likely.map((item, i) => i === 2 ? { ...item, market: 'cards', label: 'Over 4.5 cards', evidence: { verdict: 'x', detail: null, groups: groups.map(g => ({ ...g, means: null })) } } : item) };
+const cardsSheet = sheetText(h.renderEvidenceSheet(fixture(cardsBlock), '2:home', { leagueName }));
+assert.ok(cardsSheet.includes('Date Match Chance Over 4.5 cards? Came in?'), cardsSheet);
+assert.match(cardsSheet, /v Celta .{0,40}? 71% Yes/);
+assert.ok(cardsSheet.includes('12 matches said 8.4 9 came in'));
+assert.ok(!cardsSheet.includes('Scores are from'));
+// Nothing to open: a pick without rows, a key not there, a broken row.
+assert.equal(h.renderEvidenceSheet(fixture(v2), '0:home', { leagueName }), '');
+assert.equal(h.renderEvidenceSheet(fixture(v2), '1:cup', { leagueName }), '');
+assert.equal(h.renderEvidenceSheet(fixture(withGroups(v2, e => ({ ...e, groups: e.groups.map((g, i) => i === 0 ? { ...g, won: 13 } : g) }))), '1:home', { leagueName }), '');
+// Escaped.
+assert.doesNotMatch(h.renderEvidenceSheet(fixture(withGroups(v2, e => ({ ...e, groups: e.groups.map((g, i) => i === 0 ? { ...g, means: '<b>x</b>', matches: g.matches.map(m => ({ ...m, away: '<i>Y</i>' })) } : g) }))), '1:home', { leagueName }), /<b>x<\/b>|<i>Y<\/i>/);
+
+console.log('priced evidence card and sheet: ok');

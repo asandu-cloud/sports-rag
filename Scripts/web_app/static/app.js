@@ -422,11 +422,83 @@ function renderRecsPickNote(block, item, index, leagueName = code => code) {
       </div>`;
 }
 
+// Where a pick's Priced like this matches start: its own `since`, else the card's. Corners prices go back only to
+// 9 Oct 2026, so a corners pick starts no earlier. "since August 2024", "since 9 Oct 2026"; '' without a date.
+const PRICED_CORNERS_START = '2026-10-09';
+function pricedSinceText(block, item) {
+  const valid = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  let since = valid(item?.evidence?.since) || valid(block?.evidence?.since);
+  if (!since) return '';
+  if (item?.market === 'corners' && since < PRICED_CORNERS_START) since = PRICED_CORNERS_START;
+  const date = new Date(`${since}T12:00:00Z`);
+  return `since ${(since.endsWith('-01') ? EVIDENCE_SINCE : EVIDENCE_DATE).format(date)}`;
+}
+
+// The Priced like this sheet: the row's matches with each one's chance, added up at the foot.
+function renderPricedSheet(block, item, row, leagueName) {
+  const { team, matches } = row;
+  const competition = block.evidence.competition;
+  const league = competition ? leagueName(competition) : '';
+  const since = pricedSinceText(block, item);
+  const said = row.expected.toFixed(1);
+  const whose = team ? `${team}'s league matches` : `${league || 'League'} matches`;
+  const range = Number.isFinite(row.chance_from) && Number.isFinite(row.chance_to)
+    ? ` In these matches it was priced at ${recsPricedRange(row.chance_from, row.chance_to)}.` : '';
+  const about = `${whose}${since ? ` ${since}` : ''} where this bet was priced closest to this match's chance of ${chancePercent(item.chance)}.${range}`;
+  const judged = row.state === 'agrees' ? `That is more than the price said, by more than luck explains for ${row.of} matches.`
+    : row.state === 'leans_against' ? `That is fewer than the price said, by more than luck explains for ${row.of} matches.`
+    : row.state === 'in_line' ? 'That is about what the price said.' : '';
+  const scored = ['moneyline', 'spreads', 'btts'].includes(item.market);
+  const valueHead = item.market === 'goals' ? 'Goals' : item.market === 'corners' ? 'Corners' : scored ? 'Score' : '';
+  const value = m => {
+    if (item.market === 'goals') return String(m.home_goals + m.away_goals);
+    if (item.market === 'corners') return m.corners == null ? '–' : String(m.corners);
+    if (!team) return `${m.home_goals}–${m.away_goals}`;
+    const [own, other] = m.venue === 'H' ? [m.home_goals, m.away_goals] : [m.away_goals, m.home_goals];
+    return `${own > other ? 'W' : own === other ? 'D' : 'L'} ${own}–${other}`;
+  };
+  let total = 0;
+  const rows = matches.map(m => {
+    const chance = Number(m.chance);
+    if (Number.isFinite(chance)) total += chance;
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(m.date)) ? EVIDENCE_DATE.format(new Date(`${m.date}T12:00:00Z`)) : String(m.date ?? '');
+    const season = m.competition && m.competition !== competition ? `${m.season} · ${leagueName(m.competition)}` : m.season;
+    const label = !team ? `${m.home} v ${m.away}` : m.venue === 'H' ? `v ${m.away}` : `at ${m.home}`;
+    const won = m.won === true;
+    return `
+          <tr>
+            <td class="recs-sheet-date">${esc(day)}<br><span class="recs-sheet-season">${esc(season)}</span></td>
+            <td>${esc(label)}<span class="recs-sheet-when">${esc(day)} · ${esc(season)}</span></td>
+            <td class="r">${Number.isFinite(chance) ? chancePercent(chance) : '–'}</td>
+            ${valueHead ? `<td class="r">${esc(value(m))}</td>` : ''}
+            <td class="${won ? 'yes' : 'no'}"><span class="recs-sheet-yn">${won ? `${ICONS.check}Yes` : 'No'}</span></td>
+          </tr>`;
+  }).join('');
+  return `
+    <div class="recs-sheet-top">
+      <div><p class="recs-sheet-label">Evidence for ${esc(item.label)}</p><h2 class="recs-sheet-title" id="recsSheetTitle">${esc(`${recsPricedName(row, league)} at this price`)}</h2></div>
+      <button type="button" class="recs-sheet-close" data-recs-sheet-close aria-label="Close">${ICONS.close}</button>
+    </div>
+    <p>${esc(about)}</p>
+    <p class="recs-sheet-tally">This bet came in <b>${row.won} ${row.won === 1 ? 'time' : 'times'} out of ${row.of}</b>${row.means ? `: ${esc(row.means)}.` : '.'} The price said about ${said}.</p>
+    ${judged ? `<p>${esc(judged)}</p>` : ''}
+    <div class="recs-sheet-table"><table>
+      <thead><tr><th class="recs-sheet-date">Date</th><th>Match</th><th class="r">Chance</th>${valueHead ? `<th class="r">${valueHead}</th>` : ''}<th><span class="recs-sheet-ask">${esc(String(item.label || '').replace(/ (corners|goals)$/, ''))}?</span><span class="recs-sheet-ask-short">Came in?</span></th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td class="recs-sheet-date"></td><td>${row.of} matches</td><td class="r">said ${total.toFixed(1)}</td>${valueHead ? '<td></td>' : ''}<td>${row.won} came in</td></tr></tfoot>
+    </table></div>
+    ${team && scored ? `<p>Scores are from ${esc(team)}'s side: W 2–1 means ${esc(team)} won 2–1.</p>` : ''}`;
+}
+
 // The sheet behind one row ("<pick index>:<group key>"): those matches, from the group's side. '' when not there.
 function renderEvidenceSheet(f, ref, options = {}) {
   const block = f?.recommendations;
   const [index, key] = String(ref ?? '').split(':');
   const item = /^\d+$/.test(index) ? block?.most_likely?.[Number(index)] : null;
+  if (item && block?.evidence?.version === 'pick-evidence.v2') {
+    const priced = recsPricedEvidence(block, item)?.rows.find(r => r.key === key);
+    return priced ? renderPricedSheet(block, item, priced, options.leagueName || (code => code)) : '';
+  }
   const row = item ? recsPickEvidence(block, item)?.rows.find(r => r.key === key) : null;
   if (!row) return '';
   const leagueName = options.leagueName || (code => code);

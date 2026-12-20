@@ -6392,3 +6392,9 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   priced like this yet." (corners add "Corners prices go back only to 9 Oct."). A row that does not add up shows the
   note. v1 cards unchanged (their test passes; "In line with the price." now reads "Past matches went about as the
   price said."). app.js and style.css at `priced-20261219a`. 31 JS files pass; suite 3,943 passed, 5 skipped.
+- Task 2 done: a Priced like this row opens its sheet: "<row name> at this price", which matches and since when
+  ("Villarreal's league matches since August 2024 where this bet was priced closest to this match's chance of 70%"),
+  the tally with what the price said, one line by tag, and each match with its chance, the foot adding them up ("12
+  matches · said 8.4 · 9 came in"). A pick's own `since` wins over the card's; corners start no earlier than 9 Oct
+  2026 ("since 9 Oct 2026"); a market outside today's five has no number column. app.js at `priced-20261219b`,
+  style.css at `priced-20261219b`. 31 JS files pass; suite 3,943 passed, 5 skipped.
