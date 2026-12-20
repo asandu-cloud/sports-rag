@@ -6373,3 +6373,6 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   in the bet tracker could be decided early on one feed answer; the guard that waits for two agreeing answers
   (Man City v Leeds, 2 Dec) now covers every corners market. Suite 3,943 passed. Noted, not changed: a read made
   with the switch on but without new-market prices drops the ±0.5 handicap with no double chance in its place.
+- Priced-markets task 1 done (plan 2026-12-18-priced-like-this-new-markets): `new_markets.flip` and `from_view`
+  read tonight's bet from the other team's side (a team's goals or corners become the other side's, double chance
+  and handicaps swap sides, a handicap keeps its side's line; shared markets stay). 22 tests; suite 3,965 passed.
