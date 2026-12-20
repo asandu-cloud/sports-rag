@@ -6404,3 +6404,9 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   either. Screenshots on 8100 at 1440 light and dark and 390 (no sideways scroll), port stopped after. Live unchanged:
   the v1 card, its board card and all 9 sheets render byte-identical HTML on main and on this branch; style.css only
   adds rules. app.js at `priced-20261219c`. 31 JS files pass; suite 3,943 passed, 5 skipped.
+- Final review (self-review, no subagents): no fixes needed. Three minors deferred: (1) the class modifier
+  `is-priced` serves both the v2 row and the "As priced" tag (no clash, only harder to read); (2) the sheet trusts each
+  match's goals and corners fields, so a null goal count would show 0 (backend always sends them); (3) the corners
+  note ("Corners prices go back only to 9 Oct.") covers the `corners` market only, and D158's `home_corners`,
+  `away_corners` and `corners_spreads` are to get it when the new-markets display is built (orchestrator, 20 Dec).
+  Merged 20 Dec (94e8530); release and the switch to `priced` wait for the owner.
