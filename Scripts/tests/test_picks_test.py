@@ -129,3 +129,50 @@ def test_locked_runs_once(tmp_path):
         picks_test.run("locked", "fairest", out=tmp_path / "picks-test-2026-12-17", **args)
     picks_test.run("tuning", "fairest", out=tmp_path / "picks-test-2026-12-17", **args)
     picks_test.run("tuning", "fairest", out=tmp_path / "picks-test-2026-12-18", **args)  # tuning may rerun
+
+
+def wide_table(tmp_path):
+    """One graded match: the read stored goals only; the price table also has double chance from two bookmakers."""
+    from data_platform.services import market_results, match_before_kickoff, price_table
+
+    table = tmp_path / "prices.sqlite3"
+    markets = [{"market": "goals", "options": [{"market": "goals", "side": "over", "line": 2.5, "chance": 0.55,
+                                                "typical_price": 1.75}]}]
+    with sqlite3.connect(table) as db:
+        db.executescript(price_table.SCHEMA + market_results.SCHEMA + match_before_kickoff.SCHEMA)
+        db.execute("INSERT INTO matches (fixture_id, kickoff_utc, last_read_id, markets_json, built_at) "
+                   "VALUES (7, '2026-12-02T19:30:00+00:00', 1, ?, 'x')", (json.dumps(markets),))
+        db.execute("INSERT INTO built VALUES (7, '2026-12-02T19:30:00+00:00', '2026-12-02T19:00:00+00:00', 'x', 6)")
+        db.executemany("INSERT INTO books VALUES (?, ?)", [(1, "A"), (2, "B")])
+        db.execute("INSERT INTO bets VALUES (12, 'Double Chance')")
+        db.executemany("INSERT INTO prices VALUES (7, ?, 12, ?, NULL, NULL, ?)",
+                       [(book, sel, price) for book, prices in ((1, (1.33, 1.36, 1.85)), (2, (1.34, 1.35, 1.86)))
+                        for sel, price in zip(("Home/Draw", "Home/Away", "Draw/Away"), prices)])
+        db.executemany("INSERT INTO results VALUES (7, ?, ?, ?, NULL, ?)",
+                       [(5, "Over", 2.5, "won"), (12, "Home/Draw", None, "won"), (12, "Home/Away", None, "won"),
+                        (12, "Draw/Away", None, "lost")])
+        db.execute("INSERT INTO graded VALUES (7, 'FT', 'x', 4, 0)")
+    return table
+
+
+def test_fresh_block_builds_wide_options_from_prices(tmp_path):
+    from Scripts.ops import picks_test
+
+    (match,) = picks_test.fresh_matches(wide_table(tmp_path), now=NOW)
+    assert [m["market"] for m in match["markets"]] == ["goals"]  # the read's own markets, as before
+    wide = {m["market"]: m["options"] for m in match["wide_markets"]}
+    assert set(wide) == {"goals", "double_chance"}
+    home_draw = next(o for o in wide["double_chance"] if o["side"] == "home_draw")
+    assert home_draw["result"] == "won" and home_draw["typical_price"] == 1.34  # median 1.335, half up
+    assert next(o for o in wide["double_chance"] if o["side"] == "draw_away")["result"] == "lost"
+
+
+def test_fairest_wide_reported_beside_baselines(tmp_path):
+    from Scripts.ops import picks_test
+
+    assert picks_test.VERSIONS["fairest-wide"] == "1"
+    report = picks_test.run("fresh", "fairest-wide", out=tmp_path / "out", price_table_path=wide_table(tmp_path),
+                            now=NOW)
+    assert list(report["rules"]) == ["fairest-wide", "likeliest", "fairest"]
+    assert report["rules"]["fairest-wide"]["picks"] == 2  # goals and double chance: two families
+    assert report["rules"]["fairest"]["picks"] == 1

@@ -174,6 +174,42 @@ owner chose double chance by name; the design prices it from bet 12. (Open point
 - Explore the match grows a section per family; the card itself keeps its design (owner, 24 Nov).
 - Mockups with real matches before the build, then real-data screenshots before release.
 
+### 7.5.1 Data for the screens (built, task 9)
+The card's `recommendations` block keeps `"version": "recommendations.v1"`. A read made with `SPIX_NEW_MARKETS=on`
+adds `"options_list": "wide.v1"`; without that key the block is today's, field for field, and the screens draw it as
+today. A real wide block (Everton v Chelsea, 17 Oct, golden match with that day's price table) is in
+`2026-12-17-new-markets-sample-block.json` beside this file; its `prices_as_of` is the check's placeholder time.
+
+- **`markets`**, in this order (`new_markets.WIDE_ORDER`); a market is listed only when it has options, except
+  today's five, which always are:
+  `moneyline, double_chance, goals, btts, spreads, corners, home_goals, away_goals, h1_goals, h2_goals,
+  h1_home_goals, h1_away_goals, h2_home_goals, h2_away_goals, highest_half, h1_moneyline, h2_moneyline, h1_spreads,
+  h1_btts, h2_btts, home_corners, away_corners, corners_spreads, cards`.
+- **Each market** is `{market, suggestion, options, spix_leans}`. `spix_leans` is `true` for today's five (the
+  suggestion reads "Spix leans this way") and `false` for the others (it reads "More likely", as cards do since D61).
+  `suggestion` is one of the options or `null`.
+- **Each option** (and each suggestion and pick) is `{market, side, line, label, chance, typical_price, long_shot}`;
+  a pick adds `why`. `label` is already in plain words with the team names: "Everton or draw", "Over 0.5 goals in the
+  first half", "Chelsea +1.5 corners", "Everton under 1.5 goals". `line` is `null` where the market has none.
+- **Sides** by market: totals and team totals `over`/`under`; `double_chance` `home_draw`/`home_away`/`draw_away`;
+  `h1_moneyline`, `h2_moneyline` `home`/`draw`/`away`; `highest_half` `first`/`second`/`equal`; `h1_btts`,
+  `h2_btts` `yes`/`no`; `h1_spreads`, `corners_spreads` `home`/`away` with each side's own line.
+- **On a wide read the ±0.5 handicap lines are gone** from `spreads` (double chance takes their place); a match whose
+  only handicap line was ±0.5 has no `spreads` options. Whole and quarter lines never appear in a new market.
+- **Market names for headings** (the block carries none; `{home}`/`{away}` are the team names):
+  double_chance "Double chance"; home_goals "{home}'s goals"; away_goals "{away}'s goals"; h1_goals "Goals in the
+  first half"; h2_goals "Goals in the second half"; h1_home_goals "{home}'s goals, first half"; h1_away_goals
+  "{away}'s goals, first half"; h2_home_goals "{home}'s goals, second half"; h2_away_goals "{away}'s goals, second
+  half"; highest_half "Highest-scoring half"; h1_moneyline "First-half result"; h2_moneyline "Second-half result";
+  h1_spreads "First-half handicap"; h1_btts "Both teams to score, first half"; h2_btts "Both teams to score, second
+  half"; home_corners "{home}'s corners"; away_corners "{away}'s corners"; corners_spreads "Corners handicap".
+  The families for Explore the match's sections are `new_markets.FAMILY`: result, goals, btts, handicap, corners,
+  cards.
+- **Most likely** keeps its shape. With `SPIX_BEST_BETS=likeliest` it draws from moneyline, double chance, goals,
+  btts, spreads and corners; with `fairest` from every market, one per family.
+- **Size and load** (task 9, 54 golden matches): the packed read grows about 4.6 KB (median 62.2 → 66.8 KB) and the
+  card builds in about 16 ms instead of 13. Every new market had options on all 54; cards on 40.
+
 ### 7.6 Checks before release (a check, not a wait)
 - The suite, the JS tests, and the golden check with the switches off: unchanged.
 - The picks test's fresh block on the server's price table: fairest over the wider list beside likeliest and fairest

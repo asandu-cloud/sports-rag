@@ -420,6 +420,42 @@ def _fetch_fixture_odds(
     return bookmakers, None
 
 
+def _new_markets():
+    """The new-markets catalogue (D158) when ``SPIX_NEW_MARKETS`` is on, else None (also when the platform package is
+    not importable from this process)."""
+    try:
+        from data_platform import new_markets
+    except ImportError:
+        return None
+    return new_markets if new_markets.enabled() else None
+
+
+def extra_markets(api_bookmakers: List[Dict]) -> List[Dict]:
+    """The new markets' prices as plain rows ``{bookmaker, bet_id, selection, line, price}``, split by the price
+    table's parser (tracker D158). Kept apart from ``bookmakers``, so no existing extractor or pick sees them."""
+    from data_platform import new_markets
+    from data_platform.services.price_table import parse
+
+    rows: List[Dict] = []
+    for bm in api_bookmakers or []:
+        name = bm.get("name") or "Unknown"
+        for bet in bm.get("bets", []) or []:
+            bet_id = bet.get("id")
+            if bet_id not in new_markets.BET_IDS:
+                continue
+            for val in bet.get("values", []) or []:
+                try:
+                    price = float(val.get("odd"))
+                except (TypeError, ValueError):
+                    continue
+                if price < 1.01:
+                    continue
+                selection, line, _ = parse(bet.get("name") or "", val.get("value", ""))
+                rows.append({"bookmaker": name, "bet_id": bet_id, "selection": selection, "line": line,
+                             "price": price})
+    return rows
+
+
 # ---------------------------------------------------------------------------
 # Date normalization for commence_time
 # ---------------------------------------------------------------------------
@@ -572,6 +608,8 @@ def fetch_events_apifootball(
             "_fixture_id": fixture_id,
             "_league": league,
         }
+        if _new_markets():
+            event["extra_markets"] = extra_markets(api_bookmakers)
         events.append(event)
 
     if not events:
@@ -636,6 +674,8 @@ def enrich_event_odds(
         return set(), err
 
     new_bms = _transform_apifootball_odds(api_bookmakers, home, away)
+    if _new_markets():
+        event["extra_markets"] = extra_markets(api_bookmakers)
 
     # Build set of existing (bookmaker_title, market_key) pairs
     existing_pairs: Set[Tuple[str, str]] = set()

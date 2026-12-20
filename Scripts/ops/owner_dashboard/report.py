@@ -16,7 +16,17 @@ from Scripts.data_platform.outcomes import is_valid_decimal_odds, outcome_accoun
 from Scripts.data_platform.scorecard import outcome_weight
 
 MARKETS = {"moneyline": "Result", "goals": "Goals", "btts": "Both teams to score", "spreads": "Handicap",
-           "corners": "Corners", "cards": "Cards", "sot": "Shots on target"}
+           "corners": "Corners", "cards": "Cards", "sot": "Shots on target",
+           # D158's new markets, in plain words
+           "double_chance": "Double chance", "home_goals": "Home team's goals", "away_goals": "Away team's goals",
+           "h1_goals": "Goals in the first half", "h2_goals": "Goals in the second half",
+           "h1_home_goals": "Home team's goals, first half", "h1_away_goals": "Away team's goals, first half",
+           "h2_home_goals": "Home team's goals, second half", "h2_away_goals": "Away team's goals, second half",
+           "highest_half": "Highest-scoring half", "h1_moneyline": "First-half result",
+           "h2_moneyline": "Second-half result", "h1_spreads": "First-half handicap",
+           "h1_btts": "Both teams to score, first half", "h2_btts": "Both teams to score, second half",
+           "home_corners": "Home team's corners", "away_corners": "Away team's corners",
+           "corners_spreads": "Corners handicap"}
 KINDS = {"most_likely": "Most likely", "value": "Value"}
 LEAGUES = {"EPL": "Premier League", "LaLiga": "La Liga", "SerieA": "Serie A", "Bundesliga": "Bundesliga",
            "Ligue1": "Ligue 1", "Championship": "Championship", "SuperLig": "Süper Lig", "Eredivisie": "Eredivisie",

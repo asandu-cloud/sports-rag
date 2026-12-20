@@ -209,3 +209,25 @@ def test_an_early_corners_decision_waits_for_two_agreeing_answers(setup):
     feed.rows["99"] = answer(minute=74, corners=(6, 4))  # the same 10 twice: won
     tracker.cycle(KICKOFF + timedelta(minutes=89))
     assert corners()["state"] == "won"
+
+
+def test_a_team_corners_leg_waits_for_two_agreeing_answers_too(setup):
+    """D158: a team's corners over decided early waits like the match total (the feed can take a corner back)."""
+    store, feed, tracker, _, _ = setup
+    store.add_bet("42", None, [{"event_id": "99", "league": "EPL", "home_team": "Everton", "away_team": "Wolves",
+                                "kickoff": KICKOFF.isoformat(), "market": "home_corners", "side": "over", "line": 5.5,
+                                "label": "Everton over 5.5 corners"}], now=KICKOFF)
+    leg = lambda: store.list_bets("42")[0]["legs"][0]
+    feed.rows["99"] = answer(minute=70, corners=(5, 3))
+    tracker.cycle(KICKOFF + timedelta(minutes=85))
+    feed.rows["99"] = answer(minute=71, corners=(6, 3))  # 6: a win, if it holds
+    tracker.cycle(KICKOFF + timedelta(minutes=86))
+    assert leg()["state"] == "live"
+    feed.rows["99"] = answer(minute=72, corners=(5, 3))  # taken back
+    tracker.cycle(KICKOFF + timedelta(minutes=87))
+    assert leg()["state"] == "live" and not [m for m in pings(store) if m["kind"] in ("won", "correction")]
+    feed.rows["99"] = answer(minute=73, corners=(6, 3))
+    tracker.cycle(KICKOFF + timedelta(minutes=88))
+    feed.rows["99"] = answer(minute=74, corners=(6, 3))
+    tracker.cycle(KICKOFF + timedelta(minutes=89))
+    assert leg()["state"] == "won"

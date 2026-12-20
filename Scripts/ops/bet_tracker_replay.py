@@ -32,6 +32,13 @@ LEGS = [("goals", "over", 2.5), ("goals", "under", 2.5), ("goals", "over", 2.25)
         ("corners", "under", 10.25), ("btts", "yes", None), ("btts", "no", None), ("moneyline", "home", None),
         ("moneyline", "draw", None), ("spreads", "home", -0.75), ("spreads", "away", 0.25), ("cards", "over", 3.5),
         ("cards", "under", 4.5)]
+# D158: one leg of every new market (cards is in LEGS), checked against the price table's grading
+NEW_LEGS = [("double_chance", "home_draw", None), ("home_goals", "over", 1.5), ("away_goals", "under", 1.5),
+            ("h1_goals", "over", 0.5), ("h2_goals", "under", 1.5), ("h1_home_goals", "over", 0.5),
+            ("h1_away_goals", "under", 0.5), ("h2_home_goals", "over", 0.5), ("h2_away_goals", "under", 0.5),
+            ("highest_half", "first", None), ("h1_moneyline", "draw", None), ("h2_moneyline", "home", None),
+            ("h1_spreads", "away", 0.5), ("h1_btts", "yes", None), ("h2_btts", "no", None),
+            ("home_corners", "over", 4.5), ("away_corners", "under", 5.5), ("corners_spreads", "home", -0.5)]
 REEL = {"hit": "won", "half_hit": "half_won", "push": "stake_back", "half_miss": "half_lost", "miss": "lost"}
 DOMESTIC = ("EPL", "LaLiga", "SerieA", "Bundesliga", "Ligue1")
 
@@ -102,7 +109,9 @@ def _row(match: Mapping[str, Any], minute: int, status: str, own_goal_for_event_
                       "away": {"id": match["away_id"], "name": match["away"]}},
             "goals": {"home": goals[0], "away": goals[1]},
             "score": {"fulltime": {"home": goals[0] if status == "FT" else None,
-                                   "away": goals[1] if status == "FT" else None}},
+                                   "away": goals[1] if status == "FT" else None},
+                      "halftime": dict(zip(("home", "away"), _score_at(match, 45, own_goal_for_event_team=own_goal_for_event_team)
+                                           if status != "1H" else (None, None)))},
             "events": [e for e in match["events"] if (e.get("time") or {}).get("elapsed", 999) <= minute],
             "statistics": statistics}
 
@@ -121,7 +130,7 @@ def replay(match: Mapping[str, Any], *, own_goal_for_event_team: bool, folder: P
     legs = [{"event_id": match["event_id"], "league": match["league"], "home_team": match["home"],
              "away_team": match["away"], "kickoff": kickoff.isoformat(), "market": market, "side": side, "line": line,
              "label": label({"market": market, "side": side, "line": line}, match["home"], match["away"])}
-            for market, side, line in LEGS]
+            for market, side, line in LEGS + NEW_LEGS]
     bet_id = store.add_bet("replay", f"{match['home']} v {match['away']}", legs, now=kickoff - timedelta(hours=1))
     current: Dict[str, Any] = {}
     tracker = Tracker(store, fetch=lambda ids: [current["row"]], alert=lambda message: None, cap=10_000)
@@ -135,12 +144,14 @@ def replay(match: Mapping[str, Any], *, own_goal_for_event_team: bool, folder: P
     sent = [m for m in store.pending_messages(10_000) if not m["live"]]
     store.close()
     facts = {"status": "FT", "home_goals": match["goals"][0], "away_goals": match["goals"][1],
-             "corners_home": match["corners"][0], "corners_away": match["corners"][1]}
+             "corners_home": match["corners"][0], "corners_away": match["corners"][1],
+             "ht": _score_at(match, 45, own_goal_for_event_team=own_goal_for_event_team)}
+    new = {market for market, _, _ in NEW_LEGS}
     checks = []
     for leg in bet["legs"]:
         expected = reel_grade(leg, facts) if leg["market"] != "cards" else None
         checks.append({"label": leg["label"], "state": leg["state"], "count": leg["count"],
-                       "reel": REEL.get(expected) if expected else None,
+                       "reel": REEL.get(expected) if expected else None, "new_market": leg["market"] in new,
                        "agrees": None if expected is None else REEL[expected] == leg["state"]})
     return {"match": match, "bet": bet, "messages": sent, "checks": checks}
 
@@ -149,7 +160,7 @@ def report(results: List[Mapping[str, Any]], own_goal_for_event_team: bool) -> s
     graded = [c for r in results for c in r["checks"] if c["agrees"] is not None]
     agree = sum(c["agrees"] for c in graded)
     lines = ["# Bet tracker replay (D143)", "",
-             f"{len(results)} finished matches, {len(LEGS)} legs each. Final grades agree with the reel's grading on "
+             f"{len(results)} finished matches, {len(LEGS) + len(NEW_LEGS)} legs each. Final grades agree with the reel's grading on "
              f"{agree} of {len(graded)} legs (cards have no stored reference).",
              f"Own goals: the event's team is {'the team it counts for' if own_goal_for_event_team else 'the team that conceded'}"
              " (the reading that matches the stored scores).", ""]

@@ -415,6 +415,50 @@ def _goal_model_record(fit: Optional[Dict[str, Any]], record: Optional[Dict[str,
     return base
 
 
+def _provenance(event, league, source_date, *, input_snapshot_id=None, generated_at=None, model_version=None,
+                sources=("core.projections", "core.line_selection", "core.odds_extraction")) -> Provenance:
+    system_version = prediction_system_manifest()["version"]
+    return Provenance(
+        pipeline_version=CANONICAL_PIPELINE_VERSION,
+        input_snapshot_id=input_snapshot_id or _snapshot_id(event, league, source_date),
+        generated_at=_generated_at(generated_at),
+        # Without a separately versioned model, the deployed code fingerprint
+        # identifies what produced the result (fills match_reads.model_version).
+        model_version=model_version or system_version,
+        as_of=source_date,
+        sources=sources,
+        system_version=system_version,
+    )
+
+
+PRICED_ONLY_REASON = "Priced from the bookmakers only; Spix has no projection for these markets (D158)."
+
+
+def _priced_markets_result(event, league, *, fixture_date=None, input_snapshot_id=None, generated_at=None,
+                           model_version=None, **_contexts) -> Optional[MarketResult]:
+    """The new markets' prices kept with the read as one result (D158): no projection, never a pick. None while
+    ``SPIX_NEW_MARKETS`` is off or the event carries no rows."""
+    try:
+        from data_platform import new_markets
+    except ImportError:
+        from Scripts.data_platform import new_markets
+    rows = event.get("extra_markets")
+    if not new_markets.enabled() or not rows:
+        return None
+    fixture = _fixture_ref(event, league)
+    source_date = fixture_date or fixture.kickoff
+    return _build_result(
+        fixture=fixture,
+        market=MarketRef(key="priced_markets", group="priced_markets", unit="price"),
+        projection=Projection(value=None, unit="price"),
+        decision=Decision(status=DecisionStatus.UNAVAILABLE, reason=PRICED_ONLY_REASON),
+        provenance=_provenance(event, league, source_date, input_snapshot_id=input_snapshot_id,
+                               generated_at=generated_at, model_version=model_version,
+                               sources=("odds_provider.extra_markets",)),
+        context={"engine_switches": engine_switches.snapshot(), "priced_rows": deepcopy(list(rows))},
+    )
+
+
 def _evaluate_market(
     event: Mapping[str, Any],
     league: str,
@@ -445,18 +489,8 @@ def _evaluate_market(
 
     fixture = _fixture_ref(event, league)
     source_date = fixture_date or fixture.kickoff
-    system_version = prediction_system_manifest()["version"]
-    provenance = Provenance(
-        pipeline_version=CANONICAL_PIPELINE_VERSION,
-        input_snapshot_id=input_snapshot_id or _snapshot_id(event, league, source_date),
-        generated_at=_generated_at(generated_at),
-        # Without a separately versioned model, the deployed code fingerprint
-        # identifies what produced the result (fills match_reads.model_version).
-        model_version=model_version or system_version,
-        as_of=source_date,
-        sources=("core.projections", "core.line_selection", "core.odds_extraction"),
-        system_version=system_version,
-    )
+    provenance = _provenance(event, league, source_date, input_snapshot_id=input_snapshot_id,
+                             generated_at=generated_at, model_version=model_version)
     try:
         from data_platform.services.decision_audit import run_selector
     except ImportError:
@@ -745,7 +779,9 @@ def evaluate_event(
         results = _evaluate_event_uncached(event, league, market_names, **kwargs)
         if any(result.projection.value is None for result in results):
             invalidate_statistical_cache()
-        return results
+    # After the cache check: the priced-only result has no projection by design and must not clear the cache.
+    priced = _priced_markets_result(event, league, **kwargs)
+    return results + [priced] if priced is not None else results
 
 
 def _evaluate_event_uncached(event, league, market_names, **kwargs):

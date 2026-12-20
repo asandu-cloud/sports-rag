@@ -21,6 +21,7 @@ import time as _time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
+from ..new_markets import FAMILY  # D158: every corners market, the match total and each team's and the handicap
 from . import bet_tracker_messages as messages
 from .bet_tracker_rules import DECIDED, FINISHED, PAST_90, evaluate, match_state
 from .bet_tracker_store import Store
@@ -156,7 +157,7 @@ class Tracker:
             if _closed(leg):
                 continue
             result = evaluate(leg, state, settled=settled)
-            if (leg["market"] == "corners" and not final and result["state"] in DECIDED
+            if (FAMILY.get(leg["market"]) == "corners" and not final and result["state"] in DECIDED
                     and result["state"] != "void" and not corners_held):
                 # the feed's corners can go back down (Man City v Leeds, 2 Dec: 8 -> 7, 7 -> 6), so an early
                 # decision waits for a second answer with the same count
