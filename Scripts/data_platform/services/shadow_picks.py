@@ -2,8 +2,9 @@
 picked from the read the board showed at kickoff, kept in ``Index/shadow_picks.sqlite3`` and shown nowhere.
 
 The rules read only the options the read stored (task 4's ``markets_json``), so a rule added later is recorded for
-every read already kept, and no published pick moves. Today's rules: ``likeliest`` (the live Most likely) and
-``fairest`` (D129, built behind ``SPIX_BEST_BETS``). The wider options' rule joins once those options exist.
+every read already kept, and no published pick moves. Today's rules: ``likeliest`` (the live Most likely: today's
+five markets, with double chance on a wide read), ``fairest`` (D129, built behind ``SPIX_BEST_BETS``, today's five
+markets only) and ``fairest-wide`` (D158: every market the read stored, one bet a family, checked on both halves).
 """
 from __future__ import annotations
 
@@ -28,15 +29,21 @@ CREATE TABLE IF NOT EXISTS recorded (read_id INTEGER NOT NULL, rule TEXT NOT NUL
 
 
 def _likeliest(markets: Sequence[Mapping[str, Any]]) -> List[dict]:
-    return rec.most_likely(rec.suggestion(m.get("options") or []) for m in markets)
+    return rec.most_likely(rec.suggestion(m.get("options") or []) for m in markets
+                           if m.get("market") in rec.LIKELIEST_WIDE)
 
 
 def _fairest(markets: Sequence[Mapping[str, Any]]) -> List[dict]:
-    return rec.best_bets(o for m in markets for o in m.get("options") or [])
+    return rec.best_bets(o for m in markets if m.get("market") in rec.MARKETS for o in m.get("options") or [])
+
+
+def _fairest_wide(markets: Sequence[Mapping[str, Any]]) -> List[dict]:
+    return rec.best_bets((o for m in markets for o in m.get("options") or []), wide=True)
 
 
 RULES: Dict[str, Callable[[Sequence[Mapping[str, Any]]], List[dict]]] = {"likeliest": _likeliest,
-                                                                         "fairest": _fairest}
+                                                                         "fairest": _fairest,
+                                                                         "fairest-wide": _fairest_wide}
 
 
 def record(path: Path = DEFAULT_PATH, *, matches_path: Path = PRICE_TABLE,

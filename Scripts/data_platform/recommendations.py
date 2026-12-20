@@ -18,9 +18,16 @@ Options priced ``MIN_PRICE`` to under ``MAX_FAIR_PRICE`` where the bookmaker kee
 the fairest under ``PAYOUT_SPLIT``, the fairest from it, then the next fairest, from three markets that can all win
 together, listed fairest first. Each market marks its bet among them, or its own fairest. The rule is the one the
 read recorded when it was made, so a card already shown keeps its bets; a read from before the switch is likeliest.
+
+D158, when the read recorded ``SPIX_NEW_MARKETS=on``: the wide list. Every market of ``new_markets`` joins today's
+five (``"options_list": "wide.v1"``, markets in ``new_markets.WIDE_ORDER``), double chance takes the ±0.5 handicap's
+place, and the new markets' marks read "More likely" (``spix_leans`` false). The likeliest rule still draws from
+today's five, with double chance; the fairest rule draws from every market, one bet a family, checked on first-half
+and second-half scorelines (``wins_halves``). A read that did not record it gets exactly today's output.
 """
 from __future__ import annotations
 
+import functools
 import itertools
 import os
 from typing import Any, Dict, Iterable, List, Mapping, Optional
@@ -42,6 +49,10 @@ MAX_KEEP = 0.06
 BEST_BETS_SWITCH = "SPIX_BEST_BETS"
 MARKETS = ("moneyline", "goals", "btts", "spreads", "corners")
 GOAL_MARKETS = MARKETS[:4]
+WIDE_LIST = "wide.v1"
+LIKELIEST_WIDE = ("moneyline", "double_chance", "goals", "btts", "spreads", "corners")
+MAX_HALF_SCORE = 6
+NO_CLASH_FAMILIES = ("corners", "cards")  # never decided by the scoreline
 
 
 def _half_line(line) -> bool:
@@ -86,9 +97,28 @@ def _market_options(result: Mapping[str, Any], market: str) -> List[dict]:
 
 def options(canonical_results: Iterable[Mapping[str, Any]]) -> Dict[str, List[dict]]:
     """Every option of each market the read covers, lines ascending, sides in the card's order (handicap: home
-    team first, each side with its own handicap)."""
+    team first, each side with its own handicap). A wide read (D158) adds the new markets and drops the ±0.5
+    handicap, which double chance replaces."""
+    canonical_results = list(canonical_results or [])
     results = fp._results(canonical_results)
-    return {market: _market_options(results[market], market) for market in MARKETS if market in results}
+    found = {market: _market_options(results[market], market) for market in MARKETS if market in results}
+    if not wide(canonical_results):
+        return found
+    from . import new_markets
+
+    found["spreads"] = [o for o in found.get("spreads", []) if abs(o["line"]) != 0.5]
+    fixture = next((r.get("fixture") for r in canonical_results if isinstance(r, Mapping)
+                    and isinstance(r.get("fixture"), Mapping)), {})
+    extra = new_markets.options(new_markets.rows_from_result(canonical_results),
+                                home=str(fixture.get("home_team") or "Home"), away=str(fixture.get("away_team") or "Away"))
+    return {m: found.get(m, extra.get(m, [])) for m in new_markets.WIDE_ORDER if m in found or m in extra}
+
+
+def wide(canonical_results: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether the read recorded ``SPIX_NEW_MARKETS=on`` (D158); the live switch never changes a read already made."""
+    from . import new_markets
+
+    return new_markets.recorded([r for r in canonical_results or [] if isinstance(r, Mapping)])
 
 
 def wins(option: Mapping[str, Any], home: int, away: int) -> bool:
@@ -102,11 +132,61 @@ def wins(option: Mapping[str, Any], home: int, away: int) -> bool:
         return {"home": home > away, "draw": home == away, "away": away > home}[side]
     if market == "spreads":
         return home + line > away if side == "home" else away + line > home
+    if market == "double_chance":
+        return {"home_draw": home >= away, "home_away": home != away, "draw_away": away >= home}[side]
+    if market in ("home_goals", "away_goals"):
+        goals = home if market == "home_goals" else away
+        return goals > line if side == "over" else goals < line
     raise ValueError(f"not a goal market: {market!r}")
 
 
-def can_win_together(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
-    """True when at least one scoreline wins both; corners never conflict with anything."""
+_HALF_MARKETS = {"h1_goals": "goals", "h1_home_goals": "home_goals", "h1_away_goals": "away_goals",
+                 "h1_moneyline": "moneyline", "h1_spreads": "spreads", "h1_btts": "btts"}
+
+
+def wins_halves(option: Mapping[str, Any], h1_home: int, h1_away: int, h2_home: int, h2_away: int) -> bool:
+    """Whether an option wins with these first-half and second-half goals (D158): half markets on their own half,
+    the rest on the full-time score. Corners and cards are not decided by goals (ValueError)."""
+    market = option.get("market")
+    if market == "highest_half":
+        first, second = h1_home + h1_away, h2_home + h2_away
+        return {"first": first > second, "second": second > first, "equal": first == second}[option.get("side")]
+    if market in _HALF_MARKETS or market.startswith("h2_") and "h1_" + market[3:] in _HALF_MARKETS:
+        half = market[:3]
+        home, away = (h1_home, h1_away) if half == "h1_" else (h2_home, h2_away)
+        return wins({**option, "market": _HALF_MARKETS["h1_" + market[3:]]}, home, away)
+    return wins(option, h1_home + h2_home, h1_away + h2_away)
+
+
+def _family(option: Mapping[str, Any]) -> str:
+    from .new_markets import FAMILY
+
+    return FAMILY.get(option.get("market"), option.get("market"))
+
+
+@functools.lru_cache(maxsize=4096)
+def _halves_mask(market: str, side: str, line) -> int:
+    option = {"market": market, "side": side, "line": line}
+    mask = 0
+    for bit, score in enumerate(itertools.product(range(MAX_HALF_SCORE + 1), repeat=4)):
+        if wins_halves(option, *score):
+            mask |= 1 << bit
+    return mask
+
+
+def _mask(option: Mapping[str, Any]) -> Optional[int]:
+    """The half-time and second-half scorelines an option wins on, as bits; None for corners and cards."""
+    if _family(option) in NO_CLASH_FAMILIES:
+        return None
+    return _halves_mask(option.get("market"), option.get("side"), option.get("line"))
+
+
+def can_win_together(a: Mapping[str, Any], b: Mapping[str, Any], *, halves: bool = False) -> bool:
+    """True when at least one scoreline wins both; corners never conflict with anything. ``halves`` checks first-half
+    and second-half scorelines, where corners and cards never conflict (D158)."""
+    if halves:
+        masks = (_mask(a), _mask(b))
+        return None in masks or bool(masks[0] & masks[1])
     if "corners" in (a.get("market"), b.get("market")):
         return True
     return any(wins(a, h, w) and wins(b, h, w) for h, w in _scorelines())
@@ -116,8 +196,12 @@ def _scorelines():
     return itertools.product(range(MAX_SCORE + 1), repeat=2)
 
 
-def same_bet(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
-    """True when two goal-market options win on exactly the same scorelines (e.g. a team −0.5 and that team to win)."""
+def same_bet(a: Mapping[str, Any], b: Mapping[str, Any], *, halves: bool = False) -> bool:
+    """True when two goal-market options win on exactly the same scorelines (e.g. a team −0.5 and that team to win).
+    ``halves`` compares first-half and second-half scorelines (D158)."""
+    if halves:
+        masks = (_mask(a), _mask(b))
+        return None not in masks and masks[0] == masks[1]
     if "corners" in (a.get("market"), b.get("market")):
         return False
     return all(wins(a, h, w) == wins(b, h, w) for h, w in _scorelines())
@@ -168,29 +252,36 @@ def _all_win_together(options: List[Mapping[str, Any]]) -> bool:
     return any(all(wins(o, h, w) for o in goals) for h, w in _scorelines())
 
 
-def best_bets(market_options: Iterable[Mapping[str, Any]]) -> List[dict]:
+def _all_win_together_halves(options: List[Mapping[str, Any]]) -> bool:
+    masks = [m for m in (_mask(o) for o in options) if m is not None]
+    return not masks or bool(functools.reduce(lambda a, b: a & b, masks))
+
+
+def best_bets(market_options: Iterable[Mapping[str, Any]], *, wide: bool = False) -> List[dict]:
     """D129: the fairest option under ``PAYOUT_SPLIT``, the fairest from it, then the next fairest, from three markets
-    that can all win together and never the same bet twice; listed fairest first."""
+    that can all win together and never the same bet twice; listed fairest first. ``wide`` (D158): from three
+    families, checked on first-half and second-half scorelines."""
     order = sorted(fair_options(market_options), key=_fairness)
+    group, together = (_family, _all_win_together_halves) if wide else (lambda o: o["market"], _all_win_together)
     kept: List[dict] = []
     for pool in ([o for o in order if o["typical_price"] < PAYOUT_SPLIT],
                  [o for o in order if o["typical_price"] >= PAYOUT_SPLIT], order):
         for option in pool:
             if len(kept) < MAX_MOST_LIKELY and option not in kept \
-                    and all(k["market"] != option["market"] and not same_bet(k, option) for k in kept) \
-                    and _all_win_together(kept + [option]):
+                    and all(group(k) != group(option) and not same_bet(k, option, halves=wide) for k in kept) \
+                    and together(kept + [option]):
                 kept.append(option)
                 break
     return sorted(kept, key=_fairness)
 
 
-def fairest_suggestion(market_options: List[dict], picks: List[dict]) -> Optional[dict]:
+def fairest_suggestion(market_options: List[dict], picks: List[dict], *, wide: bool = False) -> Optional[dict]:
     """One market's mark under the fairest rule: its bet among ``picks``, else its fairest option that is not the
     same bet as one of them."""
     mine = [p for p in picks if p in (market_options or [])]
     if mine:
         return mine[0]
-    fair = [o for o in fair_options(market_options) if not any(same_bet(o, p) for p in picks)]
+    fair = [o for o in fair_options(market_options) if not any(same_bet(o, p, halves=wide) for p in picks)]
     return min(fair, key=_fairness) if fair else None
 
 
@@ -281,20 +372,30 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
     the score grid same-match goal legs combine through (null when the prices could not fit one)."""
     canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
     results, by_market = fp._results(canonical_results), options(canonical_results)
+    is_wide = wide(canonical_results)
+    names = [m for m in by_market if m in MARKETS or by_market[m]] if is_wide else MARKETS
+    if is_wide:
+        names = list(dict.fromkeys([*names, *MARKETS]))
+        from .new_markets import WIDE_ORDER
+        names.sort(key=WIDE_ORDER.index)
     if rule(canonical_results) == "fairest":
-        picks = best_bets(o for m in MARKETS for o in by_market.get(m, []))
-        markets = [{"market": m, "suggestion": fairest_suggestion(by_market.get(m, []), picks),
-                    "options": by_market.get(m, [])} for m in MARKETS]
+        picks = best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide)
+        markets = [{"market": m, "suggestion": fairest_suggestion(by_market.get(m, []), picks, wide=is_wide),
+                    "options": by_market.get(m, [])} for m in names]
     else:
         markets = [{"market": m, "suggestion": suggestion(by_market.get(m, [])), "options": by_market.get(m, [])}
-                   for m in MARKETS]
-        picks = most_likely(m["suggestion"] for m in markets)
+                   for m in names]
+        pool = LIKELIEST_WIDE if is_wide else MARKETS
+        picks = most_likely(m["suggestion"] for m in markets if m["market"] in pool)
+    if is_wide:
+        markets = [{**m, "spix_leans": m["market"] in MARKETS} for m in markets]
     corners = corners_figure(canonical_results)
     fixture = next((r.get("fixture") for r in canonical_results if isinstance(r.get("fixture"), Mapping)), {})
     likely = [{**o, "why": why(o, metrics, fixture, corners=corners)} for o in picks]
     ordered = sorted((s for s in selections or [] if isinstance(s, Mapping)
                       and (s.get("market") or {}).get("group") in MARKETS),  # cards and SoT stay out (D61)
                      key=lambda s: s.get("position") or 0)
-    return {"version": VERSION, "prices_as_of": prices_as_of, "most_likely": likely,
-            "value": [_value(canonical_results, s, fixture) for s in ordered[:MAX_VALUE]], "markets": markets,
-            "score_grid": _score_grid(results)}
+    out = {"version": VERSION, "prices_as_of": prices_as_of, "most_likely": likely,
+           "value": [_value(canonical_results, s, fixture) for s in ordered[:MAX_VALUE]], "markets": markets,
+           "score_grid": _score_grid(results)}
+    return {**out, "options_list": WIDE_LIST} if is_wide else out

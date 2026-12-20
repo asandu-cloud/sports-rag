@@ -5,7 +5,8 @@ week's whole record beside them, losses included (identity.md section 7). Design
 - **Which picks:** the board's before-kickoff record (D70), Most likely and Value, from 4 Nov 19:50 UTC (D68).
 - **The week:** the latest full Monday-to-Sunday week (London) with a graded pick, so a break keeps the last one.
 - **Graded** on the full-time score as the scorecard does: a half won counts with the wins, a half lost with the
-  losses, a push is void; extra time, a missing score or missing corners wait.
+  losses, a push is void; extra time, a missing score or missing corners wait. A new market's pick (D158) is graded
+  by ``market_results.grade`` from the same facts plus the half-time score and the cards; without them it waits.
 - **A win on the reel** is a full win with a typical price: each match's dearest, highest first, at most 30.
 
 Rebuilding a week's reads is too slow for a page request, so the daily refresh writes ``Index/home_wins.json``
@@ -46,6 +47,8 @@ def grade(pick: Mapping[str, Any], facts: Mapping[str, Any]) -> Optional[str]:
     if facts.get("status") != "FT":
         return None  # extra time and penalties settle these markets on 90 minutes, which the score does not hold
     market, side, line = pick.get("market"), pick.get("side"), pick.get("line")
+    if market in _new_markets().MARKETS:
+        return _graded_new(pick, facts)
     if market == "corners":
         corners = facts.get("corners_home"), facts.get("corners_away")
         if None in corners or side not in ("over", "under"):
@@ -64,6 +67,32 @@ def grade(pick: Mapping[str, Any], facts: Mapping[str, Any]) -> Optional[str]:
     if market == "moneyline" and side in ("home", "draw", "away"):
         return "hit" if {"home": home > away, "draw": home == away, "away": away > home}[side] else "miss"
     return None
+
+
+_FROM_RESULTS = {"won": "hit", "half_won": "half_hit", "push": "push", "half_lost": "half_miss", "lost": "miss"}
+
+
+def _new_markets():
+    from .. import new_markets
+
+    return new_markets
+
+
+def _graded_new(pick: Mapping[str, Any], facts: Mapping[str, Any]) -> Optional[str]:
+    """A new market's pick, settled as the price table settles its bet; None while a fact it needs is missing."""
+    from .market_results import grade as settle
+
+    corners = facts.get("corners_home"), facts.get("corners_away")
+    match = {"status": facts.get("status"), "home_goals": facts.get("home_goals"),
+             "away_goals": facts.get("away_goals"), "ht": facts.get("ht"), "cards": facts.get("cards"),
+             "corners": None if None in corners else corners}
+    if match["home_goals"] is None or match["away_goals"] is None:
+        return None
+    try:
+        bet = _new_markets().bet_of(pick)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return _FROM_RESULTS.get(settle(*bet, None, match))
 
 
 def _kickoff(card: Mapping[str, Any]) -> Optional[datetime]:
@@ -181,29 +210,45 @@ def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None) -> List[
 
 
 def stored_facts(event_ids: Iterable[str], *, session_factory=None, gate=None) -> Dict[str, dict]:
-    """Status, score and both teams' corners for each match by its API-Football id, in one short read."""
+    """Status, score and both teams' corners for each match by its API-Football id, in one short read; with the
+    half-time score (``ht``) and the cards (``cards``) when the match's events give them (D158)."""
     from sqlalchemy import select
 
     from ..db import get_sessionmaker
-    from ..models import Fixture, FixtureTeamStats
+    from ..models import Fixture, FixtureEvent, FixtureTeamStats, Team
+    from .market_results import from_events
     from .refresh_coordination import data_access
     ids = sorted({int(i) for i in map(provider_id, event_ids) if i})
     if not ids:
         return {}
     found: Dict[str, dict] = {}
     with (gate or data_access)(), (session_factory or get_sessionmaker())() as session:
-        internal = {}
+        internal, teams, events = {}, {}, {}
         for row in session.execute(select(Fixture.id, Fixture.api_football_id, Fixture.status, Fixture.home_goals,
-                                          Fixture.away_goals).where(Fixture.api_football_id.in_(ids))):
+                                          Fixture.away_goals, Fixture.home_team_id, Fixture.away_team_id)
+                                   .where(Fixture.api_football_id.in_(ids))):
             found[str(row.api_football_id)] = {"status": row.status, "home_goals": row.home_goals,
                                                "away_goals": row.away_goals, "corners_home": None,
                                                "corners_away": None}
-            internal[row.id] = str(row.api_football_id)
+            internal[row.id] = (str(row.api_football_id), row.home_team_id, row.away_team_id)
         if internal:
             for row in session.execute(select(FixtureTeamStats.fixture_id, FixtureTeamStats.is_home,
                                               FixtureTeamStats.corners)
                                        .where(FixtureTeamStats.fixture_id.in_(list(internal)))):
-                found[internal[row.fixture_id]]["corners_home" if row.is_home else "corners_away"] = row.corners
+                found[internal[row.fixture_id][0]]["corners_home" if row.is_home else "corners_away"] = row.corners
+            team_ids = {t for _, home, away in internal.values() for t in (home, away)}
+            teams = dict(session.execute(select(Team.id, Team.api_football_id).where(Team.id.in_(list(team_ids)))).all())
+            for row in session.execute(select(FixtureEvent.fixture_id, FixtureEvent.raw_json)
+                                       .where(FixtureEvent.fixture_id.in_(list(internal)))
+                                       .order_by(FixtureEvent.fixture_id, FixtureEvent.event_index)):
+                events.setdefault(row.fixture_id, []).append(row.raw_json or {})
+    for fixture_id, (api_id, home, away) in internal.items():
+        facts = found[api_id]
+        if facts["home_goals"] is None or facts["away_goals"] is None or not events.get(fixture_id):
+            continue
+        extra = from_events(events[fixture_id], home=teams.get(home), away=teams.get(away),
+                            home_goals=facts["home_goals"], away_goals=facts["away_goals"])
+        facts.update({key: extra[key] for key in ("ht", "cards") if key in extra})
     return found
 
 

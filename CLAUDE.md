@@ -400,6 +400,13 @@ on it. The Discord bot still runs the old engine until A7.
   where the chance comes from. The past-match verdicts read as plain sentences ("Past matches back this bet."), with
   rows named like "Brighton's past matches". The home page shows percentages, and the week's record in counts. Display
   only; pick-evidence.v2 is untouched.
+- **New markets under way (D158, owner approved the design 17 Dec; released 20 Dec 01:16 EET at 5371c0c, tag
+  `prod-2026-12-19-2316`).** The release carries new-markets task 1 (`new_markets.py`, 19 markets, nothing imports it;
+  switch `SPIX_NEW_MARKETS`, off) and the OddsPapi price backfill (`oddspapi-history`, run by hand only, its own file
+  `Index/oddspapi_history.sqlite3`). The owner OK'd one backfill run on the server before 31 Dec (cap 170 of
+  December's 250 requests, then about 20 hours of free fetching). It also carries the line-up archive fix (sets of
+  players, one sighting after kickoff). Way back for D158: release fe89520, tag `prod-2026-12-17-0100`,
+  `SPIX_BEST_BETS=likeliest`. Priced like this display (D160, frontend) waits for the owner's plan review.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).

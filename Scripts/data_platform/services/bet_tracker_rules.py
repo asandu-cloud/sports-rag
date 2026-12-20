@@ -11,12 +11,17 @@ A card whose player has no id counts as its own player.
 A leg is decided early only when no later event can change it: an Over already won, an Under already lost, both teams
 to score once both have scored. Each answer is counted from scratch, so a goal ruled out or a red card cancelled
 lowers the count and reopens the leg. Pure functions: no provider calls, no database.
+
+The new markets (D158) follow the same rules on their own part of the match: a first-half leg counts the first half
+and is decided at half time (``score.halftime``), a second-half leg counts the goals after it and settles at full time,
+a team's total counts that team only, and double chance and the highest-scoring half settle at full time.
 """
 from __future__ import annotations
 
 import math
 from typing import Any, Dict, Mapping, Optional, Tuple
 
+from .. import new_markets
 from ..settlement import asian_outcome, count as _count
 
 MARKETS = ("goals", "corners", "cards", "btts", "moneyline", "spreads")
@@ -38,6 +43,10 @@ NO_CORNERS_EXTRA_TIME = "Spix can't count corners for this match: the statistics
 POSTPONED_NOTE = "Postponed. This leg waits for the new date."
 CALLED_OFF_NOTE = "Called off: most bookmakers void this leg."  # the owner's wording, 2 Dec
 AWARDED_NOTE = "Awarded without a full match: Spix can't settle this leg."  # the owner's wording, 2 Dec
+CATALOGUE = tuple(m for m in new_markets.MARKETS if m not in MARKETS)  # D158; cards is already followed
+FIRST_HALF_OVER = frozenset({"HT", "2H"}) | PAST_90 | FINISHED
+_BASE = {"total": "goals", "two_way": "btts", "three_way": "moneyline", "handicap": "spreads"}
+_CORNERS = ("home_corners", "away_corners", "corners_spreads")
 
 
 def _line(value: Any) -> Optional[float]:
@@ -53,6 +62,14 @@ def _line(value: Any) -> Optional[float]:
 def supported(leg: Mapping[str, Any]) -> bool:
     """Spix's markets, a known side, and a whole, half or quarter line where the market has one."""
     market, side = leg.get("market"), leg.get("side")
+    if market in CATALOGUE:
+        spec = new_markets.MARKETS[market]
+        if side not in spec["sides"]:
+            return False
+        if not spec["has_line"]:
+            return True
+        line = _line(leg.get("line"))
+        return line is not None and (spec["kind"] == "handicap" or line >= 0)
     if market not in MARKETS or side not in SIDES[market]:
         return False
     if market in TOTALS:
@@ -70,6 +87,8 @@ def _number(line: float) -> str:
 def label(leg: Mapping[str, Any], home: str, away: str) -> str:
     """The leg in plain words, as the messages and the My bets page show it."""
     market, side, line = leg.get("market"), leg.get("side"), _line(leg.get("line"))
+    if market in CATALOGUE:
+        return new_markets.label(market, side, line, home, away)
     if market in TOTALS:
         return f"{market.capitalize()} {side} {_number(line)}"
     if market == "btts":
@@ -138,8 +157,11 @@ def match_state(row: Mapping[str, Any]) -> Dict[str, Any]:
         if None not in (found.get(str(home_id)), found.get(str(away_id))):
             corners = (int(found[str(home_id)]), int(found[str(away_id)]))
 
+    halftime = (row.get("score") or {}).get("halftime") or {}
+    halftime = (_count(halftime.get("home")), _count(halftime.get("away")))
     elapsed = status.get("elapsed")
     return {"event_id": str(fixture.get("id") or ""), "status": short,
+            "halftime": None if None in halftime else tuple(int(value) for value in halftime),
             "minute": elapsed if isinstance(elapsed, int) and not isinstance(elapsed, bool) else None,
             "kickoff": fixture.get("date"), "league_id": (row.get("league") or {}).get("id"),
             "home_team": (teams.get("home") or {}).get("name"), "away_team": (teams.get("away") or {}).get("name"),
@@ -173,6 +195,8 @@ def evaluate(leg: Mapping[str, Any], state: Mapping[str, Any], *, settled: bool 
         return {**result, "state": "void", "note": CALLED_OFF_NOTE}
     if status in AWARDED:
         return {**result, "note": AWARDED_NOTE}
+    if market in CATALOGUE:
+        return _evaluate_new(leg, state, result, settled=settled)
     final = status in PAST_90 or status in FINISHED
     home, away = state.get(market) if market in TOTALS else state.get("goals") or (None, None)
     if home is None or away is None:
@@ -212,3 +236,62 @@ def evaluate(leg: Mapping[str, Any], state: Mapping[str, Any], *, settled: bool 
     else:
         result["state"] = _OUTCOME[asian_outcome(margin, -line)]
     return result
+
+
+def _evaluate_new(leg: Mapping[str, Any], state: Mapping[str, Any], result: Dict[str, Any], *,
+                  settled: bool) -> Dict[str, Any]:
+    """A new market's leg (D158): its own part of the match, then today's rule for its kind."""
+    market, side, line = leg.get("market"), leg.get("side"), _line(leg.get("line"))
+    status = state.get("status")
+    final = status in PAST_90 or status in FINISHED
+    goals = tuple(state.get("goals") or (None, None))
+    halftime = state.get("halftime")
+    if market in ("double_chance", "highest_half"):
+        if not final:
+            return {**result, "state": "live"}
+        if None in goals or (market == "highest_half" and halftime is None):
+            return {**result, "state": "unknown"}
+        if market == "double_chance":
+            home, away = goals
+            won = {"home_draw": home >= away, "home_away": home != away, "draw_away": away >= home}[side]
+            return {**result, "state": "won" if won else "lost", "count": home - away}
+        first, second = sum(halftime), sum(goals) - sum(halftime)
+        won = {"first": first > second, "second": second > first, "equal": first == second}[side]
+        return {**result, "state": "won" if won else "lost"}
+    if market in _CORNERS:
+        corners = tuple(state.get("corners") or (None, None))
+        if None in corners:  # today's corners rules decide live, unknown and the note
+            probe = evaluate({"market": "corners", "side": "over", "line": 0.5}, state, settled=settled)
+            return {**result, "state": probe["state"], "note": probe["note"]}
+        if market == "corners_spreads":
+            if final and not settled:
+                return {**result, "state": "live"}
+            base, sub = {"market": "spreads", "side": side, "line": line}, {**state, "goals": corners}
+        else:
+            pair = (corners[0], 0) if market == "home_corners" else (corners[1], 0)
+            base, sub = {"market": "corners", "side": side, "line": line}, {**state, "corners": pair}
+        return evaluate(base, sub, settled=settled)
+    if market.startswith("h1_"):
+        if status == "1H" and None not in goals:
+            pair, sub_status = goals, "1H"
+        elif halftime is not None and status in FIRST_HALF_OVER:
+            pair, sub_status = halftime, "FT"
+        else:
+            return {**result, "state": "live" if status in LIVE and not final else "unknown"}
+    elif market.startswith("h2_"):
+        if status in ("1H", "HT"):
+            pair, sub_status = (0, 0), "2H"
+        elif halftime is None or None in goals:
+            return {**result, "state": "live" if not final else "unknown"}
+        else:
+            pair, sub_status = (goals[0] - halftime[0], goals[1] - halftime[1]), status
+    else:
+        if None in goals:
+            return {**result, "state": "live" if not final else "unknown"}
+        pair, sub_status = goals, status
+    if market.endswith("home_goals"):
+        pair = (pair[0], 0)
+    elif market.endswith("away_goals"):
+        pair = (pair[1], 0)
+    base = {"market": _BASE[new_markets.MARKETS[market]["kind"]], "side": side, "line": line}
+    return evaluate(base, {**state, "status": sub_status, "goals": pair}, settled=settled)

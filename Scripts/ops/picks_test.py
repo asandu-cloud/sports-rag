@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
-from Scripts.data_platform import devig
+from Scripts.data_platform import devig, new_markets
 from Scripts.data_platform.services import price_table, shadow_picks
 from Scripts.data_platform.settlement import asian_outcome
 
@@ -33,7 +33,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FOOTBALL_DATA = ROOT / "Index" / "football_data.sqlite3"
 BLOCKS = {"tuning": range(2013, 2023), "locked": range(2023, 2026), "fresh": range(2026, 2027)}
 RULES: Dict[str, Callable] = dict(shadow_picks.RULES)
-VERSIONS = {"likeliest": "1", "fairest": "1"}
+VERSIONS = {"likeliest": "1", "fairest": "1", "fairest-wide": "1"}
+WIDE_RULES = frozenset({"fairest-wide"})  # D158: they read each match's wide markets where it has them
 BASELINES = ("likeliest", "fairest")
 LAST_BETBRAIN_SEASON = 2018  # football-data's average: BetBrain's until 2018/19, then its own market average
 RESAMPLES = 1000
@@ -129,12 +130,15 @@ def _result_key(option: Mapping[str, Any]) -> Optional[tuple]:
         return 4, {"home": "Home", "away": "Away"}.get(side), line if side == "home" else -line
     if market == "corners":
         return 45, {"over": "Over", "under": "Under"}.get(side), line
+    if market in new_markets.MARKETS:
+        return new_markets.bet_of(option)
     return None
 
 
 def fresh_matches(path: Path = price_table.DEFAULT_PATH, *, now: Optional[datetime] = None) -> List[dict]:
     """This season's graded matches with the options the read the board showed at kickoff stored, each with its
-    result; a match that kicks off after ``now`` or is not graded yet is left out."""
+    result; a match that kicks off after ``now`` or is not graded yet is left out. ``wide_markets`` (D158) adds the
+    new markets built from the price table's prices before kickoff, double chance in the ±0.5 handicap's place."""
     now = now or datetime.now(timezone.utc)
     if not Path(path).exists():
         return []
@@ -143,7 +147,7 @@ def fresh_matches(path: Path = price_table.DEFAULT_PATH, *, now: Optional[dateti
         results: Dict[int, Dict[tuple, str]] = {}
         for fixture_id, bet_id, selection, line, result in db.execute(
                 "SELECT fixture_id, bet_id, selection, line, result FROM results WHERE player IS NULL "
-                "AND bet_id IN (1, 4, 5, 8, 45)"):
+                f"AND bet_id IN (1, 4, 5, 8, 45, {', '.join(map(str, sorted(new_markets.BET_IDS)))})"):
             results.setdefault(fixture_id, {})[(bet_id, selection, line)] = result
         graded = {row[0] for row in db.execute("SELECT fixture_id FROM graded")}
         for fixture_id, kickoff, markets_json in db.execute(
@@ -152,12 +156,17 @@ def fresh_matches(path: Path = price_table.DEFAULT_PATH, *, now: Optional[dateti
             if fixture_id not in graded or price_table._at(kickoff) > now:
                 continue
             markets = json.loads(markets_json) or []
-            for market in markets:
+            extra = new_markets.options(price_table.read(path, fixture_id), home="Home", away="Away")
+            wide = [{**m, "options": [o for o in m.get("options") or [] if m.get("market") != "spreads"
+                                      or abs(o.get("line") or 0) != 0.5]} for m in markets]
+            wide += [{"market": name, "options": found} for name, found in extra.items()
+                     if name not in {m.get("market") for m in markets}]
+            for market in markets + wide:
                 for option in market.get("options") or []:
                     key = _result_key(option)
                     option["result"] = results.get(fixture_id, {}).get(key) if key else None
             matches.append({"key": str(fixture_id), "day": price_table._at(kickoff).date().isoformat(),
-                            "season": 2026, "markets": markets})
+                            "season": 2026, "markets": markets, "wide_markets": wide})
     return matches
 
 
@@ -199,10 +208,10 @@ def summarise(rows: Sequence[Mapping[str, Any]], *, matches: int, seed: int = 0)
             "return_high": draws[int(0.975 * len(draws)) - 1] if draws else None}
 
 
-def score(matches: Sequence[Mapping[str, Any]], rule: Callable) -> List[dict]:
+def score(matches: Sequence[Mapping[str, Any]], rule: Callable, *, wide: bool = False) -> List[dict]:
     rows = []
     for match in matches:
-        for pick in rule(match["markets"]) or []:
+        for pick in rule(match.get("wide_markets", match["markets"]) if wide else match["markets"]) or []:
             rows.append({"day": match["day"], "chance": pick["chance"], "price": pick["typical_price"],
                          "result": pick.get("result")})
     return rows
@@ -231,7 +240,8 @@ def run(block: str, rule: str, *, out: Path, history_path: Path = FOOTBALL_DATA,
         history_matches(history_path, BLOCKS[block])
     names = [rule] + [name for name in BASELINES if name != rule]
     report = {"block": block, "rule": rule, "version": versions.get(rule, "1"), "matches": len(matches),
-              "rules": {name: summarise(score(matches, rules[name]), matches=len(matches)) for name in names}}
+              "rules": {name: summarise(score(matches, rules[name], wide=name in WIDE_RULES), matches=len(matches))
+                        for name in names}}
     out.mkdir(parents=True, exist_ok=True)
     (out / marker).write_text(json.dumps(report, indent=2) + "\n")
     lines = [f"## {block}: {rule} (version {report['version']}), {len(matches):,} matches", "",

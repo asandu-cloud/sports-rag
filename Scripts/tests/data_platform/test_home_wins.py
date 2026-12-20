@@ -270,3 +270,75 @@ def test_the_public_endpoint_serves_the_last_reel_and_an_empty_one_without_a_fil
     (tmp_path / "home_wins.json").write_text(json.dumps(reel))
     monkeypatch.setattr(home, "WINS_PATH", tmp_path / "home_wins.json")
     assert client.get("/api/home/wins").json() == reel
+
+
+def final(home, away, **more):
+    return {"status": "FT", "home_goals": home, "away_goals": away, "corners_home": 5, "corners_away": 4, **more}
+
+
+def test_first_half_goals_pick_graded_from_half_time():
+    """D158: a first-half pick settles on the half-time score; without it the pick waits."""
+    over = {"market": "h1_goals", "side": "over", "line": 0.5}
+    assert home_wins.grade(over, final(2, 1, ht=(1, 0))) == "hit"
+    assert home_wins.grade(over, final(2, 1, ht=(0, 0))) == "miss"
+    assert home_wins.grade(over, final(2, 1)) is None
+    second = {"market": "h2_moneyline", "side": "away", "line": None}
+    assert home_wins.grade(second, final(2, 1, ht=(2, 0))) == "hit"  # the second half alone: 0-1
+
+
+def test_double_chance_pick_graded():
+    home_draw = {"market": "double_chance", "side": "home_draw", "line": None}
+    assert home_wins.grade(home_draw, final(1, 1)) == "hit"
+    assert home_wins.grade(home_draw, final(0, 1)) == "miss"
+    assert home_wins.grade(home_draw, {**final(1, 1), "status": "AET"}) is None
+
+
+def test_cards_pick_graded_by_bookmakers_count():
+    over = {"market": "cards", "side": "over", "line": 4.5}
+    assert home_wins.grade(over, final(0, 0, cards=(3, 2))) == "hit"
+    assert home_wins.grade(over, final(0, 0, cards=(2, 2))) == "miss"
+    assert home_wins.grade(over, final(0, 0)) is None
+    corners = {"market": "corners_spreads", "side": "away", "line": 1.5}
+    assert home_wins.grade(corners, final(0, 0)) == "hit"  # 5-4 corners: away +1.5 wins
+
+
+def test_old_markets_graded_as_before():
+    cases = [({"market": "goals", "side": "over", "line": 2.25}, final(1, 1), "half_miss"),
+             ({"market": "spreads", "side": "home", "line": -0.5}, final(2, 1), "hit"),
+             ({"market": "btts", "side": "no", "line": None}, final(2, 0), "hit"),
+             ({"market": "moneyline", "side": "draw", "line": None}, final(2, 0), "miss"),
+             ({"market": "corners", "side": "under", "line": 9.5}, final(0, 0), "hit")]
+    for pick, facts, expected in cases:
+        assert home_wins.grade(pick, {**facts, "ht": (5, 5), "cards": (9, 9)}) == expected
+
+
+def test_stored_facts_add_half_time_and_cards_from_events(session_factory):
+    """D158: the same gated read gives the half-time score and the cards when the match's events hold them."""
+    from contextlib import nullcontext
+
+    from data_platform.models import Competition, Fixture, FixtureEvent, Season, Team
+
+    def event(index, kind, team, minute, detail):
+        return FixtureEvent(fixture_id=fixture_id, event_index=index, team_api_id=team, elapsed=minute,
+                            event_type=kind, detail=detail, fetched_at=datetime(2026, 12, 20, tzinfo=timezone.utc),
+                            raw_json={"type": kind, "detail": detail, "time": {"elapsed": minute, "extra": None},
+                                      "team": {"id": team}, "player": {"id": 100 + index}})
+
+    with session_factory() as s:
+        league = Competition(code="EPL", name="Premier League", api_football_id=39,
+                             competition_type="domestic_league", country="England")
+        s.add(league); s.flush()
+        season = Season(competition_id=league.id, year=2026, label="2026/27")
+        alpha, beta = Team(name="Alpha", api_football_id=1), Team(name="Beta", api_football_id=2)
+        s.add_all([season, alpha, beta]); s.flush()
+        f = Fixture(api_football_id=601, competition_id=league.id, season_id=season.id, home_team_id=alpha.id,
+                    away_team_id=beta.id, status="FT", home_goals=1, away_goals=1,
+                    kickoff_utc=datetime(2026, 12, 13, 15, tzinfo=timezone.utc))
+        s.add(f); s.flush()
+        fixture_id = f.id
+        s.add_all([event(0, "Goal", 1, 30, "Normal Goal"), event(1, "Card", 2, 40, "Yellow Card"),
+                   event(2, "Goal", 2, 70, "Normal Goal"), event(3, "Card", 1, 80, "Red Card")])
+        s.commit()
+    facts = home_wins.stored_facts(["601"], session_factory=session_factory, gate=nullcontext)["601"]
+    assert facts["ht"] == (1, 0) and facts["cards"] == (2, 1)
+    assert home_wins.grade({"market": "h2_moneyline", "side": "away", "line": None}, facts) == "hit"

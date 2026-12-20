@@ -40,14 +40,14 @@ Written 17 Dec. Build started 19 Dec (owner), inline.
 | Task | What | Status | Commits | Tests and outcome |
 |---|---|---|---|---|
 | 1 | Catalogue and switch | Done | a88dc6c, done commit | 26 tests; suite 3,871 passed, 5 skipped. 19 markets on 19 bet ids (the table; the plan's "18" was a miscount) |
-| 2 | The odds call keeps the new bets | Not started | | |
-| 3 | The read stores them | Not started | | |
-| 4 | Options from prices | Not started | | |
-| 5 | The card's wide list, double chance, the picks | Not started | | |
-| 6 | Shadow rule and picks test | Not started | | |
-| 7 | Reel and dashboard grading | Not started | | |
-| 8 | Bet tracker | Not started | | |
-| 9 | Size and load check, frontend request | Not started | | |
+| 2 | The odds call keeps the new bets | Done | 9c03a10, done commit | 4 tests; suite 3,892 passed, 5 skipped. `bookmakers` and every extractor unchanged with the switch on |
+| 3 | The read stores them | Done | a478d30, done commit | 5 tests; suite 3,897 passed, 5 skipped; golden unchanged (54 fixtures) |
+| 4 | Options from prices | Done | b7ccc1a, done commit | 9 tests; suite 3,906 passed, 5 skipped. 20 real matches: every market fills 20/20 but cards 5/20 |
+| 5 | The card's wide list, double chance, the picks | Done | 2e9933e, done commit | 17 tests; suite 3,923 passed, 5 skipped; golden unchanged (54 fixtures) |
+| 6 | Shadow rule and picks test | Done | fcaeceb, done commit | 4 tests; suite 3,927 passed, 5 skipped. No locked or fresh run on the Mac |
+| 7 | Reel and dashboard grading | Done | 522a4f1, done commit | 6 tests; suite 3,933 passed, 5 skipped. Dashboard: half, corners and cards picks wait |
+| 8 | Bet tracker | Done | 75b383d, done commit | 7 tests; suite 3,940 passed, 5 skipped. Replay: 18 new-market legs agree with the grader |
+| 9 | Size and load check, frontend request | Done | 23c704b, done commit | 2 tests; suite 3,942 passed, 5 skipped; golden unchanged. Packed read +4.6 KB, card +2.8 ms (54 matches) |
 
 ## Global Constraints
 

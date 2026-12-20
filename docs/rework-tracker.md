@@ -6330,6 +6330,49 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   Premier League over 31 days was accepted (57 matches), so `--window-days 31` lists 2026 in about 150 requests;
   39 of 250 used after. Fix found with it: a window still running is now listed only once it is over, so its later
   matches are not left out. 1 test; suite 3,888 passed, 5 skipped.
+- New-markets task 2 done: with `SPIX_NEW_MARKETS=on`, the odds call (and its re-fetch) keeps the 19 new bets
+  on the event as plain rows (`extra_markets`: bookmaker, bet id, selection, line, price), split by the price
+  table's parser. `bookmakers` is untouched, so every extractor and the legacy candidate builder give the same
+  output on and off (tested). Off, the event is exactly as before. No new request. 4 tests; suite 3,892 passed.
+- New-markets task 3 done: with the switch on, a read keeps the event's new-market prices as one extra result
+  (`priced_markets`, no projection, "unavailable", the rows in its context). It is added after the statistical
+  cache check, so it never clears the cache; the compiler never selects it and the card builds with it (tested).
+  Off, or no rows, the read is as before. 5 tests; suite 3,897 passed; golden no changes across 54 fixtures.
+- New-markets task 4 done: `new_markets.options` turns the prices into options in today's shape (chance from each
+  bookmaker's sides devigged together by the power method, median across bookmakers, 2 for double chance; today's
+  typical price; half lines only; a line needs 2 bookmakers pricing every side). On the 20 latest matches of a copy
+  of the price table, every new market gives options on all 20, cards on 5 (its prices come late). Not shown
+  anywhere yet. 9 tests; suite 3,906 passed.
+- New-markets task 5 done: a read that recorded `SPIX_NEW_MARKETS=on` gets the wide list in its
+  `recommendations.v1` block (`options_list: wide.v1`, version unchanged): the new markets beside today's five,
+  double chance in the ±0.5 handicap's place, new markets marked "More likely" (`spix_leans` false). Likeliest
+  still picks from today's five plus double chance; fairest picks from every market, one bet a family, checked on
+  first-half and second-half scores. Older reads get exactly today's block (tested). 17 tests; suite 3,923
+  passed; golden no changes across 54 fixtures.
+- New-markets task 6 done: the shadow recording gains `fairest-wide` (every market the read stored, one bet a
+  family); `fairest` stays on today's five markets, so the two differ from the release on. The picks test gains
+  rule `fairest-wide` (version 1): its fresh block adds each match's new markets from the price table's prices
+  before kickoff, graded with the price table's results, beside likeliest and fairest. No run on the Mac; the
+  fresh run is the release check, on the server. 4 tests; suite 3,927 passed.
+- New-markets task 7 done: the home page reel grades a new market's pick as the price table settles its bet, with
+  the half-time score and cards now loaded from the match's events in the same gated read; today's five markets
+  grade as before. The owner dashboard names every new market in plain words and grades double chance and team
+  goals; first-half, second-half, new corners and cards picks wait there with a reason, because the dashboard
+  keeps no half-time score or cards yet (open item). 6 tests; suite 3,933 passed.
+- New-markets task 8 done: the bet tracker follows every new market. A first-half leg is decided at half time
+  (`score.halftime`), a second-half leg counts only the goals after it, a team's total counts that team, and double
+  chance and the highest-scoring half settle at full time; an Over already won is decided early, as today. The
+  replay tool follows one leg of each new market and agrees with the price table's grading on all 18 (test match).
+  7 tests; suite 3,940 passed.
+- New-markets task 9 done: `python -m Scripts.ops.new_markets_check` evaluates stored matches with the switch off and
+  on (set inline, never `.env`). On the 54 golden matches with that day's prices: each read version grows about
+  4.6 KB packed (median 62.2 to 66.8 KB) and the card builds in about 16 ms instead of 13; every new market had
+  options on all 54, cards on 40. The design gains section 7.5.1, the exact block fields for the frontend, with a
+  real wide block beside it. 2 tests; suite 3,942 passed; golden unchanged with the switches off.
+- New-markets final review (self-review, 21 Dec): one fix. A team's corners leg (home, away, corners handicap)
+  in the bet tracker could be decided early on one feed answer; the guard that waits for two agreeing answers
+  (Man City v Leeds, 2 Dec) now covers every corners market. Suite 3,943 passed. Noted, not changed: a read made
+  with the switch on but without new-market prices drops the ±0.5 handicap with no double chance in its place.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
