@@ -24,7 +24,7 @@ import sqlite3
 import threading
 from typing import Any, Dict, List, Mapping, MutableMapping, Optional, Sequence
 
-from .. import pick_evidence
+from .. import new_markets, pick_evidence
 
 logger = logging.getLogger(__name__)
 KEEP = timedelta(hours=1)
@@ -273,11 +273,54 @@ class PricedHistory:
         return list(chosen.values())
 
 
+class PricedMarkets:
+    """The new markets' past-chances file in memory (D158, ``priced_markets_store``), by market, with its start date:
+    checked at most once per ``keep`` and read again only when it changed; a failed reload keeps the last good rows."""
+
+    def __init__(self, path: Optional[Path] = None, *, keep: timedelta = KEEP):
+        from . import priced_markets_store
+
+        self._path = Path(path) if path is not None else priced_markets_store.DEFAULT_PATH
+        self._keep = keep
+        self._checked_at = None
+        self._mtime = None
+        self._data: tuple = ({}, None)  # (rows by market, since)
+        self._lock = threading.Lock()
+
+    def get(self, now) -> tuple:
+        with self._lock:
+            if self._checked_at is None or now - self._checked_at >= self._keep:
+                self._checked_at = now
+                self._reload()
+            return self._data
+
+    def _reload(self) -> None:
+        from .. import new_markets
+        from . import priced_markets_store
+
+        try:
+            mtime = self._path.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self._mtime:
+            return
+        try:
+            by_market = {market: priced_markets_store.read(self._path, market) for market in new_markets.MARKETS}
+            since = priced_markets_store.since(self._path)
+        except Exception as exc:
+            logger.warning("Priced like this keeps its last new-market chances (%s)", type(exc).__name__)
+            return
+        self._data, self._mtime = (by_market, since), mtime
+
+
 class PricedPickEvidence:
-    def __init__(self, history: Optional[PricedHistory] = None, *, teams: Optional[History] = None):
-        """``teams`` answers each fixture's team ids (``History.teams``: gated and cached); it reads no history."""
+    def __init__(self, history: Optional[PricedHistory] = None, *, teams: Optional[History] = None,
+                 markets: Optional[PricedMarkets] = None):
+        """``teams`` answers each fixture's team ids (``History.teams``: gated and cached); it reads no history.
+        ``markets`` holds the new markets' past chances (D158), read only when a Most likely pick is in one."""
         self._history = history or PricedHistory()
         self._teams = teams or History()
+        self._markets = markets or PricedMarkets()
 
     def attach(self, card: MutableMapping[str, Any], canonical_results, *, now) -> None:
         """As ``PickEvidence.attach``, with Priced like this (``pick-evidence.v2``)."""
@@ -298,8 +341,15 @@ class PricedPickEvidence:
                 logger.warning("Priced like this history unavailable for %s (%s)", fixture.get("event_id"),
                                type(exc).__name__)
                 history, teams = [], None
+        chances, chances_since = None, None
+        if teams and any((item or {}).get("market") in new_markets.MARKETS for item in block.get("most_likely") or []):
+            try:
+                chances, chances_since = self._markets.get(now)
+            except Exception as exc:  # the card must never fail for its evidence
+                logger.warning("Priced like this new-market chances unavailable (%s)", type(exc).__name__)
         try:
-            built = priced_groups.build_v2(block, fixture, history=history, team_ids=teams, figures=figures)
+            built = priced_groups.build_v2(block, fixture, history=history, team_ids=teams, figures=figures,
+                                           chances=chances, chances_since=chances_since)
         except Exception as exc:
             logger.warning("Priced like this skipped for %s (%s)", fixture.get("event_id"), type(exc).__name__)
             return

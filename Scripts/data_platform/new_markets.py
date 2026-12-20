@@ -154,6 +154,29 @@ def label(market: str, side: str, line: Optional[float], home: str, away: str) -
     raise ValueError(f"not a new market: {market!r}")
 
 
+_FLIP_MARKET = {"home_goals": "away_goals", "h1_home_goals": "h1_away_goals", "h2_home_goals": "h2_away_goals",
+                "home_corners": "away_corners"}
+_FLIP_MARKET.update({v: k for k, v in _FLIP_MARKET.items()})
+_FLIP_SIDE = {"home": "away", "away": "home", "home_draw": "draw_away", "draw_away": "home_draw"}
+
+
+def flip(option: Mapping[str, Any]) -> Dict[str, Any]:
+    """The same bet with home and away swapped, as ``{market, side, line}``: a team's total becomes the other side's
+    total, a result, handicap or double chance its other side (a handicap keeps the line its side gets). Markets of
+    both teams (match and half totals, the highest-scoring half, both teams to score, cards) are unchanged."""
+    market, side = option["market"], option["side"]
+    return {"market": _FLIP_MARKET.get(market, market), "side": _FLIP_SIDE.get(side, side), "line": option.get("line")}
+
+
+def from_view(option: Mapping[str, Any], view: str) -> Dict[str, Any]:
+    """Tonight's bet as the home team sees it (``view="home"``) or flipped for a past match the team played away."""
+    if view == "home":
+        return {"market": option["market"], "side": option["side"], "line": option.get("line")}
+    if view == "away":
+        return flip(option)
+    raise ValueError(f"view is home or away, not {view!r}")
+
+
 def rows_from_result(canonical_results: Iterable[Mapping[str, Any]]) -> List[Dict[str, Any]]:
     """The rows a read's ``priced_markets`` result keeps (task 3); [] when the read has none."""
     for result in canonical_results or []:
