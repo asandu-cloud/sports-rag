@@ -6439,3 +6439,5 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   price were drawn"). v1 keeps "at similar odds". The saved preview card
   (`static/preview/pick-evidence-priced-card.json`) still has the old words until the frontend refreshes it. 1 test;
   suite 3,983 passed; golden unchanged.
+- 20 Dec, frontend: the saved preview card (`static/preview/pick-evidence-priced-card.json`) now says "at this price"
+  in its one detail line, as the live v2 cards do. That text only; the file has no cache tag.
