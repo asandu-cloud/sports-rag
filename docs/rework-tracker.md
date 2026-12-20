@@ -6397,6 +6397,13 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   3,981 passed.
 - Priced-markets: the `priced_markets_file` refresh step now also waits for `SPIX_NEW_MARKETS=on` (orchestrator, 20 Dec):
   nothing reads its file before, and it stays clear of the OddsPapi backfill's writes. 1 test; suite 3,982 passed.
+- OddsPapi history task 4 done: `python -m Scripts.ops.oddspapi_history_report --out Research/<folder>` reports the
+  backfill's coverage by league and month and by bet, and on the matches the price table also holds, how far the two
+  files' chances sit apart (cards alone). On 20 Dec's copy (488 priced matches, 1 Jan – 11 Feb 2026): the result, goals,
+  both teams to score and team goals have 2+ bookmakers on every match, first-half markets on 59–97%; second-half goals
+  and second-half btts come from William Hill alone, cards from Pinnacle alone, and corners have two bookmakers on the
+  same line on only 12 matches, so the backfill adds little there. Bet365 (ES) returns nothing. No overlap with the
+  price table yet (it starts 6 Oct). 2 tests; suite 3,985 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
