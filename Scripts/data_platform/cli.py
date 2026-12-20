@@ -218,6 +218,21 @@ def cmd_market_results(args) -> int:
     return 0
 
 
+def cmd_priced_markets(args) -> int:
+    from .services import priced_markets_store
+    from .services.refresh_coordination import read_gate
+
+    try:
+        counts = priced_markets_store.build(args.out or priced_markets_store.DEFAULT_PATH, gate=read_gate)
+    except Exception as exc:  # a failure is a warning: the website keeps the last file
+        print(f"[priced-markets] Not rebuilt ({type(exc).__name__}); the website keeps the last file.")
+        return 1
+    print(f"[priced-markets] {counts['matches']} matches, {counts['rows']} rows "
+          f"(price table {counts['sources']['price_table']}, OddsPapi {counts['sources']['oddspapi']}), "
+          f"since {counts['since']}.")
+    return 0
+
+
 def cmd_match_before_kickoff(args) -> int:
     from .services import home_wins, match_before_kickoff, price_table
     from .services.refresh_coordination import read_gate
@@ -922,6 +937,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, help="Where to write it; default Index/price_table.sqlite3")
     p.add_argument("--archive", type=Path, help="The odds archive to read; default Index/odds_archive/odds.sqlite3")
     p.set_defaults(func=cmd_price_table)
+
+    p = sub.add_parser("priced-markets", help="Rebuild the new markets' past-chances file (D158)")
+    p.add_argument("--out", type=Path, help="Where to write it; default Index/priced_markets.sqlite3")
+    p.set_defaults(func=cmd_priced_markets)
 
     p = sub.add_parser("market-results", help="Grade the price table's newest finished matches (phase 0, D156)")
     p.add_argument("--out", type=Path, help="The price table to grade; default Index/price_table.sqlite3")

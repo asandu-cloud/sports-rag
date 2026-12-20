@@ -352,3 +352,47 @@ def test_the_shadow_picks_follow_the_matches_before_kickoff():
     stage = plan[names.index("shadow_picks_file")]
     assert stage.command[1:] == ("-m", "Scripts.data_platform", "shadow-picks")
     assert stage.accepted_exit_codes == (0, 1)
+
+
+def test_step_order_after_market_results(monkeypatch):
+    """D158: the new markets' past-chances file is built after the results are graded, while pick evidence is on."""
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    monkeypatch.setenv("SPIX_PICK_EVIDENCE", "on")
+    monkeypatch.setenv("SPIX_NEW_MARKETS", "on")
+    names = [stage.name for stage in build_refresh_plan(season=2026, competitions=resolve_competitions(None))]
+    assert names.index("priced_markets_file") == names.index("shadow_picks_file") + 1
+    assert names.index("market_results_file") < names.index("priced_markets_file") < names.index("platform_health")
+    monkeypatch.setenv("SPIX_PICK_EVIDENCE", "off")
+    off = [stage.name for stage in build_refresh_plan(season=2026, competitions=resolve_competitions(None))]
+    assert "priced_markets_file" not in off
+
+
+def test_step_is_best_effort(monkeypatch):
+    from data_platform import cli
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+    from data_platform.services import priced_markets_store
+
+    monkeypatch.setenv("SPIX_PICK_EVIDENCE", "priced")
+    monkeypatch.setenv("SPIX_NEW_MARKETS", "on")
+    plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
+    stage = next(stage for stage in plan if stage.name == "priced_markets_file")
+    assert stage.command[1:] == ("-m", "Scripts.data_platform", "priced-markets")
+    assert stage.accepted_exit_codes == (0, 1)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(priced_markets_store, "build", broken)
+    assert cli.main(["priced-markets"]) == 1  # a warning: the website keeps yesterday's file
+
+
+def test_step_waits_for_the_new_markets_switch(monkeypatch):
+    """Nothing reads the past-chances file until the new markets are on, so the refresh leaves it out until then."""
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    monkeypatch.setenv("SPIX_PICK_EVIDENCE", "priced")
+    for value in ("off", ""):
+        monkeypatch.setenv("SPIX_NEW_MARKETS", value)
+        names = [stage.name for stage in build_refresh_plan(season=2026, competitions=resolve_competitions(None))]
+        assert "priced_markets_file" not in names and "priced_history_file" in names

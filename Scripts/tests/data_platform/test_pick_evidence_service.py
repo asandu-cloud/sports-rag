@@ -368,3 +368,48 @@ def test_priced_history_keeps_only_matches_a_card_can_reach(tmp_path):
     store.build(path, football_data=path.with_name("fd-priced.sqlite3"), fresh_rows=kept + old)
     dates = [r["date"] for r in PricedHistory(path).subset(NOW, "EPL", (H, A))]
     assert len(dates) == len(kept) and min(dates) >= "2023-08-01"
+
+
+def priced_markets_file(path, rows):
+    from data_platform.services import priced_markets_store as markets
+
+    db = sqlite3.connect(path)
+    db.executescript(markets.SCHEMA)
+    db.executemany(f"INSERT INTO chances VALUES ({', '.join('?' * len(markets.COLUMNS))})",
+                   [tuple(r[c] for c in markets.COLUMNS) for r in rows])
+    db.executemany("INSERT INTO meta VALUES (?, ?)", [("since", min(r["date"] for r in rows)), ("rows", str(len(rows)))])
+    db.commit()
+    db.close()
+    return path
+
+
+def test_priced_mode_gives_a_new_market_pick_its_groups(tmp_path):
+    """D158: a Most likely pick in a new market reads the past-chances file; the card's window stays today's."""
+    from data_platform import priced_groups
+    from data_platform.services.pick_evidence_service import History, PricedHistory, PricedMarkets, PricedPickEvidence
+
+    def row(i, day, home_id, away_id, market):
+        return {"fixture_id": i, "date": f"2026-{day}", "season": 2025, "competition": "EPL", "home_id": home_id,
+                "away_id": away_id, "home": f"T{home_id}", "away": f"T{away_id}", "market": market, "side": "over",
+                "line": 1.5, "chance": 0.5 + (i % 7) / 100, "result": "won" if i % 2 else "lost"}
+
+    rows = [row(i, f"02-{1 + i:02d}", H, 1000 + i, "home_goals") for i in range(10)]
+    rows += [row(100 + i, f"03-{1 + i:02d}", 2000 + i, A, "home_goals") for i in range(10)]
+    rows += [row(200 + i, f"04-{1 + i:02d}", 3000 + i, 4000 + i, "home_goals") for i in range(25)]
+    path = priced_markets_file(tmp_path / "pm.sqlite3", rows)
+    team_goals = pick("home_goals", "over", 1.5, chance=0.55, price=1.75, label="Manchester City over 1.5 goals")
+    target = card(most_likely=[team_goals])
+    service = PricedPickEvidence(PricedHistory(tmp_path / "missing.sqlite3"),
+                                 teams=History(football_data=tmp_path / "none.sqlite3", platform=Platform()),
+                                 markets=PricedMarkets(path))
+    service.attach(target, CORNERS, now=NOW)
+    block = target["recommendations"]
+    found = block["most_likely"][0]["evidence"]
+    assert [g["key"] for g in found["groups"]] == ["home", "away", "league"] and found["since"] == "2026-02-01"
+    assert block["evidence"]["since"] == priced_groups.window_start("2026-11-21")
+    # without the file the card is as before: no groups for the new-market pick
+    plain = card(most_likely=[pick("home_goals", "over", 1.5, chance=0.55, price=1.75, label="City over 1.5 goals")])
+    PricedPickEvidence(PricedHistory(tmp_path / "missing.sqlite3"),
+                       teams=History(football_data=tmp_path / "none.sqlite3", platform=Platform()),
+                       markets=PricedMarkets(tmp_path / "no-markets.sqlite3")).attach(plain, CORNERS, now=NOW)
+    assert "evidence" not in plain["recommendations"]["most_likely"][0]
