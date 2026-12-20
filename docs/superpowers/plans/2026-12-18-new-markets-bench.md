@@ -24,7 +24,7 @@ Building the code started 20 Dec (owner: build now, run once the backfill has la
 |---|---|---|---|---|
 | 1 | 2026's bets with their market chance and result | Done | 0f50f49, done commit | 3 tests; suite 3,988 passed, 5 skipped. 62,050 bets on 913 matches; grades agree on 47,377 of 47,503 (cards 116 differ) |
 | 2 | Half shares and dispersion | Done | 917e7c9, done commit | 3 tests; suite 3,991 passed, 5 skipped. First-half shares 0.43–0.46; corners alpha 0.06–0.09; cards alpha 0–0.11 |
-| 3 | The models | Not started | | |
+| 3 | The models | In progress | | |
 | 4 | Scoring and the report | Not started | | |
 | 5 | The run | Waiting for the backfill | | |
 
