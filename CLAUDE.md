@@ -407,6 +407,10 @@ on it. The Discord bot still runs the old engine until A7.
   December's 250 requests, then about 20 hours of free fetching). It also carries the line-up archive fix (sets of
   players, one sighting after kickoff). Way back for D158: release fe89520, tag `prod-2026-12-17-0100`,
   `SPIX_BEST_BETS=likeliest`. Priced like this display (D160, frontend) waits for the owner's plan review.
+  Tasks 2–9 merged 20 Dec (06b7577), not released, all off: the wide list, the fairest-wide shadow rule, and the
+  reel and tracker grading the new markets; a read grows about 4.6 KB packed. The backfill's first run stopped at
+  04:18 EET on a 429 after 489 of 4,044 matches (361 priced); OddsPapi's history starts 13 Jan 2026, so this season
+  only. It is being rerun as part of the same approved run (no new billable requests until the December windows close).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
