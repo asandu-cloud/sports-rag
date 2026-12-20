@@ -11,13 +11,19 @@ dicts (``services.priced_history_store``), and nothing here changes a pick.
 
 A history row is ``{date, season, competition, home_id, away_id, home, away, home_goals, away_goals, corners,
 home_mean, away_mean, corners_over: {line: over chance}}``; the means are None without a usable fit.
+
+A pick in a new market (D158) reads ``chances`` instead: the past-chances file's rows by market
+(``services.priced_markets_store``), each past match's chance being that bet's own prices. A team's past match is read
+from the team's own side (``new_markets.flip`` when it played the other venue), a match that did not price the bet or
+was void is left out, and everything in the file before kickoff counts; the pick's ``since`` is the file's start.
+Its groups carry no means and no detail line, and its matches no stat.
 """
 from __future__ import annotations
 
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-from . import pick_evidence, recommendations
+from . import new_markets, pick_evidence, recommendations
 from .priced_history import corners_chance, goal_chance, logit_distance, stand_in_means
 
 VERSION = "pick-evidence.v2"
@@ -190,11 +196,92 @@ def _pick_evidence(pick, history, league, team_ids, names, before, since, option
             "groups": shown, "combined": combined(groups, alpha=alpha)}
 
 
+def _bet_key(option: Mapping[str, Any]) -> tuple:
+    line = option.get("line")
+    return option["market"], option["side"], None if line is None else round(float(line), 2)
+
+
+def _new_index(chances: Mapping[str, Sequence[Mapping[str, Any]]], pick: Mapping[str, Any],
+               before: str) -> Dict[Any, Dict[tuple, Mapping[str, Any]]]:
+    """Past matches before ``before`` with a won or lost result on the pick's market or its flip, by fixture."""
+    index: Dict[Any, Dict[tuple, Mapping[str, Any]]] = {}
+    for market in dict.fromkeys([pick["market"], new_markets.flip(pick)["market"]]):
+        for row in chances.get(market) or ():
+            if row["date"] < before and row.get("result") in ("won", "lost"):
+                index.setdefault(row["fixture_id"], {})[_bet_key(row)] = row
+    return index
+
+
+def _new_group(index, pick: Mapping[str, Any], chance: float, *, n: int, team_id: Optional[int] = None,
+               view: Optional[str] = None, league: Optional[str] = None) -> List[dict]:
+    """A team's (``team_id``, playing ``view`` tonight) or a league's ``n`` matches where the bet, read from the
+    team's own side, was priced closest to ``chance``."""
+    rows = []
+    for bets in index.values():
+        match = next(iter(bets.values()))
+        if team_id is not None:
+            venue = "home" if match["home_id"] == team_id else "away" if match["away_id"] == team_id else None
+            if venue is None:
+                continue
+            bet = new_markets.from_view(pick, "home") if venue == view else new_markets.flip(pick)
+        elif match["competition"] == league:
+            venue, bet = None, pick
+        else:
+            continue
+        found = bets.get(_bet_key(bet))
+        if found is not None:
+            rows.append({**found, "venue": {"home": "H", "away": "A"}.get(venue), "won": found["result"] == "won"})
+    return _closest(rows, chance, n)
+
+
+def _season(value: Any) -> Any:
+    return f"{value}/{(value + 1) % 100:02d}" if isinstance(value, int) else value
+
+
+def _shown_new(row: Mapping[str, Any]) -> dict:
+    out = {"date": row["date"], "season": _season(row["season"]), "competition": row["competition"],
+           "home": row["home"], "away": row["away"]}
+    if row["venue"]:
+        out["venue"] = row["venue"]
+    return out | {"chance": round(row["chance"], 3), "won": row["won"]}
+
+
+def _new_pick_evidence(pick, chances, league, team_ids, names, before, since, alpha) -> Optional[dict]:
+    chance = _chance(pick)
+    if chance is None or pick.get("side") is None:
+        return None
+    index = _new_index(chances, pick, before)
+    team_least = CORNERS_TEAM_MINIMUM if new_markets.FAMILY.get(pick["market"]) == "corners" else TEAM_MINIMUM
+    candidates = [
+        ("home", names[0], _new_group(index, pick, chance, n=TEAM_MATCHES, team_id=team_ids[0], view="home"),
+         team_least),
+        ("away", names[1], _new_group(index, pick, chance, n=TEAM_MATCHES, team_id=team_ids[1], view="away"),
+         team_least),
+        ("league", None, _new_group(index, pick, chance, n=LEAGUE_MATCHES, league=league), LEAGUE_MINIMUM)]
+    groups = [{"key": key, "team": team, "rows": rows, "results": [r["won"] for r in rows]}
+              for key, team, rows, least in candidates if len(rows) >= least]
+    if len(groups) < 2:
+        return None
+    shown = []
+    for g in groups:
+        chances_said = [r["chance"] for r in g["rows"]]
+        won = sum(g["results"])
+        shown.append({"key": g["key"], "team": g["team"], "won": won, "of": len(g["rows"]),
+                      "expected": round(sum(chances_said), 1), "state": state(chances_said, won, alpha=alpha),
+                      "chance_from": round(min(chances_said), 2), "chance_to": round(max(chances_said), 2),
+                      "means": None, "matches": [_shown_new(r) for r in g["rows"]]})
+    return {"verdict": verdict([g["state"] for g in shown]), "detail": None, "groups": shown,
+            "combined": combined(groups, alpha=alpha), "since": since}
+
+
 def build_v2(block: Mapping[str, Any], fixture: Mapping[str, Any], *, history: Sequence[Mapping[str, Any]],
-             team_ids: Optional[tuple], figures: Mapping[str, Any], alpha: float = ALPHA) -> Dict[str, Any]:
+             team_ids: Optional[tuple], figures: Mapping[str, Any], alpha: float = ALPHA,
+             chances: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
+             chances_since: Optional[str] = None) -> Dict[str, Any]:
     """``{"story", "evidence", "picks"}`` for one card, as ``pick_evidence.build``: ``evidence`` is None outside the
     domestic leagues, without the teams, or when no pick has two groups; ``picks`` maps each Most likely position
-    that has groups to its verdict, detail, groups and combined reading."""
+    that has groups to its verdict, detail, groups and combined reading. A new-market pick (D158) reads ``chances``
+    and carries its own ``since`` (``chances_since``, the past-chances file's start)."""
     out: Dict[str, Any] = {"story": pick_evidence.story(fixture, figures), "evidence": None, "picks": {}}
     league = fixture.get("league")
     if league not in pick_evidence.DOMESTIC or not team_ids or None in team_ids:
@@ -204,7 +291,11 @@ def build_v2(block: Mapping[str, Any], fixture: Mapping[str, Any], *, history: S
     names = (fixture.get("home_team"), fixture.get("away_team"))
     options = [o for m in block.get("markets") or [] for o in m.get("options") or []]
     for index, pick in enumerate(block.get("most_likely") or []):
-        found = _pick_evidence(pick, history, league, team_ids, names, before, since, options, alpha)
+        if pick.get("market") in new_markets.MARKETS:
+            found = _new_pick_evidence(pick, chances, league, team_ids, names, before, chances_since,
+                                       alpha) if chances else None
+        else:
+            found = _pick_evidence(pick, history, league, team_ids, names, before, since, options, alpha)
         if found:
             out["picks"][index] = found
     if out["picks"]:

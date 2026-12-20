@@ -6382,3 +6382,8 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   Dec's copies: 1,487 matches, 108,362 rows, from 13 Jan 2026, 7 s. Open item: the backfill's Jan-Feb matches can't
   be graded on half-time markets or cards (no half-time score stored before 20 Sep 2026); football-data's half-time
   goals could fill it. 6 tests; suite 3,971 passed.
+- Priced-markets task 3 done: with `SPIX_PICK_EVIDENCE=priced`, a Most likely pick in a new market gets its groups
+  (the home team's 12, the away team's 12, the league's 40) from the past-chances file, each past match read from
+  the team's own side; a match without that bet or a void one is left out; at least two groups, as today. The pick
+  carries its own `since` (the file's start); the card's window and the five markets are unchanged. Groups carry no
+  means or detail line. 6 tests; suite 3,977 passed; golden unchanged.
