@@ -6444,6 +6444,13 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   (not a 429; the code of D142). Done 699 of 4,044 (571 priced, 128 no history); billable 118. The daily slice is
   cancelled until the owner decides. Not checked whether the account is restricted (a `/v4/account` call needs the
   owner's OK). If finished-match history is refused too, the true close (D146) cannot measure; no Value pick is waiting.
+- **Market list changed (owner, 21 Dec, relayed by the orchestrator).** Out: team goals by half (105–108), highest half
+  (11), both teams to score in each half (34, 35) and the first-half handicap (19). In, cards family: cards handicap
+  (bet 81, 3 books, 1,197 of 1,268 matches) and home and away team cards (82, 83, 2 books each); bet 79 (European
+  handicap, 1 book) stays out. Both teams to score in any half was looked at and dropped. Result: 14 new markets.
+  Priced like this for 81–83 rests on the price table only (from 6 Oct): OddsPapi carried cards from Pinnacle alone.
+  The bench's one 2026 run waits for this change. Plan: `docs/superpowers/plans/2026-12-21-new-markets-list-change.md`
+  (6 tasks, behind `SPIX_NEW_MARKETS`, golden unchanged).
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
