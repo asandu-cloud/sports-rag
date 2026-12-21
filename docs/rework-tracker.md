@@ -6465,6 +6465,10 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
 - List change task 2 done: the wide list shows the cards family as total, handicap, home and away, and a match with
   only home team cards shows that market alone. The goal rules that keep picks winnable together drop the 8 markets.
   Suite 3,998 passed; golden unchanged.
+- List change task 3 done: the bet tracker follows team cards and the card handicap on Spix's card count. A team's
+  Over is decided once it passes the line; its Under and the handicap wait for full time, since a late red can still
+  come. Before this fix they would have settled on goals. The owner dashboard no longer crashes on a pick in a retired
+  market (it waits with a reason), and the reel grades 81–83 and old retired picks. Suite 4,002 passed; golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

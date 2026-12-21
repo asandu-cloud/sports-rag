@@ -342,3 +342,17 @@ def test_stored_facts_add_half_time_and_cards_from_events(session_factory):
     facts = home_wins.stored_facts(["601"], session_factory=session_factory, gate=nullcontext)["601"]
     assert facts["ht"] == (1, 0) and facts["cards"] == (2, 1)
     assert home_wins.grade({"market": "h2_moneyline", "side": "away", "line": None}, facts) == "hit"
+
+
+def test_card_handicap_team_cards_and_retired_picks_grade():
+    """The owner's list of 21 Dec (D158): 81–83 grade on the events' card count; a pick shown before in a market that
+    has since left the list still grades."""
+    facts = {"status": "FT", "home_goals": 2, "away_goals": 1, "corners_home": 6, "corners_away": 4,
+             "ht": (1, 1), "cards": (3, 1)}
+    assert home_wins.grade({"market": "cards_spreads", "side": "home", "line": -1.5}, facts) == "hit"
+    assert home_wins.grade({"market": "cards_spreads", "side": "away", "line": 2.0}, facts) == "push"
+    assert home_wins.grade({"market": "home_cards", "side": "over", "line": 2.5}, facts) == "hit"
+    assert home_wins.grade({"market": "away_cards", "side": "under", "line": 0.5}, facts) == "miss"
+    assert home_wins.grade({"market": "home_cards", "side": "over", "line": 2.5}, {**facts, "cards": None}) is None
+    assert home_wins.grade({"market": "highest_half", "side": "equal", "line": None}, facts) == "miss"
+    assert home_wins.grade({"market": "h2_home_goals", "side": "over", "line": 0.5}, facts) == "hit"

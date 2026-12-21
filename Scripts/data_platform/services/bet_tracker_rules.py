@@ -14,7 +14,8 @@ lowers the count and reopens the leg. Pure functions: no provider calls, no data
 
 The new markets (D158) follow the same rules on their own part of the match: a first-half leg counts the first half
 and is decided at half time (``score.halftime``), a second-half leg counts the goals after it and settles at full time,
-a team's total counts that team only, and double chance and the highest-scoring half settle at full time.
+a team's total counts that team only, and double chance and the highest-scoring half settle at full time. Team cards
+and the card handicap (21 Dec) count cards as the cards total does.
 """
 from __future__ import annotations
 
@@ -48,6 +49,7 @@ CATALOGUE = tuple(m for m in {**new_markets.MARKETS, **new_markets.RETIRED} if m
 FIRST_HALF_OVER = frozenset({"HT", "2H"}) | PAST_90 | FINISHED
 _BASE = {"total": "goals", "two_way": "btts", "three_way": "moneyline", "handicap": "spreads"}
 _CORNERS = ("home_corners", "away_corners", "corners_spreads")
+_CARDS = ("home_cards", "away_cards", "cards_spreads")  # the owner's list of 21 Dec
 
 
 def _line(value: Any) -> Optional[float]:
@@ -272,6 +274,16 @@ def _evaluate_new(leg: Mapping[str, Any], state: Mapping[str, Any], result: Dict
             pair = (corners[0], 0) if market == "home_corners" else (corners[1], 0)
             base, sub = {"market": "corners", "side": side, "line": line}, {**state, "corners": pair}
         return evaluate(base, sub, settled=settled)
+    if market in _CARDS:
+        # Spix's count, as the cards total: a team's Over is decided once it passes the line, its Under and the
+        # handicap only at full time (a late red can still come)
+        cards = tuple(state.get("cards") or (None, None))
+        if market == "cards_spreads":
+            return evaluate({"market": "spreads", "side": side, "line": line}, {**state, "goals": cards},
+                            settled=settled)
+        pair = (cards[0], 0) if market == "home_cards" else (cards[1], 0)
+        return evaluate({"market": "cards", "side": side, "line": line},
+                        {**state, "cards": (None, None) if None in cards else pair}, settled=settled)
     if market.startswith("h1_"):
         if status == "1H" and None not in goals:
             pair, sub_status = goals, "1H"

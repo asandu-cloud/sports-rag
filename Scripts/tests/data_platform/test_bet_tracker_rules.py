@@ -264,3 +264,33 @@ def test_replay_agrees_with_grader(tmp_path):
     new = [c for c in result["checks"] if c.get("new_market")]
     assert len(new) == len(replay.NEW_LEGS) and all(c["agrees"] is True for c in new)
     assert all(c["agrees"] is not False for c in result["checks"])
+
+
+# The owner's list of 21 Dec (D158): card handicap (81) and team cards (82, 83), counted as bet 80 is.
+def test_team_cards_over_decided_early_under_waits_for_full_time():
+    two_home = [card(20, 1, 3), card(70, 1, 4)]
+    assert state_of("home_cards", "over", 1.5, row(minute=70, events=two_home)) == "won"
+    assert state_of("away_cards", "over", 0.5, row(minute=70, events=two_home)) == "live"  # the other team's cards
+    # a late red can still come: an Under is live until full time, even with a quiet 88 minutes
+    assert state_of("home_cards", "under", 2.5, row(minute=88, events=two_home)) == "live"
+    assert state_of("home_cards", "under", 2.5, row(minute=90, events=two_home + [card(89, 1, 5, "Red Card")])) \
+        == "lost"
+    assert state_of("away_cards", "under", 1.5, row(status="FT", minute=90, fulltime=(1, 0), events=two_home)) == "won"
+
+
+def test_card_handicap_settles_at_full_time_on_the_card_difference():
+    events = [card(20, 1, 3), card(70, 1, 4), card(75, 2, 8)]  # home 2, away 1
+    assert state_of("cards_spreads", "away", 1.5, row(minute=80, events=events)) == "live"
+    assert state_of("cards_spreads", "away", 1.5, row(status="FT", minute=90, fulltime=(1, 0), events=events)) \
+        == "won"
+    assert state_of("cards_spreads", "home", -1.0, row(status="FT", minute=90, fulltime=(1, 0), events=events)) \
+        == "stake_back"
+    assert state_of("cards_spreads", "home", -0.5, row(status="FT", minute=90, fulltime=(1, 0),
+                                                       events=events + [card(85, 2, 9, "Red Card")])) == "lost"
+
+
+def test_card_legs_never_settle_on_goals():
+    """Goals with no cards: a team cards Over is still open and the handicap level, whatever the score."""
+    assert state_of("home_cards", "over", 0.5, row(minute=60, goals=(3, 0))) == "live"
+    assert state_of("cards_spreads", "home", -0.5, row(status="FT", minute=90, goals=(3, 0), fulltime=(3, 0))) \
+        == "lost"

@@ -7,7 +7,8 @@ reel's grading (``home_wins.grade``) on the stored full-time score and corners.
 
 Live corners are not stored, so the replay spreads each match's final corners evenly over the 90 minutes; the final
 grade uses the stored figure. Cards have no stored reference on Spix's count, so the report shows the replay's count
-beside the provider's yellow and red totals.
+beside the provider's yellow and red totals; the card handicap and team cards legs (21 Dec) are checked against the
+price table's grading on the events' final count, which tests when the tracker settles them, not the count itself.
 
 Reads ``platform.db`` once, inside ``data_access()``; refuses while the refresh runs. Writes nothing to it.
 
@@ -27,6 +28,7 @@ from Scripts.data_platform.services.bet_tracker import Tracker
 from Scripts.data_platform.services.bet_tracker_rules import label
 from Scripts.data_platform.services.bet_tracker_store import Store
 from Scripts.data_platform.services.home_wins import grade as reel_grade
+from Scripts.data_platform.services.market_results import from_events
 
 LEGS = [("goals", "over", 2.5), ("goals", "under", 2.5), ("goals", "over", 2.25), ("corners", "over", 9.5),
         ("corners", "under", 10.25), ("btts", "yes", None), ("btts", "no", None), ("moneyline", "home", None),
@@ -34,11 +36,10 @@ LEGS = [("goals", "over", 2.5), ("goals", "under", 2.5), ("goals", "over", 2.25)
         ("cards", "under", 4.5)]
 # D158: one leg of every new market (cards is in LEGS), checked against the price table's grading
 NEW_LEGS = [("double_chance", "home_draw", None), ("home_goals", "over", 1.5), ("away_goals", "under", 1.5),
-            ("h1_goals", "over", 0.5), ("h2_goals", "under", 1.5), ("h1_home_goals", "over", 0.5),
-            ("h1_away_goals", "under", 0.5), ("h2_home_goals", "over", 0.5), ("h2_away_goals", "under", 0.5),
-            ("highest_half", "first", None), ("h1_moneyline", "draw", None), ("h2_moneyline", "home", None),
-            ("h1_spreads", "away", 0.5), ("h1_btts", "yes", None), ("h2_btts", "no", None),
-            ("home_corners", "over", 4.5), ("away_corners", "under", 5.5), ("corners_spreads", "home", -0.5)]
+            ("h1_goals", "over", 0.5), ("h2_goals", "under", 1.5), ("h1_moneyline", "draw", None),
+            ("h2_moneyline", "home", None), ("home_corners", "over", 4.5), ("away_corners", "under", 5.5),
+            ("corners_spreads", "home", -0.5), ("cards_spreads", "away", 0.5), ("home_cards", "over", 1.5),
+            ("away_cards", "under", 1.5)]  # the owner's list of 21 Dec
 REEL = {"hit": "won", "half_hit": "half_won", "push": "stake_back", "half_miss": "half_lost", "miss": "lost"}
 DOMESTIC = ("EPL", "LaLiga", "SerieA", "Bundesliga", "Ligue1")
 
@@ -145,7 +146,9 @@ def replay(match: Mapping[str, Any], *, own_goal_for_event_team: bool, folder: P
     store.close()
     facts = {"status": "FT", "home_goals": match["goals"][0], "away_goals": match["goals"][1],
              "corners_home": match["corners"][0], "corners_away": match["corners"][1],
-             "ht": _score_at(match, 45, own_goal_for_event_team=own_goal_for_event_team)}
+             "ht": _score_at(match, 45, own_goal_for_event_team=own_goal_for_event_team),
+             "cards": from_events(match["events"], home=match["home_id"], away=match["away_id"],
+                                  home_goals=match["goals"][0], away_goals=match["goals"][1]).get("cards")}
     new = {market for market, _, _ in NEW_LEGS}
     checks = []
     for leg in bet["legs"]:
