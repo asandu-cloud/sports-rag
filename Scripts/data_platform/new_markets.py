@@ -22,16 +22,13 @@ OVER_UNDER = ("over", "under")
 RESULT = ("home", "draw", "away")
 MARKETS: Dict[str, Dict[str, Any]] = {
     "cards": {"bet_id": 80, "family": "cards", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
+    "cards_spreads": {"bet_id": 81, "family": "cards", "sides": ("home", "away"), "has_line": True, "kind": "handicap"},
+    "home_cards": {"bet_id": 82, "family": "cards", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
+    "away_cards": {"bet_id": 83, "family": "cards", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
     "home_goals": {"bet_id": 16, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
     "away_goals": {"bet_id": 17, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
     "h1_goals": {"bet_id": 6, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
     "h2_goals": {"bet_id": 26, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
-    "h1_home_goals": {"bet_id": 105, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
-    "h1_away_goals": {"bet_id": 106, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
-    "h2_home_goals": {"bet_id": 107, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
-    "h2_away_goals": {"bet_id": 108, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
-    "highest_half": {"bet_id": 11, "family": "goals", "sides": ("first", "second", "equal"), "has_line": False,
-                     "kind": "three_way"},
     "home_corners": {"bet_id": 57, "family": "corners", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
     "away_corners": {"bet_id": 58, "family": "corners", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
     "corners_spreads": {"bet_id": 56, "family": "corners", "sides": ("home", "away"), "has_line": True,
@@ -40,6 +37,16 @@ MARKETS: Dict[str, Dict[str, Any]] = {
     "h2_moneyline": {"bet_id": 3, "family": "result", "sides": RESULT, "has_line": False, "kind": "three_way"},
     "double_chance": {"bet_id": 12, "family": "result", "sides": ("home_draw", "home_away", "draw_away"),
                       "has_line": False, "kind": "double_chance"},
+}
+# Out since the owner's list of 21 Dec: never offered again, but a read or a tracked leg from before still maps back to
+# its bet (``bet_of``) and its words (``label``), so it keeps grading.
+RETIRED: Dict[str, Dict[str, Any]] = {
+    "h1_home_goals": {"bet_id": 105, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
+    "h1_away_goals": {"bet_id": 106, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
+    "h2_home_goals": {"bet_id": 107, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
+    "h2_away_goals": {"bet_id": 108, "family": "goals", "sides": OVER_UNDER, "has_line": True, "kind": "total"},
+    "highest_half": {"bet_id": 11, "family": "goals", "sides": ("first", "second", "equal"), "has_line": False,
+                     "kind": "three_way"},
     "h1_spreads": {"bet_id": 19, "family": "handicap", "sides": ("home", "away"), "has_line": True,
                    "kind": "handicap"},
     "h1_btts": {"bet_id": 34, "family": "btts", "sides": ("yes", "no"), "has_line": False, "kind": "two_way"},
@@ -48,12 +55,11 @@ MARKETS: Dict[str, Dict[str, Any]] = {
 BET_IDS = frozenset(spec["bet_id"] for spec in MARKETS.values())
 BY_BET = {spec["bet_id"]: name for name, spec in MARKETS.items()}
 FAMILY = {"moneyline": "result", "goals": "goals", "btts": "btts", "spreads": "handicap", "corners": "corners",
-          **{name: spec["family"] for name, spec in MARKETS.items()}}
+          **{name: spec["family"] for name, spec in {**RETIRED, **MARKETS}.items()}}
 WIDE_ORDER: Tuple[str, ...] = (
     "moneyline", "double_chance", "goals", "btts", "spreads", "corners",
-    "home_goals", "away_goals", "h1_goals", "h2_goals", "h1_home_goals", "h1_away_goals", "h2_home_goals",
-    "h2_away_goals", "highest_half", "h1_moneyline", "h2_moneyline", "h1_spreads", "h1_btts", "h2_btts",
-    "home_corners", "away_corners", "corners_spreads", "cards")
+    "home_goals", "away_goals", "h1_goals", "h2_goals", "h1_moneyline", "h2_moneyline",
+    "home_corners", "away_corners", "corners_spreads", "cards", "cards_spreads", "home_cards", "away_cards")
 
 # Raw selection (as the price table stores it) -> side, per kind of market, and back.
 _RAW = {"total": {"Over": "over", "Under": "under"},
@@ -78,11 +84,16 @@ def recorded(canonical_results: Iterable[Mapping[str, Any]]) -> bool:
     return False
 
 
+def spec_of(market: str) -> Dict[str, Any]:
+    """A market of the catalogue, or one retired on 21 Dec (for what was stored before)."""
+    return MARKETS[market] if market in MARKETS else RETIRED[market]
+
+
 def _raw_sides(bet_id: int) -> Optional[Mapping[str, str]]:
     name = BY_BET.get(bet_id)
     if name is None:
         return None
-    return _HALVES_RAW if bet_id == 11 else _RAW[MARKETS[name]["kind"]]
+    return _RAW[MARKETS[name]["kind"]]
 
 
 def side_of(bet_id: int, selection: str) -> Optional[str]:
@@ -107,8 +118,8 @@ def option_of(bet_id: int, selection: str, line: Optional[float]) -> Optional[Di
 def bet_of(option: Mapping[str, Any]) -> Tuple[int, str, Optional[float]]:
     """The bet id, raw selection and line as the price table stores the option's bet (away handicap flipped back)."""
     market, side, line = option["market"], option["side"], option.get("line")
-    spec = MARKETS[market]
-    raw = {v: k for k, v in _raw_sides(spec["bet_id"]).items()}[side]
+    spec = spec_of(market)
+    raw = {v: k for k, v in (_HALVES_RAW if spec["bet_id"] == 11 else _RAW[spec["kind"]]).items()}[side]
     if not spec["has_line"]:
         return spec["bet_id"], raw, None
     line = float(line)
@@ -132,6 +143,10 @@ def label(market: str, side: str, line: Optional[float], home: str, away: str) -
     base = market[3:] if half else market
     if market == "cards":
         return f"{side.capitalize()} {line:g} cards"
+    if market in ("home_cards", "away_cards"):
+        return f"{team[market[:4]]} {side} {line:g} cards"
+    if market == "cards_spreads":
+        return f"{team[side]} {_signed(line)} cards"
     if base == "goals":
         return f"{side.capitalize()} {line:g} goals{tail}"
     if base in ("home_goals", "away_goals"):
@@ -155,7 +170,7 @@ def label(market: str, side: str, line: Optional[float], home: str, away: str) -
 
 
 _FLIP_MARKET = {"home_goals": "away_goals", "h1_home_goals": "h1_away_goals", "h2_home_goals": "h2_away_goals",
-                "home_corners": "away_corners"}
+                "home_corners": "away_corners", "home_cards": "away_cards"}
 _FLIP_MARKET.update({v: k for k, v in _FLIP_MARKET.items()})
 _FLIP_SIDE = {"home": "away", "away": "home", "home_draw": "draw_away", "draw_away": "home_draw"}
 
@@ -163,7 +178,7 @@ _FLIP_SIDE = {"home": "away", "away": "home", "home_draw": "draw_away", "draw_aw
 def flip(option: Mapping[str, Any]) -> Dict[str, Any]:
     """The same bet with home and away swapped, as ``{market, side, line}``: a team's total becomes the other side's
     total, a result, handicap or double chance its other side (a handicap keeps the line its side gets). Markets of
-    both teams (match and half totals, the highest-scoring half, both teams to score, cards) are unchanged."""
+    both teams (match and half totals, both teams to score, total cards) are unchanged."""
     market, side = option["market"], option["side"]
     return {"market": _FLIP_MARKET.get(market, market), "side": _FLIP_SIDE.get(side, side), "line": option.get("line")}
 

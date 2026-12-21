@@ -6451,6 +6451,17 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   Priced like this for 81–83 rests on the price table only (from 6 Oct): OddsPapi carried cards from Pinnacle alone.
   The bench's one 2026 run waits for this change. Plan: `docs/superpowers/plans/2026-12-21-new-markets-list-change.md`
   (6 tasks, behind `SPIX_NEW_MARKETS`, golden unchanged).
+- List change task 1 done: the catalogue now holds the 14 new markets (cards handicap 81, home and away team cards 82
+  and 83 in; the 8 out moved to a retired list so a read or a tracked leg from before still grades). Bet 81 is graded
+  like the corners handicap (the home side's line, whole lines push). Suite 3,997 passed; golden unchanged.
+  - **How a red card counts (plain words).** Spix counts a yellow as 1 card and a red as 2, and a second yellow that
+    leads to a red is not counted again, so one player gives at most 3 cards (D61). The published rules of several
+    sportsbooks settle card markets the same way. I could not read Bet365's, Pinnacle's or Betano's own rule pages
+    (Bet365's refused the fetch), and a few books count differently (some count a second yellow and its red as 3).
+    The data agree where they can: in matches without a red card, the bookmakers' fair chance for team cards Over
+    and what came in on Spix's count are within 1–3 points (82: 42.5% said, 41.6% came in; 83: 44.6% and 41.2%). In
+    matches with a red, Overs came in about 83% of the time against about 45% said, which any counting rule would
+    give, so the data cannot tell the rules apart. Bets 81–83 are therefore graded on Spix's count, as bet 80 is.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

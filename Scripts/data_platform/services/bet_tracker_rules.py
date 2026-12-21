@@ -43,7 +43,8 @@ NO_CORNERS_EXTRA_TIME = "Spix can't count corners for this match: the statistics
 POSTPONED_NOTE = "Postponed. This leg waits for the new date."
 CALLED_OFF_NOTE = "Called off: most bookmakers void this leg."  # the owner's wording, 2 Dec
 AWARDED_NOTE = "Awarded without a full match: Spix can't settle this leg."  # the owner's wording, 2 Dec
-CATALOGUE = tuple(m for m in new_markets.MARKETS if m not in MARKETS)  # D158; cards is already followed
+# D158; cards is already followed. Markets retired on 21 Dec stay, so a leg tracked before still settles.
+CATALOGUE = tuple(m for m in {**new_markets.MARKETS, **new_markets.RETIRED} if m not in MARKETS)
 FIRST_HALF_OVER = frozenset({"HT", "2H"}) | PAST_90 | FINISHED
 _BASE = {"total": "goals", "two_way": "btts", "three_way": "moneyline", "handicap": "spreads"}
 _CORNERS = ("home_corners", "away_corners", "corners_spreads")
@@ -63,7 +64,7 @@ def supported(leg: Mapping[str, Any]) -> bool:
     """Spix's markets, a known side, and a whole, half or quarter line where the market has one."""
     market, side = leg.get("market"), leg.get("side")
     if market in CATALOGUE:
-        spec = new_markets.MARKETS[market]
+        spec = new_markets.spec_of(market)
         if side not in spec["sides"]:
             return False
         if not spec["has_line"]:
@@ -293,5 +294,5 @@ def _evaluate_new(leg: Mapping[str, Any], state: Mapping[str, Any], result: Dict
         pair = (pair[0], 0)
     elif market.endswith("away_goals"):
         pair = (pair[1], 0)
-    base = {"market": _BASE[new_markets.MARKETS[market]["kind"]], "side": side, "line": line}
+    base = {"market": _BASE[new_markets.spec_of(market)["kind"]], "side": side, "line": line}
     return evaluate(base, {**state, "status": sub_status, "goals": pair}, settled=settled)

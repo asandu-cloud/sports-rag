@@ -26,7 +26,8 @@ MARKETS = {"moneyline": "Result", "goals": "Goals", "btts": "Both teams to score
            "h2_moneyline": "Second-half result", "h1_spreads": "First-half handicap",
            "h1_btts": "Both teams to score, first half", "h2_btts": "Both teams to score, second half",
            "home_corners": "Home team's corners", "away_corners": "Away team's corners",
-           "corners_spreads": "Corners handicap"}
+           "corners_spreads": "Corners handicap", "cards_spreads": "Cards handicap",
+           "home_cards": "Home team's cards", "away_cards": "Away team's cards"}
 KINDS = {"most_likely": "Most likely", "value": "Value"}
 LEAGUES = {"EPL": "Premier League", "LaLiga": "La Liga", "SerieA": "Serie A", "Bundesliga": "Bundesliga",
            "Ligue1": "Ligue 1", "Championship": "Championship", "SuperLig": "Süper Lig", "Eredivisie": "Eredivisie",

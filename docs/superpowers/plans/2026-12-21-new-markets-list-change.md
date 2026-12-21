@@ -45,7 +45,7 @@ owner's 21 Dec change as relayed by the orchestrator (tracker D158, 21 Dec).
 
 | Task | What | Status | Commits | Tests |
 |---|---|---|---|---|
-| 1 | Catalogue and grading | In progress | | |
+| 1 | Catalogue and grading | Done | 63ecced, done commit | 8 new or changed tests; suite 3,997 passed, 5 skipped; golden unchanged |
 | 2 | Wide list and fairest-wide | Not started | | |
 | 3 | Tracker, reel and dashboard | Not started | | |
 | 4 | Priced like this and the OddsPapi maps | Not started | | |

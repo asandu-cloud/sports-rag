@@ -72,7 +72,6 @@ def test_whole_and_quarter_lines_left_out():
 @pytest.mark.parametrize("bet_id, market, raw, sides", [
     (13, "h1_moneyline", ("Home", "Draw", "Away"), ("home", "draw", "away")),
     (3, "h2_moneyline", ("Home", "Draw", "Away"), ("home", "draw", "away")),
-    (11, "highest_half", ("1st Half", "2nd Half", "Draw"), ("first", "second", "equal")),
 ])
 def test_three_way_markets_sum_to_one(bet_id, market, raw, sides):
     prices = {"A": (2.80, 2.10, 4.00), "B": (2.70, 2.20, 3.90)}
@@ -88,3 +87,20 @@ def test_rows_from_result_reads_the_priced_result():
                {"market": {"key": "priced_markets"}, "context": {"priced_rows": rows}}]
     assert nm.rows_from_result(results) == rows
     assert nm.rows_from_result(results[:1]) == [] and nm.rows_from_result([]) == []
+
+
+def test_card_handicap_sides_take_their_own_line():
+    """Bet 81 as the price table stores it: the home side's line on both rows, like the corners handicap."""
+    rows = [row(b, 81, side, -0.5, p) for b, (h, a) in {"A": (2.08, 1.72), "B": (2.07, 1.70)}.items()
+            for side, p in (("Home", h), ("Away", a))]
+    found = nm.options(rows, home=HOME, away=AWAY)["cards_spreads"]
+    assert [(o["side"], o["line"]) for o in found] == [("home", -0.5), ("away", 0.5)]
+    assert sum(o["chance"] for o in found) == pytest.approx(1.0)
+    assert found[0]["label"] == f"{HOME} −0.5 cards"
+
+
+def test_team_cards_without_the_other_team_still_offered():
+    """A match with home team cards but no away team cards shows what it has."""
+    rows = [row(b, 82, side, 1.5, p) for b in "AB" for side, p in (("Over", 1.85), ("Under", 1.95))]
+    found = nm.options(rows, home=HOME, away=AWAY)
+    assert set(found) == {"home_cards"} and [o["side"] for o in found["home_cards"]] == ["over", "under"]
