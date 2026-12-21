@@ -49,7 +49,7 @@ owner's 21 Dec change as relayed by the orchestrator (tracker D158, 21 Dec).
 | 2 | Wide list and fairest-wide | Done | start and done commit | 4 new tests, 3 changed; suite 3,998 passed, 5 skipped; golden unchanged |
 | 3 | Tracker, reel and dashboard | Done | 308673f, done commit | 4 new tests, 3 changed; suite 4,002 passed, 5 skipped; golden unchanged |
 | 4 | Priced like this and the OddsPapi maps | Done | 51d7c89, done commit | 5 new tests, 2 changed; suite 4,006 passed, 5 skipped; golden unchanged |
-| 5 | The bench | In progress | | |
+| 5 | The bench | Done | e499911, done commit | 2 new tests, 1 changed; suite 4,008 passed, 5 skipped; golden unchanged |
 | 6 | The frontend's sample block and the spec | Not started | | |
 
 ---

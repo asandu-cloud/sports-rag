@@ -6473,6 +6473,9 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   card pick says its history starts on 6 Oct (each new-market pick now gives its own market's start, not the file's).
   The OddsPapi backfill no longer keeps the 8 retired markets; rows it already fetched keep their names in its report.
   Suite 4,006 passed; golden unchanged.
+- List change task 5 done: the bench's half-split and market-split price only the 7 goal and result markets left, and
+  team-counts adds the card handicap and team cards (each team's cards on its own negative binomial, as its corners).
+  Version names stay v1: no version has had its one 2026 run. Suite 4,008 passed; golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

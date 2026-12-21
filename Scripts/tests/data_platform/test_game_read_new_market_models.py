@@ -60,8 +60,8 @@ def test_half_split_halves_sum_to_full_time():
     assert forecast.h1[0] == pytest.approx(0.45 * h) and forecast.h1[1] == pytest.approx(0.40 * a)
     over = half_split.chance(forecast, "home_goals", "over", 1.5)
     assert over == pytest.approx(1 - poisson.cdf(1, h))
-    three = [half_split.chance(forecast, "highest_half", s, None) for s in ("first", "second", "equal")]
-    assert sum(three) == pytest.approx(1) and three[1] > three[0]  # more goals after half time
+    h2 = half_split.chance(forecast, "h2_goals", "over", 0.5)
+    assert h2 > half_split.chance(forecast, "h1_goals", "over", 0.5)  # more goals after half time
     dc = [half_split.chance(forecast, "double_chance", s, None) for s in ("home_draw", "home_away", "draw_away")]
     assert sum(dc) == pytest.approx(2)
     assert half_split.chance(forecast, "corners_spreads", "home", -1.5) is None  # not a goal market: no opinion
@@ -93,3 +93,32 @@ def test_team_counts_sides_sum_to_one():
     home = team_counts.chance(forecast, "corners_spreads", "home", -1.5)
     assert home + team_counts.chance(forecast, "corners_spreads", "away", 1.5) == pytest.approx(1)
     assert team_counts.chance(forecast, "h1_goals", "over", 0.5) is None
+
+
+
+# The owner's list of 21 Dec (D158): the models price the 14 new markets and nothing else.
+def test_retired_markets_get_no_chance():
+    model = half_split.HalfSplit(shares=SHARES)
+    _, forecast = walkforward.run(model, matches(), score_from=2025)[-1]
+    for market, side, line in (("highest_half", "first", None), ("h1_btts", "yes", None), ("h2_btts", "no", None),
+                               ("h1_spreads", "home", -0.5), ("h1_home_goals", "over", 0.5),
+                               ("h2_away_goals", "under", 0.5)):
+        assert half_split.chance(forecast, market, side, line) is None, market
+    assert half_split.GOAL_MARKETS == {"home_goals", "away_goals", "h1_goals", "h2_goals", "h1_moneyline",
+                                       "h2_moneyline", "double_chance"}
+
+
+def test_team_counts_prices_team_cards_and_the_card_handicap():
+    found = matches()
+    rows = walkforward.run(team_counts.TeamCounts(counts(found), shares=SHARES), found, score_from=2025)
+    _, forecast = rows[-1]
+    for market, line in (("home_cards", 1.5), ("away_cards", 2.5)):
+        over = team_counts.chance(forecast, market, "over", line)
+        assert 0 < over < 1 and over + team_counts.chance(forecast, market, "under", line) == pytest.approx(1)
+    home = team_counts.chance(forecast, "cards_spreads", "home", -0.5)
+    assert 0 < home < 1 and home + team_counts.chance(forecast, "cards_spreads", "away", 0.5) == pytest.approx(1)
+    assert team_counts.chance(forecast, "cards_spreads", "home", -1.0) is None  # whole lines push: not scored
+    # each team's own cards mean, not its corners
+    for market, mean in (("home_cards", forecast.cards[0]), ("away_cards", forecast.cards[1])):
+        expected = 1 - team_counts._pmf(mean, forecast.cards_alpha)[:2].sum()
+        assert team_counts.chance(forecast, market, "over", 1.5) == pytest.approx(expected)
