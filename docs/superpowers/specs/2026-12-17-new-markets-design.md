@@ -50,6 +50,11 @@ How to go back, from fastest to fullest:
   first. Section 1 is that way back. Flipping `SPIX_BEST_BETS=fairest` stays the owner's call, made at release time.
 - **Testing goes on beside it, not before it:** a Spix model bench for the new markets, and an OddsPapi backfill for
   Priced like this (section 8).
+- **The list changed on 21 Dec (owner, relayed by the orchestrator).** Out: team goals in each half (105–108), the
+  highest-scoring half (11), both teams to score in either half (34, 35) and the first-half handicap (19). In: the
+  cards handicap (81) and each team's cards (82, 83). "Both teams to score in any half" was looked at and dropped:
+  BTTS stays full time only. Bet 79 (the cards European handicap, one bookmaker) stays out. That makes 14 new markets,
+  19 in the wide list. Plan: `docs/superpowers/plans/2026-12-21-new-markets-list-change.md`.
 
 ## 3. Goals, non-goals, anti-goals
 
@@ -115,16 +120,32 @@ share of matches with at least 3 bookmakers, median bookmakers, and the median t
 | Second-half goals | 26 | not fetched | 99% | 5 | 6.8% |
 | First-half result | 13 | not fetched | 100% | 9 | 9.1% |
 | Second-half result | 3 | not fetched | 99% | 5 | 10.4% |
-| First-half handicap | 19 | not fetched | 100% | 7 | 8.1% |
-| Both teams to score, first / second half | 34 / 35 | not fetched | 99% | 5 | ~7% |
-| Team goals first half, home / away | 105 / 106 | not fetched | 99% | 4 | 8.0% |
-| Team goals second half, home / away | 107 / 108 | not fetched | 92% | 3 | 8.1% |
-| Highest-scoring half | 11 | not fetched | 99% | 4 | 10.3% |
 | Double chance | 12 | not fetched | 99% | 8 | 6.1% (three-way) |
+| Cards handicap (21 Dec) | 81 | not fetched | 56% | 3 | 7.1% |
+| Team cards home / away (21 Dec) | 82 / 83 | not fetched | 0% | 2 | 7.0% |
+
+The three card markets were measured on the price table of 21 Dec (1,268 matches, 1,197 with card prices). The wide
+list needs two bookmakers on both sides of a half line, which the cards handicap meets on 786 matches (66%), home and
+away team cards on 714 and 713 (60%), and all three on 695. The cards handicap's whole lines (0, ±1) are not offered,
+like every other new market's.
+
+Out since 21 Dec (measured then on 1,165 matches; they still grade where stored, but are not offered):
+
+| Market | Bet id | Matches | Books | Keeps |
+|---|---|---|---|---|
+| First-half handicap | 19 | 100% | 7 | 8.1% |
+| Both teams to score, first / second half | 34 / 35 | 99% | 5 | ~7% |
+| Team goals first half, home / away | 105 / 106 | 99% | 4 | 8.0% |
+| Team goals second half, home / away | 107 / 108 | 92% | 3 | 8.1% |
+| Highest-scoring half | 11 | 99% | 4 | 10.3% |
 
 "Not fetched" means `odds_provider._BET_ID_TO_MARKET_KEY` has no entry, so the bet is dropped when the odds come in.
 Total cards keep Spix's count rule for grading (yellow 1, red 2, at most 3 per player); bookmakers' cards lines are
-priced as they quote them and graded on the same events the bet tracker uses.
+priced as they quote them and graded on the same events the bet tracker uses. The cards handicap and team cards are
+graded on the same count (21 Dec). The published rules found for several bookmakers count cards this way; Bet365's,
+Pinnacle's and Betano's own pages could not be read, and on the price table's matches without a red card the
+bookmakers' fair chance on team cards and what came in agree within 1–3 points (tracker, D158, 21 Dec). The cards
+handicap stores the home side's line, as the corners handicap does: "Away −0.5" means the away side gets +0.5.
 
 **Double chance's price.** On the same matches the ±0.5 handicap's bookmakers keep a median 5.2% against double
 chance's 6.1%, so "Arsenal or draw" is a little dearer from the double chance market than from the handicap. The
@@ -169,8 +190,8 @@ owner chose double chance by name; the design prices it from bet 12. (Open point
 - The home page's wins reel and the owner dashboard grade the new markets with the same grader.
 
 ### 7.5 The screens (frontend branch)
-- Market names in plain words: "Goals in the first half", "Arsenal's corners", "Arsenal or draw", "Highest-scoring
-  half".
+- Market names in plain words: "Goals in the first half", "Arsenal's corners", "Arsenal or draw", "Arsenal's
+  cards".
 - Explore the match grows a section per family; the card itself keeps its design (owner, 24 Nov).
 - Mockups with real matches before the build, then real-data screenshots before release.
 
@@ -178,37 +199,45 @@ owner chose double chance by name; the design prices it from bet 12. (Open point
 The card's `recommendations` block keeps `"version": "recommendations.v1"`. A read made with `SPIX_NEW_MARKETS=on`
 adds `"options_list": "wide.v1"`; without that key the block is today's, field for field, and the screens draw it as
 today. A real wide block (Everton v Chelsea, 17 Oct, golden match with that day's price table) is in
-`2026-12-17-new-markets-sample-block.json` beside this file; its `prices_as_of` is the check's placeholder time.
+`2026-12-17-new-markets-sample-block.json` beside this file; its `prices_as_of` is the check's placeholder time. It
+was rebuilt on 21 Dec for the new list, with the live switches (market anchor full, power method, cards from
+Pinnacle) and `SPIX_NEW_MARKETS=on` for that one call. Two bookmakers did not share a half line on that day's card
+handicap or team cards, so the cards family shows total cards only. `2026-12-17-new-markets-sample-cards.json` gives
+the four card markets' entries for Fulham v Brentford (12 Dec), from that match's price table, built by the block's own
+functions.
 
 - **`markets`**, in this order (`new_markets.WIDE_ORDER`); a market is listed only when it has options, except
   today's five, which always are:
   `moneyline, double_chance, goals, btts, spreads, corners, home_goals, away_goals, h1_goals, h2_goals,
-  h1_home_goals, h1_away_goals, h2_home_goals, h2_away_goals, highest_half, h1_moneyline, h2_moneyline, h1_spreads,
-  h1_btts, h2_btts, home_corners, away_corners, corners_spreads, cards`.
+  h1_moneyline, h2_moneyline, home_corners, away_corners, corners_spreads, cards, cards_spreads, home_cards,
+  away_cards` (the list of 21 Dec).
 - **Each market** is `{market, suggestion, options, spix_leans}`. `spix_leans` is `true` for today's five (the
   suggestion reads "Spix leans this way") and `false` for the others (it reads "More likely", as cards do since D61).
   `suggestion` is one of the options or `null`.
 - **Each option** (and each suggestion and pick) is `{market, side, line, label, chance, typical_price, long_shot}`;
   a pick adds `why`. `label` is already in plain words with the team names: "Everton or draw", "Over 0.5 goals in the
-  first half", "Chelsea +1.5 corners", "Everton under 1.5 goals". `line` is `null` where the market has none.
-- **Sides** by market: totals and team totals `over`/`under`; `double_chance` `home_draw`/`home_away`/`draw_away`;
-  `h1_moneyline`, `h2_moneyline` `home`/`draw`/`away`; `highest_half` `first`/`second`/`equal`; `h1_btts`,
-  `h2_btts` `yes`/`no`; `h1_spreads`, `corners_spreads` `home`/`away` with each side's own line.
+  first half", "Chelsea +1.5 corners", "Everton under 1.5 goals", "Fulham over 1.5 cards", "Fulham −0.5 cards".
+  `line` is `null` where the market has none.
+- **Sides** by market: totals and team totals (goals, corners and cards) `over`/`under`; `double_chance`
+  `home_draw`/`home_away`/`draw_away`; `h1_moneyline`, `h2_moneyline` `home`/`draw`/`away`; `corners_spreads`,
+  `cards_spreads` `home`/`away` with each side's own line.
+- **The cards handicap reads the other way round from goals.** "Fulham −0.5 cards" wins when Fulham get more cards
+  than Brentford; "Brentford +0.5 cards" wins when Brentford get as many or fewer. A screen may need a line saying so
+  (frontend's call, with the owner).
 - **On a wide read the ±0.5 handicap lines are gone** from `spreads` (double chance takes their place); a match whose
   only handicap line was ±0.5 has no `spreads` options. Whole and quarter lines never appear in a new market.
 - **Market names for headings** (the block carries none; `{home}`/`{away}` are the team names):
   double_chance "Double chance"; home_goals "{home}'s goals"; away_goals "{away}'s goals"; h1_goals "Goals in the
-  first half"; h2_goals "Goals in the second half"; h1_home_goals "{home}'s goals, first half"; h1_away_goals
-  "{away}'s goals, first half"; h2_home_goals "{home}'s goals, second half"; h2_away_goals "{away}'s goals, second
-  half"; highest_half "Highest-scoring half"; h1_moneyline "First-half result"; h2_moneyline "Second-half result";
-  h1_spreads "First-half handicap"; h1_btts "Both teams to score, first half"; h2_btts "Both teams to score, second
-  half"; home_corners "{home}'s corners"; away_corners "{away}'s corners"; corners_spreads "Corners handicap".
+  first half"; h2_goals "Goals in the second half"; h1_moneyline "First-half result"; h2_moneyline "Second-half
+  result"; home_corners "{home}'s corners"; away_corners "{away}'s corners"; corners_spreads "Corners handicap";
+  cards "Cards"; cards_spreads "Cards handicap"; home_cards "{home}'s cards"; away_cards "{away}'s cards".
   The families for Explore the match's sections are `new_markets.FAMILY`: result, goals, btts, handicap, corners,
   cards.
 - **Most likely** keeps its shape. With `SPIX_BEST_BETS=likeliest` it draws from moneyline, double chance, goals,
   btts, spreads and corners; with `fairest` from every market, one per family.
 - **Size and load** (task 9, 54 golden matches): the packed read grows about 4.6 KB (median 62.2 → 66.8 KB) and the
-  card builds in about 16 ms instead of 13. Every new market had options on all 54; cards on 40.
+  card builds in about 16 ms instead of 13. Every new market had options on all 54; cards on 40. (Measured on the
+  list of 17 Dec; the list of 21 Dec has 5 fewer markets, so a read should grow a little less.)
 
 ### 7.6 Checks before release (a check, not a wait)
 - The suite, the JS tests, and the golden check with the switches off: unchanged.

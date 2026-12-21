@@ -74,3 +74,18 @@ def test_check_reads_no_env(monkeypatch, tmp_path):
     assert found[0]["on"]["options"]["double_chance"] == 3 and "h1_goals" not in found[0]["on"]["options"]
     assert seen == [("off", False), ("on", True)]
     assert os.environ["SPIX_NEW_MARKETS"] == "on" and os.environ["SPIX_RECOMMENDATIONS"] == "off"  # put back
+
+
+def test_frontend_samples_follow_the_catalogue():
+    """The spec's sample blocks (7.5.1) list only markets of the wide list, in its order (list of 21 Dec, D158)."""
+    import json
+    from pathlib import Path
+
+    from Scripts.data_platform import new_markets
+
+    specs = Path(__file__).resolve().parents[2] / "docs" / "superpowers" / "specs"
+    for name in ("2026-12-17-new-markets-sample-block.json", "2026-12-17-new-markets-sample-cards.json"):
+        names = [m["market"] for m in json.loads((specs / name).read_text())["markets"]]
+        assert names and names == [m for m in new_markets.WIDE_ORDER if m in names], name
+        assert all(o["market"] == m["market"] for m in json.loads((specs / name).read_text())["markets"]
+                   for o in m["options"]), name

@@ -6476,6 +6476,12 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
 - List change task 5 done: the bench's half-split and market-split price only the 7 goal and result markets left, and
   team-counts adds the card handicap and team cards (each team's cards on its own negative binomial, as its corners).
   Version names stay v1: no version has had its one 2026 run. Suite 4,008 passed; golden unchanged.
+- List change task 6 done: the frontend's sample block (Everton v Chelsea) lists the 19 markets of the new list, and
+  a second sample shows the four card markets for Fulham v Brentford (12 Dec). Spec sections 2, 6 and 7.5.1 follow the
+  list. How often the new card markets can show (two bookmakers on a half line, price table of 21 Dec): the cards
+  handicap on 66% of matches, each team's cards on 60%. The cards handicap reads the other way round from goals
+  ("Fulham −0.5 cards" wins when Fulham get more cards), which the screens may need to say. Suite 4,009 passed;
+  golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
