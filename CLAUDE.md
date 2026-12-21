@@ -427,6 +427,9 @@ on it. The Discord bot still runs the old engine until A7.
   answered history with 403 RESTRICTED_ACCESS after 699 matches (571 priced); the account is active, free, 158 of 250,
   no restriction flag. Owner's plan: one 1-match test on 22 Dec about 11:07 EET; if refused, no more OddsPapi history
   calls and the bench's one run goes ahead on what is there (1,391 matches, 103,685 bets, about 17 weeks).
+  Owner, 21 Dec: the market list changed (merged aa1955e, not released, off): team goals by half, highest-scoring half,
+  BTTS by half and the first-half handicap are retired; the cards handicap (bet 81) and team cards (82, 83) are in;
+  19 markets, 14 new. Cards count yellow 1, red 2 (at most 3 a player), as most books do.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
