@@ -46,7 +46,7 @@ owner's 21 Dec change as relayed by the orchestrator (tracker D158, 21 Dec).
 | Task | What | Status | Commits | Tests |
 |---|---|---|---|---|
 | 1 | Catalogue and grading | Done | 63ecced, done commit | 8 new or changed tests; suite 3,997 passed, 5 skipped; golden unchanged |
-| 2 | Wide list and fairest-wide | Not started | | |
+| 2 | Wide list and fairest-wide | Done | start and done commit | 4 new tests, 3 changed; suite 3,998 passed, 5 skipped; golden unchanged |
 | 3 | Tracker, reel and dashboard | Not started | | |
 | 4 | Priced like this and the OddsPapi maps | Not started | | |
 | 5 | The bench | Not started | | |
