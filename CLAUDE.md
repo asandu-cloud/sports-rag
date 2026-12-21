@@ -423,7 +423,10 @@ on it. The Discord bot still runs the old engine until A7.
   Owner, 20 Dec: faster run released at 25eda1c (tag `prod-2026-12-20-2252`): the 6 answering bookmakers in 2
   requests a match, the 10 domestic leagues, up to 19 Oct (the price table covers later), 600 matches a day, done
   about 24 Dec. Football-data's 2026/27 files were fetched 20 Dec (owner's OK to the backend) for the new-markets
-  bench (Plan 4, tasks 1–4 merged; its one 2026 run waits for the backfill).
+  bench (Plan 4, tasks 1–4 merged; its one 2026 run waits for the backfill). Paused 21 Dec 01:13 EET: OddsPapi
+  answered history with 403 RESTRICTED_ACCESS after 699 matches (571 priced); the account is active, free, 158 of 250,
+  no restriction flag. Owner's plan: one 1-match test on 22 Dec about 11:07 EET; if refused, no more OddsPapi history
+  calls and the bench's one run goes ahead on what is there (1,391 matches, 103,685 bets, about 17 weeks).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
