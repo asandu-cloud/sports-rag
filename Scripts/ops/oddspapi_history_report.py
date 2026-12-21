@@ -31,7 +31,8 @@ CARDS = 80
 SIDES = {1: 3, 3: 3, 13: 3, 11: 3, 12: 3}  # selections a whole price needs; every other bet has 2
 TODAY = {1: "moneyline", 4: "spreads", 5: "goals", 8: "btts", 45: "corners", 80: "cards"}
 BET_NAMES = {**{bet: NAMES[market] for bet, market in TODAY.items()},
-             **{spec["bet_id"]: NAMES.get(market, market) for market, spec in new_markets.MARKETS.items()}}
+             **{spec["bet_id"]: NAMES.get(market, market)  # rows fetched before 21 Dec keep their markets' names
+                for market, spec in {**new_markets.RETIRED, **new_markets.MARKETS}.items()}}
 
 
 def _ro(path: Path) -> sqlite3.Connection:

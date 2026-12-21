@@ -14,7 +14,8 @@ lowers the count and reopens the leg. Pure functions: no provider calls, no data
 
 The new markets (D158) follow the same rules on their own part of the match: a first-half leg counts the first half
 and is decided at half time (``score.halftime``), a second-half leg counts the goals after it and settles at full time,
-a team's total counts that team only, and double chance and the highest-scoring half settle at full time.
+a team's total counts that team only, and double chance and the highest-scoring half settle at full time. Team cards
+and the card handicap (21 Dec) count cards as the cards total does.
 """
 from __future__ import annotations
 
@@ -43,10 +44,12 @@ NO_CORNERS_EXTRA_TIME = "Spix can't count corners for this match: the statistics
 POSTPONED_NOTE = "Postponed. This leg waits for the new date."
 CALLED_OFF_NOTE = "Called off: most bookmakers void this leg."  # the owner's wording, 2 Dec
 AWARDED_NOTE = "Awarded without a full match: Spix can't settle this leg."  # the owner's wording, 2 Dec
-CATALOGUE = tuple(m for m in new_markets.MARKETS if m not in MARKETS)  # D158; cards is already followed
+# D158; cards is already followed. Markets retired on 21 Dec stay, so a leg tracked before still settles.
+CATALOGUE = tuple(m for m in {**new_markets.MARKETS, **new_markets.RETIRED} if m not in MARKETS)
 FIRST_HALF_OVER = frozenset({"HT", "2H"}) | PAST_90 | FINISHED
 _BASE = {"total": "goals", "two_way": "btts", "three_way": "moneyline", "handicap": "spreads"}
 _CORNERS = ("home_corners", "away_corners", "corners_spreads")
+_CARDS = ("home_cards", "away_cards", "cards_spreads")  # the owner's list of 21 Dec
 
 
 def _line(value: Any) -> Optional[float]:
@@ -63,7 +66,7 @@ def supported(leg: Mapping[str, Any]) -> bool:
     """Spix's markets, a known side, and a whole, half or quarter line where the market has one."""
     market, side = leg.get("market"), leg.get("side")
     if market in CATALOGUE:
-        spec = new_markets.MARKETS[market]
+        spec = new_markets.spec_of(market)
         if side not in spec["sides"]:
             return False
         if not spec["has_line"]:
@@ -271,6 +274,16 @@ def _evaluate_new(leg: Mapping[str, Any], state: Mapping[str, Any], result: Dict
             pair = (corners[0], 0) if market == "home_corners" else (corners[1], 0)
             base, sub = {"market": "corners", "side": side, "line": line}, {**state, "corners": pair}
         return evaluate(base, sub, settled=settled)
+    if market in _CARDS:
+        # Spix's count, as the cards total: a team's Over is decided once it passes the line, its Under and the
+        # handicap only at full time (a late red can still come)
+        cards = tuple(state.get("cards") or (None, None))
+        if market == "cards_spreads":
+            return evaluate({"market": "spreads", "side": side, "line": line}, {**state, "goals": cards},
+                            settled=settled)
+        pair = (cards[0], 0) if market == "home_cards" else (cards[1], 0)
+        return evaluate({"market": "cards", "side": side, "line": line},
+                        {**state, "cards": (None, None) if None in cards else pair}, settled=settled)
     if market.startswith("h1_"):
         if status == "1H" and None not in goals:
             pair, sub_status = goals, "1H"
@@ -293,5 +306,5 @@ def _evaluate_new(leg: Mapping[str, Any], state: Mapping[str, Any], result: Dict
         pair = (pair[0], 0)
     elif market.endswith("away_goals"):
         pair = (pair[1], 0)
-    base = {"market": _BASE[new_markets.MARKETS[market]["kind"]], "side": side, "line": line}
+    base = {"market": _BASE[new_markets.spec_of(market)["kind"]], "side": side, "line": line}
     return evaluate(base, {**state, "status": sub_status, "goals": pair}, settled=settled)

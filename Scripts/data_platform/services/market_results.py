@@ -296,9 +296,13 @@ def grade(bet_id: int, selection: str, line: Optional[float], player: Optional[s
             return "unknown"
         return _yes({"Over": total > line, "Under": total < line, "Exactly": total == line}.get(selection, False)) \
             if selection in ("Over", "Under", "Exactly") else "unknown"
-    if bet_id in CARD_TOTALS:
+    if bet_id in CARD_TOTALS or bet_id == 81:
         cards = _pair(match, "cards")
-        return _total(_side(cards, CARD_TOTALS[bet_id]), selection, line) if cards else "unknown"
+        if cards is None:
+            return "unknown"
+        if bet_id == 81:  # the card handicap, the home side's line as bet 56 stores it (D158, 21 Dec)
+            return _handicap(cards, selection, line)
+        return _total(_side(cards, CARD_TOTALS[bet_id]), selection, line)
     return "unknown"
 
 

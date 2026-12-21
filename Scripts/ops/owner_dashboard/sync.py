@@ -138,7 +138,7 @@ def _outcome(pick, match):
         return None, "extra time"  # the stored score includes extra time; these markets settle on 90 minutes
     if match["status"] != "FT":
         return None, "not final"
-    if pick["market"] in new_markets.MARKETS and pick["market"] not in FULL_TIME_NEW:
+    if pick["market"] in {**new_markets.MARKETS, **new_markets.RETIRED} and pick["market"] not in FULL_TIME_NEW:
         return None, "needs the half-time score or the cards, which the dashboard does not keep yet"
     if pick["market"] == "corners":
         if match["corners_home"] is None or match["corners_away"] is None:

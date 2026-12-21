@@ -270,8 +270,11 @@ def _new_pick_evidence(pick, chances, league, team_ids, names, before, since, al
                       "expected": round(sum(chances_said), 1), "state": state(chances_said, won, alpha=alpha),
                       "chance_from": round(min(chances_said), 2), "chance_to": round(max(chances_said), 2),
                       "means": None, "matches": [_shown_new(r) for r in g["rows"]]})
+    # the market's own start: the card markets (21 Dec) are priced from the price table only, from 6 Oct
+    dates = [r["date"] for m in dict.fromkeys([pick["market"], new_markets.flip(pick)["market"]])
+             for r in chances.get(m) or ()]
     return {"verdict": verdict([g["state"] for g in shown]), "detail": None, "groups": shown,
-            "combined": combined(groups, alpha=alpha), "since": since}
+            "combined": combined(groups, alpha=alpha), "since": min(dates) if dates else since}
 
 
 def build_v2(block: Mapping[str, Any], fixture: Mapping[str, Any], *, history: Sequence[Mapping[str, Any]],

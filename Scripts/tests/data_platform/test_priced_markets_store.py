@@ -139,3 +139,24 @@ def test_missing_oddspapi_file_is_fine(tmp_path):
     out, summary = build(tmp_path, oddspapi_path=tmp_path / "missing" / "oddspapi_history.sqlite3")
     assert summary["sources"] == {"price_table": 1, "oddspapi": 0} and len(store.read(out, "double_chance")) == 3
     assert store.read(tmp_path / "never-built.sqlite3", "double_chance") == []
+
+
+def test_card_markets_come_from_the_price_table(tmp_path):
+    """The owner's list of 21 Dec (D158): the card handicap and team cards are priced and graded from the price table;
+    the OddsPapi file carries none of them, and its rows for markets that left the list are not read."""
+    cards = [("A", 81, "Home", -0.5, 2.08), ("A", 81, "Away", -0.5, 1.72), ("B", 81, "Home", -0.5, 2.07),
+             ("B", 81, "Away", -0.5, 1.70), ("A", 82, "Over", 1.5, 1.85), ("A", 82, "Under", 1.5, 1.95),
+             ("B", 82, "Over", 1.5, 1.86), ("B", 82, "Under", 1.5, 1.94)]
+    path = tmp_path / "pt.sqlite3"
+    with closing(sqlite3.connect(price_table_file(tmp_path))) as db:
+        db.executemany("INSERT INTO prices VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       [(101, 1 if b == "A" else 2, bet, sel, line, None, p) for b, bet, sel, line, p in cards])
+        db.commit()
+    papi = oddspapi_file(tmp_path, 202, [("pinnacle", 34, "Yes", None, 2.4), ("pinnacle", 34, "No", None, 1.6),
+                                         ("1xbet", 34, "Yes", None, 2.5), ("1xbet", 34, "No", None, 1.55)])
+    out, _ = build(tmp_path, price_table_path=tmp_path / "price_table.sqlite3", oddspapi_path=papi)
+    handicap = store.read(out, "cards_spreads")
+    assert [(r["side"], r["line"], r["result"]) for r in handicap] == [("home", -0.5, "won"), ("away", 0.5, "lost")]
+    assert [(r["side"], r["result"]) for r in store.read(out, "home_cards")] == [("over", "won"), ("under", "lost")]
+    assert store.read(out, "h1_btts") == []
+    del path

@@ -118,8 +118,9 @@ def report(summary: Mapping[str, Any]) -> str:
              f"{', '.join(run['models'])}. Log loss is the model's minus the market's, in % of the market's (below zero "
              "is better), with the 95% interval over resampled weeks. A model beats the market on a market at −0.5% "
              f"or better with the whole interval below zero; under {scores.MIN_VALUE_PICKS} bets there is no verdict.",
-             "", "Cards: graded on football-data's counts (a yellow 1, a red 2), which differ from the price table's "
-             "grade on about 7% of cards bets, so read the cards rows apart.", ""]
+             "", "Cards (total, handicap, home and away): graded on football-data's counts (a yellow 1, a red 2), "
+             "which differ from the price table's grade on about 7% of total cards bets (not measured for the "
+             "handicap and team cards), so read the cards rows apart.", ""]
     models = [m for m in summary["models"] if m != "market"]
     for name in models:
         lines += [f"## {name}", "", "| Market | Bets | Log loss vs market | Interval | Verdict | Most likely: picks, "

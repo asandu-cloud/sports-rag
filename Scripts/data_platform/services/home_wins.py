@@ -47,7 +47,7 @@ def grade(pick: Mapping[str, Any], facts: Mapping[str, Any]) -> Optional[str]:
     if facts.get("status") != "FT":
         return None  # extra time and penalties settle these markets on 90 minutes, which the score does not hold
     market, side, line = pick.get("market"), pick.get("side"), pick.get("line")
-    if market in _new_markets().MARKETS:
+    if market in _new_markets().MARKETS or market in _new_markets().RETIRED:  # retired 21 Dec: old picks still grade
         return _graded_new(pick, facts)
     if market == "corners":
         corners = facts.get("corners_home"), facts.get("corners_away")

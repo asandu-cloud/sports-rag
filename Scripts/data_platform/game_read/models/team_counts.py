@@ -30,7 +30,8 @@ TEAM_DECAY = 0.5 ** (1 / 10)  # a team's matches: weight halves every 10 matches
 LEAGUE_DECAY = 0.5 ** (1 / 190)  # the league's averages: about half a season
 PRIOR_MATCHES = 5.0  # a team's rate starts at the league's and leans on it until it has a few matches
 MAX_COUNT = 40
-MARKETS = frozenset({"home_corners", "away_corners", "corners_spreads", "cards"})
+MARKETS = frozenset({"home_corners", "away_corners", "corners_spreads", "cards", "cards_spreads", "home_cards",
+                     "away_cards"})  # the card handicap and team cards joined on 21 Dec
 
 
 @dataclass(frozen=True)
@@ -69,17 +70,17 @@ def _pmf(mean: float, alpha: float) -> np.ndarray:
 def chance(forecast: Optional[CountForecast], market: str, side: str, line) -> Optional[float]:
     if forecast is None or market not in MARKETS:
         return None
-    stat = "cards" if market == "cards" else "corners"
+    stat = "cards" if market.startswith("cards") or market.endswith("_cards") else "corners"
     means = getattr(forecast, stat)
     if means is None:
         return None
     alpha = getattr(forecast, f"{stat}_alpha")
     home, away = _pmf(means[0], alpha), _pmf(means[1], alpha)
-    if market == "home_corners":
+    if market in ("home_corners", "home_cards"):
         return _over(home, side, line)
-    if market == "away_corners":
+    if market in ("away_corners", "away_cards"):
         return _over(away, side, line)
-    if market == "corners_spreads":
+    if market in ("corners_spreads", "cards_spreads"):
         return handicap(home, away, side, line)
     if not _half(line):
         return None

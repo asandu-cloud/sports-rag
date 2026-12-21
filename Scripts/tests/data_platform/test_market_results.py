@@ -187,3 +187,20 @@ def test_the_command_grades_with_the_gated_loader_and_a_failure_is_a_warning(tmp
     assert "3 matches graded, 120 results" in capsys.readouterr().out
     monkeypatch.setattr(market_results, "grade_pending", lambda path, loader: 1 / 0)
     assert cli.main(["market-results", "--out", str(tmp_path / "p.sqlite3")]) == 1
+
+
+
+# Owner's list of 21 Dec (D158): the card handicap (bet 81) and team cards (82, 83), on Spix's count (yellow 1, red 2).
+def test_card_handicap_graded_on_the_card_difference():
+    match = {**MATCH, "cards": (4, 2)}
+    assert g(81, "Home", -1.5, None, match) == "won"  # 4 - 2 = 2 > 1.5
+    assert g(81, "Away", -1.5, None, match) == "lost"  # the away side gets +1.5: 2 + 1.5 < 4
+    assert g(81, "Home", -2.0, None, match) == "push" and g(81, "Away", -2.0, None, match) == "push"
+    assert g(81, "Away", 0.5, None, match) == "lost"
+    assert g(81, "Home", -0.5, None, {**MATCH, "cards": None}) == "unknown"
+
+
+def test_team_cards_count_a_red_as_two():
+    match = {**MATCH, "cards": (3, 1)}  # home: one yellow and one straight red
+    assert g(82, "Over", 2.5, None, match) == "won"
+    assert g(83, "Under", 1.5, None, match) == "won"

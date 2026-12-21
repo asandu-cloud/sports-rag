@@ -83,3 +83,11 @@ def test_agreement_on_shared_matches(tmp_path):
     goals_line = next(line for line in agreeing.splitlines() if line.startswith("| 5 "))
     assert "0.167" in goals_line
     assert "| 80 " in cards_part and "| 80 " not in agreeing
+
+
+def test_rows_already_fetched_for_retired_markets_keep_their_names():
+    """The backfill fetched the 8 markets that left the list on 21 Dec before then; the report still names them."""
+    from Scripts.ops import oddspapi_history_report as report
+
+    assert report.BET_NAMES[105] == "Home team's goals, first half" and report.BET_NAMES[11] == "Highest-scoring half"
+    assert report.BET_NAMES[81] == "Cards handicap"

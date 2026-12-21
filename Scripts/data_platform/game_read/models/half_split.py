@@ -21,9 +21,8 @@ from .dixon_coles import PRIOR, DixonColes
 VERSION = "half-split.v1"
 MAX_GOALS = 15
 DEFAULT_SHARE = 0.45  # a league the shares file does not hold (all ten hold 0.43–0.46)
-GOAL_MARKETS = frozenset({"home_goals", "away_goals", "h1_goals", "h2_goals", "h1_home_goals", "h1_away_goals",
-                          "h2_home_goals", "h2_away_goals", "highest_half", "h1_moneyline", "h2_moneyline",
-                          "double_chance", "h1_spreads", "h1_btts", "h2_btts"})
+GOAL_MARKETS = frozenset({"home_goals", "away_goals", "h1_goals", "h2_goals", "h1_moneyline", "h2_moneyline",
+                          "double_chance"})  # the owner's list of 21 Dec
 
 
 @dataclass(frozen=True)
@@ -81,25 +80,15 @@ def chance(forecast: Optional[HalfForecast], market: str, side: str, line) -> Op
     if forecast is None or market not in GOAL_MARKETS:
         return None
     (h1h, h1a), (h2h, h2a) = forecast.h1, forecast.h2
-    single = {"home_goals": h1h + h2h, "away_goals": h1a + h2a, "h1_goals": h1h + h1a, "h2_goals": h2h + h2a,
-              "h1_home_goals": h1h, "h1_away_goals": h1a, "h2_home_goals": h2h, "h2_away_goals": h2a}
+    single = {"home_goals": h1h + h2h, "away_goals": h1a + h2a, "h1_goals": h1h + h1a, "h2_goals": h2h + h2a}
     if market in single:
         return _over(_pmf(single[market]), side, line)
-    if market == "highest_half":
-        first, equal, second = _three(_pmf(h1h + h1a), _pmf(h2h + h2a))
-        return {"first": first, "second": second, "equal": equal}.get(side)
     if market in ("h1_moneyline", "h2_moneyline"):
         home, away = (h1h, h1a) if market == "h1_moneyline" else (h2h, h2a)
         won, draw, lost = _three(_pmf(home), _pmf(away))
         return {"home": won, "draw": draw, "away": lost}.get(side)
-    if market == "double_chance":
-        won, draw, lost = _three(_pmf(h1h + h2h), _pmf(h1a + h2a))
-        return {"home_draw": won + draw, "home_away": won + lost, "draw_away": draw + lost}.get(side)
-    if market == "h1_spreads":
-        return handicap(_pmf(h1h), _pmf(h1a), side, line)
-    home, away = (h1h, h1a) if market == "h1_btts" else (h2h, h2a)
-    yes = (1 - float(np.exp(-home))) * (1 - float(np.exp(-away)))
-    return yes if side == "yes" else 1 - yes if side == "no" else None
+    won, draw, lost = _three(_pmf(h1h + h2h), _pmf(h1a + h2a))  # double chance
+    return {"home_draw": won + draw, "home_away": won + lost, "draw_away": draw + lost}.get(side)
 
 
 class HalfSplit(DixonColes):

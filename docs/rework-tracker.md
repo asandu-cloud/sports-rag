@@ -6439,6 +6439,49 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   `Research/game-read-bench/downloads/2026-12-20/`, now to 14 Dec. The bench file was rebuilt against the server's
   finished fixtures (exported read-only inside the gate): 1,484 of 1,485 matches this season linked (was 1,084, to
   8 Nov); older seasons unchanged (49,714 matches, 3,041,084 prices). Refetch once more just before the one run.
+- Backfill paused 21 Dec 00:14 CET: after the release (25eda1c) a 5-match test and a 600 slice (owner's OK) priced 85
+  matches with the six answering bookmakers, then OddsPapi answered `/v4/historical-odds` with 403 RESTRICTED_ACCESS
+  (not a 429; the code of D142). Done 699 of 4,044 (571 priced, 128 no history); billable 118. The daily slice is
+  cancelled until the owner decides. Not checked whether the account is restricted (a `/v4/account` call needs the
+  owner's OK). If finished-match history is refused too, the true close (D146) cannot measure; no Value pick is waiting.
+- **Market list changed (owner, 21 Dec, relayed by the orchestrator).** Out: team goals by half (105–108), highest half
+  (11), both teams to score in each half (34, 35) and the first-half handicap (19). In, cards family: cards handicap
+  (bet 81, 3 books, 1,197 of 1,268 matches) and home and away team cards (82, 83, 2 books each); bet 79 (European
+  handicap, 1 book) stays out. Both teams to score in any half was looked at and dropped. Result: 14 new markets.
+  Priced like this for 81–83 rests on the price table only (from 6 Oct): OddsPapi carried cards from Pinnacle alone.
+  The bench's one 2026 run waits for this change. Plan: `docs/superpowers/plans/2026-12-21-new-markets-list-change.md`
+  (6 tasks, behind `SPIX_NEW_MARKETS`, golden unchanged).
+- List change task 1 done: the catalogue now holds the 14 new markets (cards handicap 81, home and away team cards 82
+  and 83 in; the 8 out moved to a retired list so a read or a tracked leg from before still grades). Bet 81 is graded
+  like the corners handicap (the home side's line, whole lines push). Suite 3,997 passed; golden unchanged.
+  - **How a red card counts (plain words).** Spix counts a yellow as 1 card and a red as 2, and a second yellow that
+    leads to a red is not counted again, so one player gives at most 3 cards (D61). The published rules of several
+    sportsbooks settle card markets the same way. I could not read Bet365's, Pinnacle's or Betano's own rule pages
+    (Bet365's refused the fetch), and a few books count differently (some count a second yellow and its red as 3).
+    The data agree where they can: in matches without a red card, the bookmakers' fair chance for team cards Over
+    and what came in on Spix's count are within 1–3 points (82: 42.5% said, 41.6% came in; 83: 44.6% and 41.2%). In
+    matches with a red, Overs came in about 83% of the time against about 45% said, which any counting rule would
+    give, so the data cannot tell the rules apart. Bets 81–83 are therefore graded on Spix's count, as bet 80 is.
+- List change task 2 done: the wide list shows the cards family as total, handicap, home and away, and a match with
+  only home team cards shows that market alone. The goal rules that keep picks winnable together drop the 8 markets.
+  Suite 3,998 passed; golden unchanged.
+- List change task 3 done: the bet tracker follows team cards and the card handicap on Spix's card count. A team's
+  Over is decided once it passes the line; its Under and the handicap wait for full time, since a late red can still
+  come. Before this fix they would have settled on goals. The owner dashboard no longer crashes on a pick in a retired
+  market (it waits with a reason), and the reel grades 81–83 and old retired picks. Suite 4,002 passed; golden unchanged.
+- List change task 4 done: Priced like this works for the card handicap and team cards from the price table, and a
+  card pick says its history starts on 6 Oct (each new-market pick now gives its own market's start, not the file's).
+  The OddsPapi backfill no longer keeps the 8 retired markets; rows it already fetched keep their names in its report.
+  Suite 4,006 passed; golden unchanged.
+- List change task 5 done: the bench's half-split and market-split price only the 7 goal and result markets left, and
+  team-counts adds the card handicap and team cards (each team's cards on its own negative binomial, as its corners).
+  Version names stay v1: no version has had its one 2026 run. Suite 4,008 passed; golden unchanged.
+- List change task 6 done: the frontend's sample block (Everton v Chelsea) lists the 19 markets of the new list, and
+  a second sample shows the four card markets for Fulham v Brentford (12 Dec). Spec sections 2, 6 and 7.5.1 follow the
+  list. How often the new card markets can show (two bookmakers on a half line, price table of 21 Dec): the cards
+  handicap on 66% of matches, each team's cards on 60%. The cards handicap reads the other way round from goals
+  ("Fulham −0.5 cards" wins when Fulham get more cards), which the screens may need to say. Suite 4,009 passed;
+  golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

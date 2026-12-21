@@ -1,0 +1,228 @@
+{
+  "match": "Fulham v Brentford, Premier League, 12 Dec 2026 (fixture 1557511)",
+  "note": "The cards family only, as a wide block's markets list it; the rest of the block is as in 2026-12-17-new-markets-sample-block.json.",
+  "markets": [
+    {
+      "market": "cards",
+      "suggestion": {
+        "market": "cards",
+        "side": "under",
+        "line": 5.5,
+        "label": "Under 5.5 cards",
+        "chance": 0.7196573926791348,
+        "typical_price": 1.34,
+        "long_shot": false
+      },
+      "options": [
+        {
+          "market": "cards",
+          "side": "over",
+          "line": 3.5,
+          "label": "Over 3.5 cards",
+          "chance": 0.5853423189742686,
+          "typical_price": 1.62,
+          "long_shot": false
+        },
+        {
+          "market": "cards",
+          "side": "under",
+          "line": 3.5,
+          "label": "Under 3.5 cards",
+          "chance": 0.4146576810257313,
+          "typical_price": 2.21,
+          "long_shot": false
+        },
+        {
+          "market": "cards",
+          "side": "over",
+          "line": 4.5,
+          "label": "Over 4.5 cards",
+          "chance": 0.42596920867146615,
+          "typical_price": 2.15,
+          "long_shot": false
+        },
+        {
+          "market": "cards",
+          "side": "under",
+          "line": 4.5,
+          "label": "Under 4.5 cards",
+          "chance": 0.5740307913285339,
+          "typical_price": 1.65,
+          "long_shot": false
+        },
+        {
+          "market": "cards",
+          "side": "over",
+          "line": 5.5,
+          "label": "Over 5.5 cards",
+          "chance": 0.2803426073208652,
+          "typical_price": 3.1,
+          "long_shot": false
+        },
+        {
+          "market": "cards",
+          "side": "under",
+          "line": 5.5,
+          "label": "Under 5.5 cards",
+          "chance": 0.7196573926791348,
+          "typical_price": 1.34,
+          "long_shot": false
+        }
+      ],
+      "spix_leans": false
+    },
+    {
+      "market": "cards_spreads",
+      "suggestion": {
+        "market": "cards_spreads",
+        "side": "away",
+        "line": 0.5,
+        "label": "Brentford +0.5 cards",
+        "chance": 0.6374650956509303,
+        "typical_price": 1.5,
+        "long_shot": false
+      },
+      "options": [
+        {
+          "market": "cards_spreads",
+          "side": "home",
+          "line": -0.5,
+          "label": "Fulham −0.5 cards",
+          "chance": 0.36253490434906954,
+          "typical_price": 2.48,
+          "long_shot": false
+        },
+        {
+          "market": "cards_spreads",
+          "side": "away",
+          "line": 0.5,
+          "label": "Brentford +0.5 cards",
+          "chance": 0.6374650956509303,
+          "typical_price": 1.5,
+          "long_shot": false
+        },
+        {
+          "market": "cards_spreads",
+          "side": "home",
+          "line": 0.5,
+          "label": "Fulham +0.5 cards",
+          "chance": 0.6097267553288648,
+          "typical_price": 1.56,
+          "long_shot": false
+        },
+        {
+          "market": "cards_spreads",
+          "side": "away",
+          "line": -0.5,
+          "label": "Brentford −0.5 cards",
+          "chance": 0.39027324467113517,
+          "typical_price": 2.32,
+          "long_shot": false
+        }
+      ],
+      "spix_leans": false
+    },
+    {
+      "market": "home_cards",
+      "suggestion": {
+        "market": "home_cards",
+        "side": "under",
+        "line": 2.5,
+        "label": "Fulham under 2.5 cards",
+        "chance": 0.6360235016480559,
+        "typical_price": 1.5,
+        "long_shot": false
+      },
+      "options": [
+        {
+          "market": "home_cards",
+          "side": "over",
+          "line": 1.5,
+          "label": "Fulham over 1.5 cards",
+          "chance": 0.6183283705883484,
+          "typical_price": 1.54,
+          "long_shot": false
+        },
+        {
+          "market": "home_cards",
+          "side": "under",
+          "line": 1.5,
+          "label": "Fulham under 1.5 cards",
+          "chance": 0.38167162941165145,
+          "typical_price": 2.38,
+          "long_shot": false
+        },
+        {
+          "market": "home_cards",
+          "side": "over",
+          "line": 2.5,
+          "label": "Fulham over 2.5 cards",
+          "chance": 0.3639764983519441,
+          "typical_price": 2.48,
+          "long_shot": false
+        },
+        {
+          "market": "home_cards",
+          "side": "under",
+          "line": 2.5,
+          "label": "Fulham under 2.5 cards",
+          "chance": 0.6360235016480559,
+          "typical_price": 1.5,
+          "long_shot": false
+        }
+      ],
+      "spix_leans": false
+    },
+    {
+      "market": "away_cards",
+      "suggestion": {
+        "market": "away_cards",
+        "side": "over",
+        "line": 1.5,
+        "label": "Brentford over 1.5 cards",
+        "chance": 0.6368515225850828,
+        "typical_price": 1.5,
+        "long_shot": false
+      },
+      "options": [
+        {
+          "market": "away_cards",
+          "side": "over",
+          "line": 1.5,
+          "label": "Brentford over 1.5 cards",
+          "chance": 0.6368515225850828,
+          "typical_price": 1.5,
+          "long_shot": false
+        },
+        {
+          "market": "away_cards",
+          "side": "under",
+          "line": 1.5,
+          "label": "Brentford under 1.5 cards",
+          "chance": 0.36314847741491707,
+          "typical_price": 2.49,
+          "long_shot": false
+        },
+        {
+          "market": "away_cards",
+          "side": "over",
+          "line": 2.5,
+          "label": "Brentford over 2.5 cards",
+          "chance": 0.37223893539092845,
+          "typical_price": 2.42,
+          "long_shot": false
+        },
+        {
+          "market": "away_cards",
+          "side": "under",
+          "line": 2.5,
+          "label": "Brentford under 2.5 cards",
+          "chance": 0.6277610646090714,
+          "typical_price": 1.52,
+          "long_shot": false
+        }
+      ],
+      "spix_leans": false
+    }
+  ]
+}

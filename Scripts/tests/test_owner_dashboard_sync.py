@@ -265,5 +265,10 @@ def test_new_market_picks_grade_or_wait():
     outcome, reason = sync._outcome({"market": "h1_goals", "side": "over", "line": 0.5}, match)
     assert outcome is None and reason
     assert sync._outcome({"market": "cards", "side": "over", "line": 4.5}, match)[0] is None
+    for market, side, line in (("cards_spreads", "home", -0.5), ("home_cards", "over", 1.5),
+                               ("away_cards", "under", 2.5), ("highest_half", "first", None),
+                               ("h1_btts", "yes", None), ("h2_away_goals", "over", 0.5)):  # the last 3 retired 21 Dec
+        outcome, reason = sync._outcome({"market": market, "side": side, "line": line}, match)
+        assert outcome is None and reason, market
     assert all(name in report.MARKETS for name in new_markets.MARKETS)
     assert report.MARKETS["h1_goals"] == "Goals in the first half"

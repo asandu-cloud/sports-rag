@@ -46,10 +46,11 @@ def body(slug, markets):
 
 def test_market_map_covers_every_new_market_bet():
     reached = set(oh.MARKETS.values())
-    assert new_markets.BET_IDS | {1, 4, 5, 8, 45} <= reached
+    # the card handicap and team cards (81–83, 21 Dec) are not in OddsPapi: their history is the price table's
+    assert (new_markets.BET_IDS - {81, 82, 83}) | {1, 4, 5, 8, 45} <= reached
     assert oh.MARKETS[("totals-bookings", "fulltime")] == 80
-    assert oh.MARKETS[("teamtotals-team2", "p2")] == 108
-    assert oh.MARKETS[("spreads", "p1")] == 19
+    # the owner's list of 21 Dec: the 8 markets that left are no longer fetched into the file
+    assert not {105, 106, 107, 108, 11, 19, 34, 35} & set(oh.MARKETS.values())
     assert ("drawnobet", "fulltime") not in oh.MARKETS
 
 
@@ -69,16 +70,15 @@ def test_spreads_stored_as_api_football_does():
     assert rows == {("Home", -1.5, 2.10), ("Away", -1.5, 1.75)}  # API-Football's "Away -1.5": away gets +1.5
 
 
-def test_double_chance_and_highest_half_selections():
+def test_double_chance_selections_and_the_highest_half_no_longer_read():
     cat = oh.catalogue(CATALOGUE)
     bodies = {"pinnacle": body("pinnacle", {
         101902: {101902: [entry(10, 1.30)], 101903: [entry(10, 1.33)], 101904: [entry(10, 2.40)]},
         102041: {102041: [entry(10, 3.10)], 102042: [entry(10, 3.40)], 102043: [entry(10, 2.05)]}})}
     found = {(r[1], r[2], r[3]) for r in oh.rows(bodies, cat, KICKOFF)}
-    assert found == {(12, "Home/Draw", None), (12, "Home/Away", None), (12, "Draw/Away", None),
-                     (11, "1st Half", None), (11, "Draw", None), (11, "2nd Half", None)}
-    assert {new_markets.side_of(b, s) for b, s, _ in found} == {"home_draw", "home_away", "draw_away", "first",
-                                                                  "equal", "second"}
+    # the highest-scoring half (bet 11) left the list on 21 Dec: OddsPapi's answer for it is no longer kept
+    assert found == {(12, "Home/Draw", None), (12, "Home/Away", None), (12, "Draw/Away", None)}
+    assert {new_markets.side_of(b, s) for b, s, _ in found} == {"home_draw", "home_away", "draw_away"}
 
 
 def test_unknown_market_ignored():
