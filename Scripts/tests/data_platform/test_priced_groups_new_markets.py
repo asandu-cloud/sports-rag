@@ -107,3 +107,28 @@ def test_since_is_the_real_start():
     assert out["evidence"]["since"] == pg.window_start("2026-12-16")  # the card keeps today's window
     before = build([dict(r, date="2027-01-01") for r in make_chances()])  # all after kickoff: none counts
     assert before["picks"] == {}
+
+
+def test_card_pick_says_how_far_back_its_history_reaches():
+    """Team cards are priced from the price table only (from 6 Oct): the pick's ``since`` is its own market's start,
+    not the file's (Review Focus 5)."""
+    swap = {"home_goals": "home_cards", "away_goals": "away_cards"}
+    rows = [dict(r, market=swap[r["market"]], date=(date(2026, 10, 6) + timedelta(days=i // 2)).isoformat())
+            for i, r in enumerate(make_chances())]
+    pick = {**PICK, "market": "home_cards", "label": "T10 over 1.5 cards"}
+    out = build(rows, pick=pick)
+    assert out["picks"][0]["since"] == "2026-10-06"
+    assert build(make_chances())["picks"][0]["since"] == SINCE  # a market the file holds from its start
+
+
+def test_card_handicap_pick_reads_each_team_from_its_own_side():
+    rows, fid = [], 5000
+    for i in range(10):  # T10 at home, giving the line: home -0.5
+        rows.append(chance_row(fid := fid + 1, 270 + i, 10, 300 + i, "cards_spreads", "home", -0.5, 0.48, "won"))
+    for i in range(8):  # T20 away: tonight's home side's bet read from T20's side is the away side +0.5
+        rows.append(chance_row(fid := fid + 1, 290 + i, 500 + i, 20, "cards_spreads", "home", -0.5, 0.50, "lost"))
+    pick = {**PICK, "market": "cards_spreads", "side": "home", "line": -0.5, "label": "T10 −0.5 cards"}
+    found = build(rows, pick=pick)["picks"][0]
+    groups = {g["key"]: g for g in found["groups"]}
+    assert groups["home"]["of"] == 10 and groups["home"]["won"] == 10
+    assert found["since"] == "2026-10-10"

@@ -6469,6 +6469,10 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   Over is decided once it passes the line; its Under and the handicap wait for full time, since a late red can still
   come. Before this fix they would have settled on goals. The owner dashboard no longer crashes on a pick in a retired
   market (it waits with a reason), and the reel grades 81–83 and old retired picks. Suite 4,002 passed; golden unchanged.
+- List change task 4 done: Priced like this works for the card handicap and team cards from the price table, and a
+  card pick says its history starts on 6 Oct (each new-market pick now gives its own market's start, not the file's).
+  The OddsPapi backfill no longer keeps the 8 retired markets; rows it already fetched keep their names in its report.
+  Suite 4,006 passed; golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
