@@ -6462,6 +6462,9 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
     and what came in on Spix's count are within 1–3 points (82: 42.5% said, 41.6% came in; 83: 44.6% and 41.2%). In
     matches with a red, Overs came in about 83% of the time against about 45% said, which any counting rule would
     give, so the data cannot tell the rules apart. Bets 81–83 are therefore graded on Spix's count, as bet 80 is.
+- List change task 2 done: the wide list shows the cards family as total, handicap, home and away, and a match with
+  only home team cards shows that market alone. The goal rules that keep picks winnable together drop the 8 markets.
+  Suite 3,998 passed; golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

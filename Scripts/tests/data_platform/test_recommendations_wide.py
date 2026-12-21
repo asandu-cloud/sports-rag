@@ -93,8 +93,8 @@ def test_likeliest_draws_from_five_with_double_chance():
 
 
 def test_fairest_picks_three_families():
-    rows = ROWS + pair(26, 1.5, 1.95, 1.95) + pair(16, 1.5, 1.98, 1.92) + [
-        row(b, 34, sel, None, p) for b in "AB" for sel, p in (("Yes", 4.6), ("No", 1.27))]
+    rows = ROWS + pair(26, 1.5, 1.95, 1.95) + pair(16, 1.5, 1.98, 1.92) + pair(82, 1.5, 1.85, 1.95) + [
+        row(b, 81, sel, -0.5, p) for b in "AB" for sel, p in (("Home", 1.90), ("Away", 1.90))]
     results = with_switches(all_markets_results() + [priced(rows)], SPIX_NEW_MARKETS="on", SPIX_BEST_BETS="fairest")
     picks = plain(block(results)["most_likely"])
     families = [nm.FAMILY[p["market"]] for p in picks]
@@ -113,13 +113,13 @@ def together(picks):
 
 def test_picks_win_together_across_halves():
     h1_home_win = mk("h1_moneyline", "home", None, 0.52, 1.90)
-    h1_btts_yes = mk("h1_btts", "yes", None, 0.55, 1.80)
+    home_nil = mk("home_goals", "under", 0.5, 0.55, 1.80)
     h1_under_1_5 = mk("h1_goals", "under", 1.5, 0.70, 1.40)
     corners = mk("home_corners", "over", 4.5, 0.52, 1.88)
-    picks = rec.best_bets([h1_under_1_5, h1_btts_yes, h1_home_win, corners], wide=True)
+    picks = rec.best_bets([h1_under_1_5, home_nil, h1_home_win, corners], wide=True)
     assert together(picks) and len(picks) == 3
-    assert not ({id(h1_btts_yes), id(h1_under_1_5)} <= {id(p) for p in picks})
-    assert not rec.can_win_together(h1_btts_yes, h1_under_1_5, halves=True)
+    assert not ({id(home_nil), id(h1_home_win)} <= {id(p) for p in picks})
+    assert not rec.can_win_together(home_nil, h1_home_win, halves=True)  # the home side can't lead the half on 0
     assert rec.can_win_together(h1_home_win, h1_under_1_5, halves=True)
 
 
@@ -145,13 +145,49 @@ def test_first_half_over_half_and_whole_match_under_half_never_paired():
 
 @pytest.mark.parametrize("option, score, expected", [
     (mk("h2_moneyline", "away", None), (2, 0, 0, 1), True),  # the second half alone
-    (mk("highest_half", "second", None), (1, 0, 1, 1), True),
-    (mk("highest_half", "equal", None), (1, 0, 0, 1), True),
-    (mk("h1_spreads", "away", 0.5), (1, 1, 0, 3), True),
-    (mk("h2_away_goals", "over", 0.5), (0, 1, 0, 0), False),
+    (mk("h2_goals", "over", 1.5), (2, 0, 1, 0), False),  # the first half's goals don't count
     (mk("home_goals", "under", 1.5), (1, 0, 1, 0), False),
     (mk("double_chance", "draw_away", None), (1, 0, 0, 1), True),
     (mk("spreads", "home", -1.5), (1, 0, 1, 0), True),
 ])
 def test_wins_halves_settles_each_market(option, score, expected):
     assert rec.wins_halves(option, *score) is expected
+
+
+# The owner's list of 21 Dec (D158): the cards family is total, handicap, home and away; 8 markets left the list.
+CARDS = (pair(82, 1.5, 1.85, 1.95) + pair(83, 1.5, 2.05, 1.75)
+         + [row(b, 81, sel, -0.5, p) for b, (h, a) in {"A": (2.08, 1.72), "B": (2.07, 1.70)}.items()
+            for sel, p in (("Home", h), ("Away", a))])
+GONE = [row(b, bet, sel, line, 1.90) for b in "AB" for bet, sel, line in
+        ((34, "Yes", None), (34, "No", None), (11, "1st Half", None), (11, "2nd Half", None), (11, "Draw", None),
+         (19, "Home", -0.5), (19, "Away", -0.5), (105, "Over", 0.5), (105, "Under", 0.5))]
+
+
+def test_wide_list_carries_the_cards_family_in_order():
+    results = with_switches(all_markets_results() + [priced(ROWS + CARDS + GONE)], SPIX_NEW_MARKETS="on")
+    names = [m["market"] for m in block(results)["markets"]]
+    assert [n for n in names if nm.FAMILY[n] == "cards"] == ["cards", "cards_spreads", "home_cards", "away_cards"]
+    assert not {"h1_btts", "highest_half", "h1_spreads", "h1_home_goals"} & set(names)
+    found = rec.options(results)
+    assert [(o["side"], o["line"]) for o in found["cards_spreads"]] == [("home", -0.5), ("away", 0.5)]
+    assert found["away_cards"][0]["label"] == "Lens over 1.5 cards"
+
+
+def test_home_cards_without_away_cards_shows_what_it_has():
+    results = with_switches(all_markets_results() + [priced(ROWS + pair(82, 1.5, 1.85, 1.95))],
+                            SPIX_NEW_MARKETS="on")
+    names = [m["market"] for m in block(results)["markets"]]
+    assert "home_cards" in names and "away_cards" not in names and "cards_spreads" not in names
+
+
+def test_card_markets_never_clash_with_goals():
+    """Cards are not decided by the scoreline: any cards pick can sit beside any goal pick."""
+    nil_nil = mk("goals", "under", 0.5, 0.08, 9.0)
+    for option in (mk("cards_spreads", "home", -0.5), mk("home_cards", "over", 1.5), mk("away_cards", "under", 2.5)):
+        assert rec.can_win_together(option, nil_nil, halves=True)
+
+
+def test_retired_markets_are_not_goal_markets_any_more():
+    for option in (mk("highest_half", "first", None), mk("h1_btts", "yes", None), mk("h1_spreads", "home", -0.5)):
+        with pytest.raises(ValueError):
+            rec.wins_halves(option, 1, 0, 0, 0)

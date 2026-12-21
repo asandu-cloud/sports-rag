@@ -140,17 +140,13 @@ def wins(option: Mapping[str, Any], home: int, away: int) -> bool:
     raise ValueError(f"not a goal market: {market!r}")
 
 
-_HALF_MARKETS = {"h1_goals": "goals", "h1_home_goals": "home_goals", "h1_away_goals": "away_goals",
-                 "h1_moneyline": "moneyline", "h1_spreads": "spreads", "h1_btts": "btts"}
+_HALF_MARKETS = {"h1_goals": "goals", "h1_moneyline": "moneyline"}  # the owner's list of 21 Dec
 
 
 def wins_halves(option: Mapping[str, Any], h1_home: int, h1_away: int, h2_home: int, h2_away: int) -> bool:
     """Whether an option wins with these first-half and second-half goals (D158): half markets on their own half,
     the rest on the full-time score. Corners and cards are not decided by goals (ValueError)."""
     market = option.get("market")
-    if market == "highest_half":
-        first, second = h1_home + h1_away, h2_home + h2_away
-        return {"first": first > second, "second": second > first, "equal": first == second}[option.get("side")]
     if market in _HALF_MARKETS or market.startswith("h2_") and "h1_" + market[3:] in _HALF_MARKETS:
         half = market[:3]
         home, away = (h1_home, h1_away) if half == "h1_" else (h2_home, h2_away)
