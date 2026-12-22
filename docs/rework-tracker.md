@@ -6500,6 +6500,11 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   picks come in below what they said in most rows (team-counts by 3–8 points, half-split by up to 6; market-split
   within about 2.5). So on these 14 markets no Spix model adds anything to the bookmakers' own chances.
   Report: `Research/new-markets-bench-2026-12-22/report.md`. Nothing changes live.
+- Spec wording fixed (23 Dec, found by the frontend): "Brentford +0.5 cards" wins when Brentford get as many cards as
+  Fulham or more, not "as many or fewer". The cards handicap is graded exactly like goals (market_results and the
+  tracker's rules both); only the sides' meaning differs (−0.5 is the team expected to get more cards), so "reads the
+  other way round" above means that and nothing more. No member-facing text used the slip: the tracker's messages
+  name a leg by its label.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
