@@ -1,0 +1,2209 @@
+{
+ "schema_version": "match-read-card.v2",
+ "id": 1,
+ "fixture": {
+  "event_id": "1557430",
+  "league": "EPL",
+  "home_team": "Everton",
+  "away_team": "Chelsea",
+  "kickoff": "2026-10-17T11:30:00Z"
+ },
+ "stage": "pre_match",
+ "version": 1,
+ "status": "no_bet",
+ "thesis": "No bet.",
+ "briefing": {
+  "summary": null,
+  "bullets": [],
+  "source": null,
+  "model": null
+ },
+ "metrics": {
+  "projected_total_goals": 2.964,
+  "team_goals": {
+   "home": 1.3158,
+   "away": 1.6482
+  },
+  "result_probabilities": {
+   "home": 0.2968,
+   "draw": 0.2565,
+   "away": 0.4467
+  }
+ },
+ "fair_prices": {
+  "version": "fair-prices.v1",
+  "method": "power",
+  "min_books": 2,
+  "min_value": 0.02,
+  "lines": [
+   {
+    "market": "moneyline",
+    "line": null,
+    "book_count": 10,
+    "book_spread": 0.008153396766717225,
+    "outcomes": [
+     {
+      "side": "home",
+      "line": null,
+      "fair_probability": 0.29678440718002547,
+      "fair_odds": 3.3694492561174663,
+      "minimum_odds": 3.44,
+      "spix_probability": 0.3767842138404257
+     },
+     {
+      "side": "draw",
+      "line": null,
+      "fair_probability": 0.2565219201552876,
+      "fair_odds": 3.8983023337523828,
+      "minimum_odds": 3.98,
+      "spix_probability": 0.2839701476088061
+     },
+     {
+      "side": "away",
+      "line": null,
+      "fair_probability": 0.4466936726646868,
+      "fair_odds": 2.2386706174606057,
+      "minimum_odds": 2.29,
+      "spix_probability": 0.3392456385507686
+     }
+    ]
+   },
+   {
+    "market": "goals",
+    "line": 2.5,
+    "book_count": 8,
+    "book_spread": 0.011136212885734298,
+    "outcomes": [
+     {
+      "side": "over",
+      "line": 2.5,
+      "fair_probability": 0.5735400305329355,
+      "fair_odds": 1.7435574620149816,
+      "minimum_odds": 1.78,
+      "spix_probability": 0.5001892924853314
+     },
+     {
+      "side": "under",
+      "line": 2.5,
+      "fair_probability": 0.4264599694670646,
+      "fair_odds": 2.344885971946377,
+      "minimum_odds": 2.4,
+      "spix_probability": 0.49981070751466866
+     }
+    ]
+   },
+   {
+    "market": "btts",
+    "line": null,
+    "book_count": 7,
+    "book_spread": 0.006176884454224596,
+    "outcomes": [
+     {
+      "side": "yes",
+      "line": null,
+      "fair_probability": 0.6138287221594814,
+      "fair_odds": 1.6291189445843264,
+      "minimum_odds": 1.67,
+      "spix_probability": 0.5557551774173737
+     },
+     {
+      "side": "no",
+      "line": null,
+      "fair_probability": 0.38617127784051863,
+      "fair_odds": 2.589524538417331,
+      "minimum_odds": 2.65,
+      "spix_probability": 0.4442448225826263
+     }
+    ]
+   },
+   {
+    "market": "spreads",
+    "line": 0.25,
+    "book_count": 6,
+    "book_spread": 0.007880219641570374,
+    "outcomes": [
+     {
+      "side": "everton",
+      "line": 0.25,
+      "fair_probability": 0.48633276945209175,
+      "fair_odds": 2.0562052627599243,
+      "minimum_odds": 2.1,
+      "spix_probability": 0.6046156911803741
+     },
+     {
+      "side": "chelsea",
+      "line": -0.25,
+      "fair_probability": 0.5136672305479082,
+      "fair_odds": 1.9467856630319598,
+      "minimum_odds": 1.99,
+      "spix_probability": 0.395384308819626
+     }
+    ]
+   },
+   {
+    "market": "corners",
+    "line": 10.5,
+    "book_count": 5,
+    "book_spread": 0.005141529760724128,
+    "outcomes": [
+     {
+      "side": "over",
+      "line": 10.5,
+      "fair_probability": 0.4363183843733254,
+      "fair_odds": 2.291904342825889,
+      "minimum_odds": 2.34,
+      "spix_probability": 0.4695147617744825
+     },
+     {
+      "side": "under",
+      "line": 10.5,
+      "fair_probability": 0.5636816156266746,
+      "fair_odds": 1.7740511172929547,
+      "minimum_odds": 1.81,
+      "spix_probability": 0.5304852382255176
+     }
+    ]
+   }
+  ]
+ },
+ "recommendations": {
+  "version": "recommendations.v1",
+  "prices_as_of": "2026-10-17T12:00:00Z",
+  "most_likely": [
+   {
+    "market": "corners",
+    "side": "over",
+    "line": 8.5,
+    "label": "Over 8.5 corners",
+    "chance": 0.6934679585555694,
+    "typical_price": 1.36,
+    "long_shot": false,
+    "why": "Spix expects about 10.2 corners."
+   },
+   {
+    "market": "double_chance",
+    "side": "draw_away",
+    "line": null,
+    "label": "Chelsea or draw",
+    "chance": 0.6787452571166175,
+    "typical_price": 1.4,
+    "long_shot": false,
+    "why": "Spix expects Everton about 1.3 goals and Chelsea about 1.6."
+   },
+   {
+    "market": "goals",
+    "side": "under",
+    "line": 3.5,
+    "label": "Under 3.5 goals",
+    "chance": 0.6623270818217456,
+    "typical_price": 1.45,
+    "long_shot": false,
+    "why": "Spix expects about 3.0 goals.",
+    "evidence": {
+     "verdict": "In line with the price.",
+     "detail": "Similar matches averaged 2.3 to 3.3 goals. Under 4.5 goals is safer but pays only 1.16.",
+     "groups": [
+      {
+       "key": "home",
+       "team": "Everton",
+       "won": 7,
+       "of": 12,
+       "expected": 8.0,
+       "state": "in_line",
+       "chance_from": 0.65,
+       "chance_to": 0.68,
+       "means": "the match had 3 or fewer goals",
+       "matches": [
+        {
+         "date": "2026-05-24",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Tottenham",
+         "away": "Everton",
+         "home_goals": 1,
+         "away_goals": 0,
+         "corners": 8,
+         "venue": "A",
+         "chance": 0.683,
+         "won": true
+        },
+        {
+         "date": "2026-02-28",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Everton",
+         "home_goals": 2,
+         "away_goals": 3,
+         "corners": 9,
+         "venue": "A",
+         "chance": 0.68,
+         "won": false
+        },
+        {
+         "date": "2026-02-23",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Man United",
+         "home_goals": 0,
+         "away_goals": 1,
+         "corners": 11,
+         "venue": "H",
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2025-10-18",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Man City",
+         "away": "Everton",
+         "home_goals": 2,
+         "away_goals": 0,
+         "corners": 14,
+         "venue": "A",
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-04-02",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Liverpool",
+         "away": "Everton",
+         "home_goals": 1,
+         "away_goals": 0,
+         "corners": 16,
+         "venue": "A",
+         "chance": 0.682,
+         "won": true
+        },
+        {
+         "date": "2025-02-12",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Liverpool",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 5,
+         "venue": "H",
+         "chance": 0.662,
+         "won": false
+        },
+        {
+         "date": "2025-01-19",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Tottenham",
+         "home_goals": 3,
+         "away_goals": 2,
+         "corners": 11,
+         "venue": "H",
+         "chance": 0.663,
+         "won": false
+        },
+        {
+         "date": "2024-12-22",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Chelsea",
+         "home_goals": 0,
+         "away_goals": 0,
+         "corners": 7,
+         "venue": "H",
+         "chance": 0.647,
+         "won": true
+        },
+        {
+         "date": "2024-12-14",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Arsenal",
+         "away": "Everton",
+         "home_goals": 0,
+         "away_goals": 0,
+         "corners": 10,
+         "venue": "A",
+         "chance": 0.648,
+         "won": true
+        },
+        {
+         "date": "2024-12-01",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Man United",
+         "away": "Everton",
+         "home_goals": 4,
+         "away_goals": 0,
+         "corners": 4,
+         "venue": "A",
+         "chance": 0.677,
+         "won": false
+        },
+        {
+         "date": "2024-10-05",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Newcastle",
+         "home_goals": 0,
+         "away_goals": 0,
+         "corners": 10,
+         "venue": "H",
+         "chance": 0.659,
+         "won": true
+        },
+        {
+         "date": "2024-09-14",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Aston Villa",
+         "away": "Everton",
+         "home_goals": 3,
+         "away_goals": 2,
+         "corners": 8,
+         "venue": "A",
+         "chance": 0.65,
+         "won": false
+        }
+       ]
+      },
+      {
+       "key": "away",
+       "team": "Chelsea",
+       "won": 7,
+       "of": 12,
+       "expected": 8.0,
+       "state": "in_line",
+       "chance_from": 0.66,
+       "chance_to": 0.67,
+       "means": "the match had 3 or fewer goals",
+       "matches": [
+        {
+         "date": "2026-05-19",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Tottenham",
+         "home_goals": 2,
+         "away_goals": 1,
+         "corners": 7,
+         "venue": "H",
+         "chance": 0.667,
+         "won": true
+        },
+        {
+         "date": "2026-05-04",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Nott'm Forest",
+         "home_goals": 1,
+         "away_goals": 3,
+         "corners": 11,
+         "venue": "H",
+         "chance": 0.66,
+         "won": false
+        },
+        {
+         "date": "2026-03-04",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Aston Villa",
+         "away": "Chelsea",
+         "home_goals": 1,
+         "away_goals": 4,
+         "corners": 11,
+         "venue": "A",
+         "chance": 0.66,
+         "won": false
+        },
+        {
+         "date": "2026-03-01",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Arsenal",
+         "away": "Chelsea",
+         "home_goals": 2,
+         "away_goals": 1,
+         "corners": 15,
+         "venue": "A",
+         "chance": 0.671,
+         "won": true
+        },
+        {
+         "date": "2026-02-07",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Wolves",
+         "away": "Chelsea",
+         "home_goals": 1,
+         "away_goals": 3,
+         "corners": 7,
+         "venue": "A",
+         "chance": 0.663,
+         "won": false
+        },
+        {
+         "date": "2025-12-27",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Aston Villa",
+         "home_goals": 1,
+         "away_goals": 2,
+         "corners": 13,
+         "venue": "H",
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2025-12-20",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Chelsea",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 10,
+         "venue": "A",
+         "chance": 0.657,
+         "won": false
+        },
+        {
+         "date": "2025-10-25",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Sunderland",
+         "home_goals": 1,
+         "away_goals": 2,
+         "corners": 10,
+         "venue": "H",
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-10-18",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Nott'm Forest",
+         "away": "Chelsea",
+         "home_goals": 0,
+         "away_goals": 3,
+         "corners": 7,
+         "venue": "A",
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2025-09-13",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Brentford",
+         "away": "Chelsea",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 11,
+         "venue": "A",
+         "chance": 0.668,
+         "won": false
+        },
+        {
+         "date": "2025-08-30",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Fulham",
+         "home_goals": 2,
+         "away_goals": 0,
+         "corners": 10,
+         "venue": "H",
+         "chance": 0.656,
+         "won": true
+        },
+        {
+         "date": "2024-11-10",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Arsenal",
+         "home_goals": 1,
+         "away_goals": 1,
+         "corners": 7,
+         "venue": "H",
+         "chance": 0.668,
+         "won": true
+        }
+       ]
+      },
+      {
+       "key": "league",
+       "team": null,
+       "won": 26,
+       "of": 40,
+       "expected": 26.5,
+       "state": "in_line",
+       "chance_from": 0.66,
+       "chance_to": 0.67,
+       "means": "the match had 3 or fewer goals",
+       "matches": [
+        {
+         "date": "2026-05-17",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Wolves",
+         "away": "Fulham",
+         "home_goals": 1,
+         "away_goals": 1,
+         "corners": 9,
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2026-05-15",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Aston Villa",
+         "away": "Liverpool",
+         "home_goals": 4,
+         "away_goals": 2,
+         "corners": 13,
+         "chance": 0.666,
+         "won": false
+        },
+        {
+         "date": "2026-05-04",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Nott'm Forest",
+         "home_goals": 1,
+         "away_goals": 3,
+         "corners": 11,
+         "chance": 0.66,
+         "won": false
+        },
+        {
+         "date": "2026-05-03",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Aston Villa",
+         "away": "Tottenham",
+         "home_goals": 1,
+         "away_goals": 2,
+         "corners": 10,
+         "chance": 0.666,
+         "won": true
+        },
+        {
+         "date": "2026-05-02",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Brighton",
+         "home_goals": 3,
+         "away_goals": 1,
+         "corners": 12,
+         "chance": 0.663,
+         "won": false
+        },
+        {
+         "date": "2026-04-13",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Man United",
+         "away": "Leeds",
+         "home_goals": 1,
+         "away_goals": 2,
+         "corners": 15,
+         "chance": 0.666,
+         "won": true
+        },
+        {
+         "date": "2026-03-21",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Brighton",
+         "away": "Liverpool",
+         "home_goals": 2,
+         "away_goals": 1,
+         "corners": 12,
+         "chance": 0.665,
+         "won": true
+        },
+        {
+         "date": "2026-03-16",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Brentford",
+         "away": "Wolves",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 6,
+         "chance": 0.665,
+         "won": false
+        },
+        {
+         "date": "2026-03-14",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Burnley",
+         "away": "Bournemouth",
+         "home_goals": 0,
+         "away_goals": 0,
+         "corners": 13,
+         "chance": 0.665,
+         "won": true
+        },
+        {
+         "date": "2026-03-04",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Aston Villa",
+         "away": "Chelsea",
+         "home_goals": 1,
+         "away_goals": 4,
+         "corners": 11,
+         "chance": 0.66,
+         "won": false
+        },
+        {
+         "date": "2026-02-23",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Man United",
+         "home_goals": 0,
+         "away_goals": 1,
+         "corners": 11,
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2026-02-22",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Nott'm Forest",
+         "away": "Liverpool",
+         "home_goals": 0,
+         "away_goals": 1,
+         "corners": 9,
+         "chance": 0.662,
+         "won": true
+        },
+        {
+         "date": "2026-02-18",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Wolves",
+         "away": "Arsenal",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 4,
+         "chance": 0.665,
+         "won": false
+        },
+        {
+         "date": "2026-02-07",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Wolves",
+         "away": "Chelsea",
+         "home_goals": 1,
+         "away_goals": 3,
+         "corners": 7,
+         "chance": 0.663,
+         "won": false
+        },
+        {
+         "date": "2026-02-07",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Brentford",
+         "home_goals": 2,
+         "away_goals": 3,
+         "corners": 12,
+         "chance": 0.664,
+         "won": false
+        },
+        {
+         "date": "2026-02-07",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Arsenal",
+         "away": "Sunderland",
+         "home_goals": 3,
+         "away_goals": 0,
+         "corners": 7,
+         "chance": 0.666,
+         "won": true
+        },
+        {
+         "date": "2025-12-27",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Aston Villa",
+         "home_goals": 1,
+         "away_goals": 2,
+         "corners": 13,
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2025-12-20",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Bournemouth",
+         "away": "Burnley",
+         "home_goals": 1,
+         "away_goals": 1,
+         "corners": 8,
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-12-08",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Wolves",
+         "away": "Man United",
+         "home_goals": 1,
+         "away_goals": 4,
+         "corners": 10,
+         "chance": 0.659,
+         "won": false
+        },
+        {
+         "date": "2025-11-22",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Man City",
+         "home_goals": 2,
+         "away_goals": 1,
+         "corners": 14,
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-11-22",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Brighton",
+         "away": "Brentford",
+         "home_goals": 2,
+         "away_goals": 1,
+         "corners": 11,
+         "chance": 0.665,
+         "won": true
+        },
+        {
+         "date": "2025-10-25",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Chelsea",
+         "away": "Sunderland",
+         "home_goals": 1,
+         "away_goals": 2,
+         "corners": 10,
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-10-18",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Man City",
+         "away": "Everton",
+         "home_goals": 2,
+         "away_goals": 0,
+         "corners": 14,
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-10-18",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Nott'm Forest",
+         "away": "Chelsea",
+         "home_goals": 0,
+         "away_goals": 3,
+         "corners": 7,
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2025-10-05",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Nott'm Forest",
+         "home_goals": 2,
+         "away_goals": 0,
+         "corners": 9,
+         "chance": 0.665,
+         "won": true
+        },
+        {
+         "date": "2025-09-27",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Tottenham",
+         "away": "Wolves",
+         "home_goals": 1,
+         "away_goals": 1,
+         "corners": 19,
+         "chance": 0.66,
+         "won": true
+        },
+        {
+         "date": "2025-09-13",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Bournemouth",
+         "away": "Brighton",
+         "home_goals": 2,
+         "away_goals": 1,
+         "corners": 8,
+         "chance": 0.663,
+         "won": true
+        },
+        {
+         "date": "2025-09-13",
+         "season": "2025/26",
+         "competition": "EPL",
+         "home": "Arsenal",
+         "away": "Nott'm Forest",
+         "home_goals": 3,
+         "away_goals": 0,
+         "corners": 12,
+         "chance": 0.665,
+         "won": true
+        },
+        {
+         "date": "2025-04-16",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Newcastle",
+         "away": "Crystal Palace",
+         "home_goals": 5,
+         "away_goals": 0,
+         "corners": 9,
+         "chance": 0.66,
+         "won": false
+        },
+        {
+         "date": "2025-03-10",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "West Ham",
+         "away": "Newcastle",
+         "home_goals": 0,
+         "away_goals": 1,
+         "corners": 7,
+         "chance": 0.662,
+         "won": true
+        },
+        {
+         "date": "2025-02-27",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "West Ham",
+         "away": "Leicester",
+         "home_goals": 2,
+         "away_goals": 0,
+         "corners": 6,
+         "chance": 0.664,
+         "won": true
+        },
+        {
+         "date": "2025-02-15",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Leicester",
+         "away": "Arsenal",
+         "home_goals": 0,
+         "away_goals": 2,
+         "corners": 10,
+         "chance": 0.662,
+         "won": true
+        },
+        {
+         "date": "2025-02-12",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Liverpool",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 5,
+         "chance": 0.662,
+         "won": false
+        },
+        {
+         "date": "2025-02-01",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Wolves",
+         "away": "Aston Villa",
+         "home_goals": 2,
+         "away_goals": 0,
+         "corners": 13,
+         "chance": 0.666,
+         "won": true
+        },
+        {
+         "date": "2025-01-19",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Tottenham",
+         "home_goals": 3,
+         "away_goals": 2,
+         "corners": 11,
+         "chance": 0.663,
+         "won": false
+        },
+        {
+         "date": "2025-01-05",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Fulham",
+         "away": "Ipswich",
+         "home_goals": 2,
+         "away_goals": 2,
+         "corners": 11,
+         "chance": 0.663,
+         "won": false
+        },
+        {
+         "date": "2024-11-30",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "West Ham",
+         "away": "Arsenal",
+         "home_goals": 2,
+         "away_goals": 5,
+         "corners": 12,
+         "chance": 0.659,
+         "won": false
+        },
+        {
+         "date": "2024-11-02",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Ipswich",
+         "away": "Leicester",
+         "home_goals": 1,
+         "away_goals": 1,
+         "corners": 10,
+         "chance": 0.665,
+         "won": true
+        },
+        {
+         "date": "2024-10-05",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Everton",
+         "away": "Newcastle",
+         "home_goals": 0,
+         "away_goals": 0,
+         "corners": 10,
+         "chance": 0.659,
+         "won": true
+        },
+        {
+         "date": "2024-10-05",
+         "season": "2024/25",
+         "competition": "EPL",
+         "home": "Leicester",
+         "away": "Bournemouth",
+         "home_goals": 1,
+         "away_goals": 0,
+         "corners": 9,
+         "chance": 0.658,
+         "won": true
+        }
+       ]
+      }
+     ],
+     "combined": {
+      "won": 34,
+      "of": 53,
+      "expected": 35.2,
+      "z": -0.34,
+      "state": "in_line"
+     }
+    }
+   }
+  ],
+  "value": [],
+  "markets": [
+   {
+    "market": "moneyline",
+    "suggestion": null,
+    "options": [
+     {
+      "market": "moneyline",
+      "side": "home",
+      "line": null,
+      "label": "Everton to win",
+      "chance": 0.29678440718002547,
+      "typical_price": 3.18,
+      "long_shot": false
+     },
+     {
+      "market": "moneyline",
+      "side": "draw",
+      "line": null,
+      "label": "Draw",
+      "chance": 0.2565219201552876,
+      "typical_price": 3.7,
+      "long_shot": false
+     },
+     {
+      "market": "moneyline",
+      "side": "away",
+      "line": null,
+      "label": "Chelsea to win",
+      "chance": 0.4466936726646868,
+      "typical_price": 2.16,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": true
+   },
+   {
+    "market": "double_chance",
+    "suggestion": {
+     "market": "double_chance",
+     "side": "draw_away",
+     "line": null,
+     "label": "Chelsea or draw",
+     "chance": 0.6787452571166175,
+     "typical_price": 1.4,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "double_chance",
+      "side": "home_draw",
+      "line": null,
+      "label": "Everton or draw",
+      "chance": 0.5719752537976434,
+      "typical_price": 1.63,
+      "long_shot": false
+     },
+     {
+      "market": "double_chance",
+      "side": "home_away",
+      "line": null,
+      "label": "Everton or Chelsea",
+      "chance": 0.747682484261614,
+      "typical_price": 1.29,
+      "long_shot": false
+     },
+     {
+      "market": "double_chance",
+      "side": "draw_away",
+      "line": null,
+      "label": "Chelsea or draw",
+      "chance": 0.6787452571166175,
+      "typical_price": 1.4,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "goals",
+    "suggestion": {
+     "market": "goals",
+     "side": "under",
+     "line": 3.5,
+     "label": "Under 3.5 goals",
+     "chance": 0.6623270818217456,
+     "typical_price": 1.45,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 0.5,
+      "label": "Over 0.5 goals",
+      "chance": 0.9741762003596971,
+      "typical_price": 1.02,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 0.5,
+      "label": "Under 0.5 goals",
+      "chance": 0.025823799640303027,
+      "typical_price": 14.0,
+      "long_shot": true
+     },
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 1.5,
+      "label": "Over 1.5 goals",
+      "chance": 0.8245216405861796,
+      "typical_price": 1.18,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 1.5,
+      "label": "Under 1.5 goals",
+      "chance": 0.17547835941382045,
+      "typical_price": 4.35,
+      "long_shot": true
+     },
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 2.5,
+      "label": "Over 2.5 goals",
+      "chance": 0.5735400305329355,
+      "typical_price": 1.67,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 2.5,
+      "label": "Under 2.5 goals",
+      "chance": 0.4264599694670646,
+      "typical_price": 2.23,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 3.5,
+      "label": "Over 3.5 goals",
+      "chance": 0.3376729181782544,
+      "typical_price": 2.62,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 3.5,
+      "label": "Under 3.5 goals",
+      "chance": 0.6623270818217456,
+      "typical_price": 1.45,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 4.5,
+      "label": "Over 4.5 goals",
+      "chance": 0.1538896470088782,
+      "typical_price": 4.7,
+      "long_shot": true
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 4.5,
+      "label": "Under 4.5 goals",
+      "chance": 0.8461103529911218,
+      "typical_price": 1.16,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 5.5,
+      "label": "Over 5.5 goals",
+      "chance": 0.058949835909849715,
+      "typical_price": 9.3,
+      "long_shot": true
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 5.5,
+      "label": "Under 5.5 goals",
+      "chance": 0.9410501640901503,
+      "typical_price": 1.05,
+      "long_shot": false
+     },
+     {
+      "market": "goals",
+      "side": "over",
+      "line": 6.5,
+      "label": "Over 6.5 goals",
+      "chance": 0.02460781878518861,
+      "typical_price": 19.0,
+      "long_shot": true
+     },
+     {
+      "market": "goals",
+      "side": "under",
+      "line": 6.5,
+      "label": "Under 6.5 goals",
+      "chance": 0.9753921812148114,
+      "typical_price": 1.02,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": true
+   },
+   {
+    "market": "btts",
+    "suggestion": {
+     "market": "btts",
+     "side": "yes",
+     "line": null,
+     "label": "Both teams to score",
+     "chance": 0.6138287221594814,
+     "typical_price": 1.55,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "btts",
+      "side": "yes",
+      "line": null,
+      "label": "Both teams to score",
+      "chance": 0.6138287221594814,
+      "typical_price": 1.55,
+      "long_shot": false
+     },
+     {
+      "market": "btts",
+      "side": "no",
+      "line": null,
+      "label": "Not both teams to score",
+      "chance": 0.38617127784051863,
+      "typical_price": 2.32,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": true
+   },
+   {
+    "market": "spreads",
+    "suggestion": null,
+    "options": [
+     {
+      "market": "spreads",
+      "side": "home",
+      "line": -1.5,
+      "label": "Everton −1.5",
+      "chance": 0.11198089061020139,
+      "typical_price": 6.45,
+      "long_shot": true
+     },
+     {
+      "market": "spreads",
+      "side": "away",
+      "line": 1.5,
+      "label": "Chelsea +1.5",
+      "chance": 0.8880191093897986,
+      "typical_price": 1.11,
+      "long_shot": false
+     },
+     {
+      "market": "spreads",
+      "side": "home",
+      "line": 1.5,
+      "label": "Everton +1.5",
+      "chance": 0.8000378306637521,
+      "typical_price": 1.21,
+      "long_shot": false
+     },
+     {
+      "market": "spreads",
+      "side": "away",
+      "line": -1.5,
+      "label": "Chelsea −1.5",
+      "chance": 0.19996216933624789,
+      "typical_price": 3.84,
+      "long_shot": true
+     }
+    ],
+    "spix_leans": true
+   },
+   {
+    "market": "corners",
+    "suggestion": {
+     "market": "corners",
+     "side": "over",
+     "line": 8.5,
+     "label": "Over 8.5 corners",
+     "chance": 0.6934679585555694,
+     "typical_price": 1.36,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 6.5,
+      "label": "Over 6.5 corners",
+      "chance": 0.92108610691893,
+      "typical_price": 1.06,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 6.5,
+      "label": "Under 6.5 corners",
+      "chance": 0.07891389308106991,
+      "typical_price": 6.05,
+      "long_shot": true
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 7.5,
+      "label": "Over 7.5 corners",
+      "chance": 0.8211320903435801,
+      "typical_price": 1.17,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 7.5,
+      "label": "Under 7.5 corners",
+      "chance": 0.17886790965641977,
+      "typical_price": 3.94,
+      "long_shot": true
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 8.5,
+      "label": "Over 8.5 corners",
+      "chance": 0.6934679585555694,
+      "typical_price": 1.36,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 8.5,
+      "label": "Under 8.5 corners",
+      "chance": 0.3065320414444306,
+      "typical_price": 2.7,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 9.5,
+      "label": "Over 9.5 corners",
+      "chance": 0.5621030430723766,
+      "typical_price": 1.66,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 9.5,
+      "label": "Under 9.5 corners",
+      "chance": 0.43789695692762337,
+      "typical_price": 2.08,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 10.5,
+      "label": "Over 10.5 corners",
+      "chance": 0.4363183843733254,
+      "typical_price": 2.11,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 10.5,
+      "label": "Under 10.5 corners",
+      "chance": 0.5636816156266746,
+      "typical_price": 1.67,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 11.5,
+      "label": "Over 11.5 corners",
+      "chance": 0.3073149897219862,
+      "typical_price": 2.75,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 11.5,
+      "label": "Under 11.5 corners",
+      "chance": 0.6926850102780138,
+      "typical_price": 1.37,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 12.5,
+      "label": "Over 12.5 corners",
+      "chance": 0.20011209997636129,
+      "typical_price": 3.72,
+      "long_shot": true
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 12.5,
+      "label": "Under 12.5 corners",
+      "chance": 0.7998879000236386,
+      "typical_price": 1.2,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 13.5,
+      "label": "Over 13.5 corners",
+      "chance": 0.1088594943509913,
+      "typical_price": 5.25,
+      "long_shot": true
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 13.5,
+      "label": "Under 13.5 corners",
+      "chance": 0.8911405056490088,
+      "typical_price": 1.09,
+      "long_shot": false
+     },
+     {
+      "market": "corners",
+      "side": "over",
+      "line": 14.5,
+      "label": "Over 14.5 corners",
+      "chance": 0.044821541085771084,
+      "typical_price": 7.4,
+      "long_shot": true
+     },
+     {
+      "market": "corners",
+      "side": "under",
+      "line": 14.5,
+      "label": "Under 14.5 corners",
+      "chance": 0.955178458914229,
+      "typical_price": 1.03,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": true
+   },
+   {
+    "market": "home_goals",
+    "suggestion": {
+     "market": "home_goals",
+     "side": "under",
+     "line": 1.5,
+     "label": "Everton under 1.5 goals",
+     "chance": 0.5905985977697038,
+     "typical_price": 1.62,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "home_goals",
+      "side": "over",
+      "line": 0.5,
+      "label": "Everton over 0.5 goals",
+      "chance": 0.7765014011004644,
+      "typical_price": 1.25,
+      "long_shot": false
+     },
+     {
+      "market": "home_goals",
+      "side": "under",
+      "line": 0.5,
+      "label": "Everton under 0.5 goals",
+      "chance": 0.22349859889953563,
+      "typical_price": 3.72,
+      "long_shot": true
+     },
+     {
+      "market": "home_goals",
+      "side": "over",
+      "line": 1.5,
+      "label": "Everton over 1.5 goals",
+      "chance": 0.40940140223029614,
+      "typical_price": 2.29,
+      "long_shot": false
+     },
+     {
+      "market": "home_goals",
+      "side": "under",
+      "line": 1.5,
+      "label": "Everton under 1.5 goals",
+      "chance": 0.5905985977697038,
+      "typical_price": 1.62,
+      "long_shot": false
+     },
+     {
+      "market": "home_goals",
+      "side": "over",
+      "line": 2.5,
+      "label": "Everton over 2.5 goals",
+      "chance": 0.1403649636443941,
+      "typical_price": 5.18,
+      "long_shot": true
+     },
+     {
+      "market": "home_goals",
+      "side": "under",
+      "line": 2.5,
+      "label": "Everton under 2.5 goals",
+      "chance": 0.8596350363556059,
+      "typical_price": 1.14,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "away_goals",
+    "suggestion": {
+     "market": "away_goals",
+     "side": "under",
+     "line": 1.5,
+     "label": "Chelsea under 1.5 goals",
+     "chance": 0.5151383568949411,
+     "typical_price": 1.83,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "away_goals",
+      "side": "over",
+      "line": 0.5,
+      "label": "Chelsea over 0.5 goals",
+      "chance": 0.8307491058037557,
+      "typical_price": 1.17,
+      "long_shot": false
+     },
+     {
+      "market": "away_goals",
+      "side": "under",
+      "line": 0.5,
+      "label": "Chelsea under 0.5 goals",
+      "chance": 0.16925089419624434,
+      "typical_price": 4.5,
+      "long_shot": true
+     },
+     {
+      "market": "away_goals",
+      "side": "over",
+      "line": 1.5,
+      "label": "Chelsea over 1.5 goals",
+      "chance": 0.4848616431050588,
+      "typical_price": 1.93,
+      "long_shot": false
+     },
+     {
+      "market": "away_goals",
+      "side": "under",
+      "line": 1.5,
+      "label": "Chelsea under 1.5 goals",
+      "chance": 0.5151383568949411,
+      "typical_price": 1.83,
+      "long_shot": false
+     },
+     {
+      "market": "away_goals",
+      "side": "over",
+      "line": 2.5,
+      "label": "Chelsea over 2.5 goals",
+      "chance": 0.20994792522489836,
+      "typical_price": 4.09,
+      "long_shot": true
+     },
+     {
+      "market": "away_goals",
+      "side": "under",
+      "line": 2.5,
+      "label": "Chelsea under 2.5 goals",
+      "chance": 0.7900520747751018,
+      "typical_price": 1.23,
+      "long_shot": false
+     },
+     {
+      "market": "away_goals",
+      "side": "over",
+      "line": 3.5,
+      "label": "Chelsea over 3.5 goals",
+      "chance": 0.030290948379956606,
+      "typical_price": 10.0,
+      "long_shot": true
+     },
+     {
+      "market": "away_goals",
+      "side": "under",
+      "line": 3.5,
+      "label": "Chelsea under 3.5 goals",
+      "chance": 0.9697090516200434,
+      "typical_price": 1.02,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "h1_goals",
+    "suggestion": {
+     "market": "h1_goals",
+     "side": "over",
+     "line": 0.5,
+     "label": "Over 0.5 goals in the first half",
+     "chance": 0.7456457308066703,
+     "typical_price": 1.3,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "h1_goals",
+      "side": "over",
+      "line": 0.5,
+      "label": "Over 0.5 goals in the first half",
+      "chance": 0.7456457308066703,
+      "typical_price": 1.3,
+      "long_shot": false
+     },
+     {
+      "market": "h1_goals",
+      "side": "under",
+      "line": 0.5,
+      "label": "Under 0.5 goals in the first half",
+      "chance": 0.2543542691933298,
+      "typical_price": 3.42,
+      "long_shot": false
+     },
+     {
+      "market": "h1_goals",
+      "side": "over",
+      "line": 1.5,
+      "label": "Over 1.5 goals in the first half",
+      "chance": 0.3822977787593794,
+      "typical_price": 2.4,
+      "long_shot": false
+     },
+     {
+      "market": "h1_goals",
+      "side": "under",
+      "line": 1.5,
+      "label": "Under 1.5 goals in the first half",
+      "chance": 0.6177022212406206,
+      "typical_price": 1.55,
+      "long_shot": false
+     },
+     {
+      "market": "h1_goals",
+      "side": "over",
+      "line": 2.5,
+      "label": "Over 2.5 goals in the first half",
+      "chance": 0.11918327517930974,
+      "typical_price": 6.0,
+      "long_shot": true
+     },
+     {
+      "market": "h1_goals",
+      "side": "under",
+      "line": 2.5,
+      "label": "Under 2.5 goals in the first half",
+      "chance": 0.8808167248206902,
+      "typical_price": 1.11,
+      "long_shot": false
+     },
+     {
+      "market": "h1_goals",
+      "side": "over",
+      "line": 3.5,
+      "label": "Over 3.5 goals in the first half",
+      "chance": 0.03053714901589169,
+      "typical_price": 14.5,
+      "long_shot": true
+     },
+     {
+      "market": "h1_goals",
+      "side": "under",
+      "line": 3.5,
+      "label": "Under 3.5 goals in the first half",
+      "chance": 0.9694628509841083,
+      "typical_price": 1.03,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "h2_goals",
+    "suggestion": {
+     "market": "h2_goals",
+     "side": "over",
+     "line": 1.5,
+     "label": "Over 1.5 goals in the second half",
+     "chance": 0.5006963805328954,
+     "typical_price": 1.86,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "h2_goals",
+      "side": "over",
+      "line": 0.5,
+      "label": "Over 0.5 goals in the second half",
+      "chance": 0.8332699986432739,
+      "typical_price": 1.17,
+      "long_shot": false
+     },
+     {
+      "market": "h2_goals",
+      "side": "under",
+      "line": 0.5,
+      "label": "Under 0.5 goals in the second half",
+      "chance": 0.16673000135672614,
+      "typical_price": 4.68,
+      "long_shot": true
+     },
+     {
+      "market": "h2_goals",
+      "side": "over",
+      "line": 1.5,
+      "label": "Over 1.5 goals in the second half",
+      "chance": 0.5006963805328954,
+      "typical_price": 1.86,
+      "long_shot": false
+     },
+     {
+      "market": "h2_goals",
+      "side": "under",
+      "line": 1.5,
+      "label": "Under 1.5 goals in the second half",
+      "chance": 0.4993036194671046,
+      "typical_price": 1.89,
+      "long_shot": false
+     },
+     {
+      "market": "h2_goals",
+      "side": "over",
+      "line": 2.5,
+      "label": "Over 2.5 goals in the second half",
+      "chance": 0.22684953602830366,
+      "typical_price": 3.71,
+      "long_shot": true
+     },
+     {
+      "market": "h2_goals",
+      "side": "under",
+      "line": 2.5,
+      "label": "Under 2.5 goals in the second half",
+      "chance": 0.7731504639716964,
+      "typical_price": 1.25,
+      "long_shot": false
+     },
+     {
+      "market": "h2_goals",
+      "side": "over",
+      "line": 3.5,
+      "label": "Over 3.5 goals in the second half",
+      "chance": 0.07919602308830181,
+      "typical_price": 8.0,
+      "long_shot": true
+     },
+     {
+      "market": "h2_goals",
+      "side": "under",
+      "line": 3.5,
+      "label": "Under 3.5 goals in the second half",
+      "chance": 0.9208039769116981,
+      "typical_price": 1.07,
+      "long_shot": false
+     },
+     {
+      "market": "h2_goals",
+      "side": "over",
+      "line": 4.5,
+      "label": "Over 4.5 goals in the second half",
+      "chance": 0.013881742548595083,
+      "typical_price": 21.0,
+      "long_shot": true
+     },
+     {
+      "market": "h2_goals",
+      "side": "under",
+      "line": 4.5,
+      "label": "Under 4.5 goals in the second half",
+      "chance": 0.9861182574514049,
+      "typical_price": 1.01,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "h1_moneyline",
+    "suggestion": null,
+    "options": [
+     {
+      "market": "h1_moneyline",
+      "side": "home",
+      "line": null,
+      "label": "Everton to win the first half",
+      "chance": 0.26345612066614366,
+      "typical_price": 3.46,
+      "long_shot": false
+     },
+     {
+      "market": "h1_moneyline",
+      "side": "draw",
+      "line": null,
+      "label": "First half drawn",
+      "chance": 0.40138230590107565,
+      "typical_price": 2.3,
+      "long_shot": false
+     },
+     {
+      "market": "h1_moneyline",
+      "side": "away",
+      "line": null,
+      "label": "Chelsea to win the first half",
+      "chance": 0.3297658800651465,
+      "typical_price": 2.79,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "h2_moneyline",
+    "suggestion": null,
+    "options": [
+     {
+      "market": "h2_moneyline",
+      "side": "home",
+      "line": null,
+      "label": "Everton to win the second half",
+      "chance": 0.292852028113369,
+      "typical_price": 3.1,
+      "long_shot": false
+     },
+     {
+      "market": "h2_moneyline",
+      "side": "draw",
+      "line": null,
+      "label": "Second half drawn",
+      "chance": 0.34530125877408413,
+      "typical_price": 2.63,
+      "long_shot": false
+     },
+     {
+      "market": "h2_moneyline",
+      "side": "away",
+      "line": null,
+      "label": "Chelsea to win the second half",
+      "chance": 0.36235805185573683,
+      "typical_price": 2.56,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "home_corners",
+    "suggestion": {
+     "market": "home_corners",
+     "side": "under",
+     "line": 5.5,
+     "label": "Everton under 5.5 corners",
+     "chance": 0.583217322879664,
+     "typical_price": 1.6,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "home_corners",
+      "side": "over",
+      "line": 4.5,
+      "label": "Everton over 4.5 corners",
+      "chance": 0.5667486804702562,
+      "typical_price": 1.66,
+      "long_shot": false
+     },
+     {
+      "market": "home_corners",
+      "side": "under",
+      "line": 4.5,
+      "label": "Everton under 4.5 corners",
+      "chance": 0.43325131952974383,
+      "typical_price": 2.1,
+      "long_shot": false
+     },
+     {
+      "market": "home_corners",
+      "side": "over",
+      "line": 5.5,
+      "label": "Everton over 5.5 corners",
+      "chance": 0.41678267712033606,
+      "typical_price": 2.15,
+      "long_shot": false
+     },
+     {
+      "market": "home_corners",
+      "side": "under",
+      "line": 5.5,
+      "label": "Everton under 5.5 corners",
+      "chance": 0.583217322879664,
+      "typical_price": 1.6,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "away_corners",
+    "suggestion": {
+     "market": "away_corners",
+     "side": "under",
+     "line": 5.5,
+     "label": "Chelsea under 5.5 corners",
+     "chance": 0.589075317132892,
+     "typical_price": 1.59,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "away_corners",
+      "side": "over",
+      "line": 4.5,
+      "label": "Chelsea over 4.5 corners",
+      "chance": 0.5552488935908195,
+      "typical_price": 1.69,
+      "long_shot": false
+     },
+     {
+      "market": "away_corners",
+      "side": "under",
+      "line": 4.5,
+      "label": "Chelsea under 4.5 corners",
+      "chance": 0.4447511064091805,
+      "typical_price": 2.07,
+      "long_shot": false
+     },
+     {
+      "market": "away_corners",
+      "side": "over",
+      "line": 5.5,
+      "label": "Chelsea over 5.5 corners",
+      "chance": 0.410924682867108,
+      "typical_price": 2.17,
+      "long_shot": false
+     },
+     {
+      "market": "away_corners",
+      "side": "under",
+      "line": 5.5,
+      "label": "Chelsea under 5.5 corners",
+      "chance": 0.589075317132892,
+      "typical_price": 1.59,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "corners_spreads",
+    "suggestion": {
+     "market": "corners_spreads",
+     "side": "away",
+     "line": 1.5,
+     "label": "Chelsea +1.5 corners",
+     "chance": 0.6523036369584214,
+     "typical_price": 1.45,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "corners_spreads",
+      "side": "home",
+      "line": -1.5,
+      "label": "Everton −1.5 corners",
+      "chance": 0.3476963630415785,
+      "typical_price": 2.49,
+      "long_shot": false
+     },
+     {
+      "market": "corners_spreads",
+      "side": "away",
+      "line": 1.5,
+      "label": "Chelsea +1.5 corners",
+      "chance": 0.6523036369584214,
+      "typical_price": 1.45,
+      "long_shot": false
+     },
+     {
+      "market": "corners_spreads",
+      "side": "home",
+      "line": 0.5,
+      "label": "Everton +0.5 corners",
+      "chance": 0.5274297999702517,
+      "typical_price": 1.81,
+      "long_shot": false
+     },
+     {
+      "market": "corners_spreads",
+      "side": "away",
+      "line": -0.5,
+      "label": "Chelsea −0.5 corners",
+      "chance": 0.47257020002974837,
+      "typical_price": 2.0,
+      "long_shot": false
+     },
+     {
+      "market": "corners_spreads",
+      "side": "home",
+      "line": 1.5,
+      "label": "Everton +1.5 corners",
+      "chance": 0.6523036369584214,
+      "typical_price": 1.45,
+      "long_shot": false
+     },
+     {
+      "market": "corners_spreads",
+      "side": "away",
+      "line": -1.5,
+      "label": "Chelsea −1.5 corners",
+      "chance": 0.3476963630415785,
+      "typical_price": 2.49,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   },
+   {
+    "market": "cards",
+    "suggestion": {
+     "market": "cards",
+     "side": "under",
+     "line": 4.5,
+     "label": "Under 4.5 cards",
+     "chance": 0.584379967030393,
+     "typical_price": 1.62,
+     "long_shot": false
+    },
+    "options": [
+     {
+      "market": "cards",
+      "side": "over",
+      "line": 3.5,
+      "label": "Over 3.5 cards",
+      "chance": 0.5405961571496074,
+      "typical_price": 1.73,
+      "long_shot": false
+     },
+     {
+      "market": "cards",
+      "side": "under",
+      "line": 3.5,
+      "label": "Under 3.5 cards",
+      "chance": 0.45940384285039254,
+      "typical_price": 2.0,
+      "long_shot": false
+     },
+     {
+      "market": "cards",
+      "side": "over",
+      "line": 4.5,
+      "label": "Over 4.5 cards",
+      "chance": 0.415620032969607,
+      "typical_price": 2.2,
+      "long_shot": false
+     },
+     {
+      "market": "cards",
+      "side": "under",
+      "line": 4.5,
+      "label": "Under 4.5 cards",
+      "chance": 0.584379967030393,
+      "typical_price": 1.62,
+      "long_shot": false
+     }
+    ],
+    "spix_leans": false
+   }
+  ],
+  "score_grid": {
+   "home": 1.31578023141157,
+   "away": 1.6482138351378162
+  },
+  "options_list": "wide.v1",
+  "story": {
+   "lead": "Chelsea are favourites, with goals expected at both ends.",
+   "result_chances": {
+    "home": 0.2968,
+    "draw": 0.2565,
+    "away": 0.4467
+   },
+   "goals_expected": {
+    "home": 1.3,
+    "away": 1.6
+   },
+   "corners_expected": 10.2
+  },
+  "evidence": {
+   "version": "pick-evidence.v2",
+   "since": "2024-08-01",
+   "competition": "EPL",
+   "alpha": 0.2
+  }
+ },
+ "visuals": {
+  "home_team_logo": null,
+  "away_team_logo": null,
+  "league_logo": null
+ },
+ "timing": {
+  "is_preliminary": false
+ },
+ "game_script": {
+  "tags": [],
+  "selection_relationship": null,
+  "alternative_candidates": []
+ },
+ "selections": [],
+ "packages": [],
+ "provenance": {
+  "evaluated_at": "2026-10-17T12:00:00Z"
+ },
+ "created_at": "2026-10-17T12:00:00",
+ "update": {
+  "is_updated": false,
+  "label": null,
+  "reason": null,
+  "supersedes_id": null
+ }
+}
