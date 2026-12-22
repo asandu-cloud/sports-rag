@@ -221,9 +221,10 @@ functions.
 - **Sides** by market: totals and team totals (goals, corners and cards) `over`/`under`; `double_chance`
   `home_draw`/`home_away`/`draw_away`; `h1_moneyline`, `h2_moneyline` `home`/`draw`/`away`; `corners_spreads`,
   `cards_spreads` `home`/`away` with each side's own line.
-- **The cards handicap reads the other way round from goals.** "Fulham −0.5 cards" wins when Fulham get more cards
-  than Brentford; "Brentford +0.5 cards" wins when Brentford get as many or fewer. A screen may need a line saying so
-  (frontend's call, with the owner).
+- **The cards handicap is graded exactly like the goals handicap, with cards in place of goals.** "Fulham −0.5
+  cards" wins when Fulham get more cards than Brentford; "Brentford +0.5 cards" wins when Brentford get as many cards
+  as Fulham or more. Only the meaning of the sides differs: the −0.5 side is the team expected to get more cards, not
+  the stronger team. A screen may need a line saying so (frontend's call, with the owner).
 - **On a wide read the ±0.5 handicap lines are gone** from `spreads` (double chance takes their place); a match whose
   only handicap line was ±0.5 has no `spreads` options. Whole and quarter lines never appear in a new market.
 - **Market names for headings** (the block carries none; `{home}`/`{away}` are the team names):
