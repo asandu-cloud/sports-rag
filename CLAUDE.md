@@ -444,6 +444,10 @@ on it. The Discord bot still runs the old engine until A7.
   Chelsea card (17 Oct). A board card counts only Spix's picks in "N suggestions" (owner). Owner, 23 Dec: lock
   `/api/bets` against new-market legs while the switch is off; merged 23 Dec (retired markets always refused; saved
   bets still settle), not released.
+  **Switched on 23 Dec 01:40 EET (owner): `SPIX_NEW_MARKETS=on` in the server's `.env`, website restarted.** Way back
+  (D159): `SPIX_NEW_MARKETS=off` and a website restart; reads made while on keep their wide list. Reads already made
+  stay narrow; matches more than 2 hours away get a new read about every 6 hours (`MATCH_READ_EARLY_REFRESH_MINUTES`,
+  360), so the wide list fills in over the next hours.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
