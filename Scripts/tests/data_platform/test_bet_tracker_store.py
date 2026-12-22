@@ -120,3 +120,16 @@ def test_default_path_comes_from_the_environment(monkeypatch, tmp_path):
 
     monkeypatch.setenv("SPIX_BET_TRACKER_DB", str(tmp_path / "x.db"))
     assert bet_tracker_store.default_path() == tmp_path / "x.db"
+
+
+def test_the_tracker_reads_a_cards_handicap_leg_with_both_teams_cards(store):
+    common = {"league": "EPL", "home_team": "Everton", "away_team": "Wolves", "kickoff": "2026-12-05T15:00:00+00:00",
+              "event_id": "99"}
+    bet_id = store.add_bet("42", None, [
+        {**common, "market": "cards_spreads", "side": "home", "line": -0.5, "label": "Everton −0.5 cards"},
+        {**common, "market": "cards", "side": "over", "line": 3.5, "label": "Cards over 3.5"}], now=NOW)
+    assert store.bet_by_id(bet_id)["legs"][0]["cards"] == [None, None]  # not followed yet
+    store.save_match("99", {"status": "2H", "cards": [3, 2]}, polled_at=NOW, answer_hash="abc")
+    handicap, total = store.bet_by_id(bet_id)["legs"]
+    assert handicap["cards"] == [3, 2] and "cards" not in total
+    assert "cards" not in store.get_bet("42", bet_id)["legs"][0]  # the members' view is unchanged
