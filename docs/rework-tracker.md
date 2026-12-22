@@ -6487,6 +6487,19 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   and no new log lines. No more OddsPapi history calls. The OddsPapi file stays at 571 priced matches (January to
   October 2026). The bench's one 2026 run can now go ahead on that file plus the price table, once the owner or the
   orchestrator says go.
+- **New-markets bench, the one 2026 run (Plan 4 task 5, 22 Dec, orchestrator's go after the refused test).** Run
+  09:02 UTC on 546fe2b (`--confirm-locked`, never rerun for these versions): 83,740 bets on 1,476 matches, with the
+  price table (from 6 Oct) and OddsPapi's 571 matches (January to October); football-data refetched 22 Dec (to 21 Dec;
+  the site now redirects to the address without "www"), the bench file rebuilt against the server's finished fixtures
+  (1,569 of 1,570 linked). The zero line scored exactly zero. **In plain words: no model beats the bookmakers on any of
+  the 14 new markets.** market-split comes closest: within ±0.25% of the market's log loss on all seven goals and
+  result markets (best h1 goals −0.12%, interval −0.72% to +0.48%), so it adds nothing. half-split is worse on all
+  seven (+0.6% to +2.6%). team-counts is worse on all seven corners and cards markets (+0.3% away corners to +3.8%
+  home cards; cards total +3.0%, cards handicap +1.8%). Value bets lose on 20 of 21 rows; the one positive
+  (team-counts away corners, +1.5% on 1,298 bets) sits inside a log loss that does not beat the market. Most likely
+  picks come in below what they said in most rows (team-counts by 3–8 points, half-split by up to 6; market-split
+  within about 2.5). So on these 14 markets no Spix model adds anything to the bookmakers' own chances.
+  Report: `Research/new-markets-bench-2026-12-22/report.md`. Nothing changes live.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
