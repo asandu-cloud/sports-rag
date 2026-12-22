@@ -207,4 +207,9 @@ const ml = h.renderRecommendations(fx);
 assert.match(text(ml), /Double chance Chelsea or draw/);
 assert.doesNotMatch(ml, /double_chance</);
 
+// The board counts only Spix's picks (owner, 23 Dec): a new market's "More likely" mark is not a suggestion.
+const boardWide = text(h.renderRecsBoardCard(fx, "", ""));
+assert.match(boardWide, /\b3 suggestions\b/, "goals, btts and corners; none of the new markets");
+assert.doesNotMatch(boardWide, /12 suggestions/);
+
 console.log('test_new_markets_display_web: ok');

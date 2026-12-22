@@ -6601,3 +6601,7 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   never hidden off to the side (the canvas scrolled them); the "More likely" mark no longer stretches across a row;
   two tiles' labels line up. app.js `markets-20261223d`, style.css `markets-20261223b`. 32 JS files pass; Python
   4,009 passed, 5 skipped; golden no changes across 54 fixtures.
+- 23 Dec, frontend (owner: "count only spix's picks"): the board card's "N suggestions" counts only Spix's picks;
+  a new market's "More likely" mark is not counted (`spix_leans` false). The preview card reads "3 suggestions" (goals,
+  BTTS, corners) instead of 12; a narrow block is unchanged (hash check). app.js `markets-20261223e`. 32 JS files
+  pass; Python 4,013 passed, 5 skipped.
