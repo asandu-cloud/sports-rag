@@ -59,7 +59,7 @@ https://claude.ai/artifact/UP6TBfhqHJMjTZu4Hgk6kG.
 | Task | Status | Start | Done | Tests |
 |---|---|---|---|---|
 | 1. Names, families, lines and notes | Done | 76cfbe0 | (this commit) | 32 JS files pass; Python 4,009 passed, 5 skipped |
-| 2. The wide Explore | Not started | | | |
+| 2. The wide Explore | In progress | | | |
 | 3. The preview and the screenshots | Not started | | | |
 
 ---
