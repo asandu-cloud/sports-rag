@@ -6581,3 +6581,10 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   the page is open. Rounded corners, pills and the spacing of option A sit under `.recs-wide` only; a narrow block is
   byte-identical to main. app.js `markets-20261223b`, style.css `markets-20261223a`. 32 JS files pass; Python 4,009
   passed, 5 skipped.
+- 23 Dec, frontend, task 3: `/app?preview=markets` puts backend's real Everton v Chelsea card
+  (`static/preview/new-markets-card.json`, the spec file byte for byte) on today's board for that browser tab; the
+  board's line and the match page's note now name each sample's own match and date ("played on 17 Oct … the wider
+  list of markets"). From the screenshots: the families wrap onto a second line on a phone, so Corners and Cards are
+  never hidden off to the side (the canvas scrolled them); the "More likely" mark no longer stretches across a row;
+  two tiles' labels line up. app.js `markets-20261223d`, style.css `markets-20261223b`. 32 JS files pass; Python
+  4,009 passed, 5 skipped; golden no changes across 54 fixtures.

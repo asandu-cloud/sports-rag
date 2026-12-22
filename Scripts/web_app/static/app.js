@@ -622,8 +622,18 @@ function renderEvidenceSheet(f, ref, options = {}) {
 // ----- Sample match (D84): a link-only preview of the pick evidence while no club matches are on -----
 // ?preview=evidence puts a saved real card (Brighton v Brentford, 8 Nov, built by the production pick-evidence code)
 // on today's board for the browser session, labelled as a preview; ?preview=priced shows the same match as Priced like
-// this draws it (D160); ?preview=off ends it. Nothing is written anywhere.
-const PREVIEW_CARDS = { evidence: '/static/preview/pick-evidence-card.json', priced: '/static/preview/pick-evidence-priced-card.json' };
+// this draws it (D160); ?preview=markets shows the wider list of markets on Everton v Chelsea, 17 Oct (D161);
+// ?preview=off ends it. Nothing is written anywhere.
+const PREVIEW_CARDS = {
+  evidence: '/static/preview/pick-evidence-card.json',
+  priced: '/static/preview/pick-evidence-priced-card.json',
+  markets: '/static/preview/new-markets-card.json',
+};
+const PREVIEW_NOTES = {
+  evidence: { played: '8 Nov', shows: 'the pick evidence' },
+  priced: { played: '8 Nov', shows: 'the pick evidence' },
+  markets: { played: '17 Oct', shows: 'the wider list of markets' },
+};
 function previewMode(search, stored) {
   const asked = new URLSearchParams(search || '').get('preview');
   if (asked === 'off') return null;
@@ -640,8 +650,15 @@ function previewMatchCard(card, now) {
   return { ...card, preview: true, fixture: { ...card.fixture, kickoff: start } };
 }
 
-function renderPreviewNote(f) {
-  return `<p class="preview-note"><b>Preview.</b> ${esc(f.home)} v ${esc(f.away)} was played on 8 Nov. It is shown here as a sample match so the pick evidence can be seen while no club matches are on. It is not a real fixture today.</p>`;
+// The board's line above the sample (plain text; the board escapes its notices).
+function previewBoardNotice(f, mode = 'evidence') {
+  const about = PREVIEW_NOTES[mode] || PREVIEW_NOTES.evidence;
+  return `Preview: ${f.home} v ${f.away}, played on ${about.played}, is shown as a sample match so ${about.shows} can be seen. It is not a real fixture today.`;
+}
+
+function renderPreviewNote(f, mode = 'evidence') {
+  const about = PREVIEW_NOTES[mode] || PREVIEW_NOTES.evidence;
+  return `<p class="preview-note"><b>Preview.</b> ${esc(f.home)} v ${esc(f.away)} was played on ${about.played}. It is shown here as a sample match so ${about.shows} can be seen while no club matches are on. It is not a real fixture today.</p>`;
 }
 
 // Most likely and Value: the top of the match page.
@@ -3240,7 +3257,7 @@ const appModule = {
     }
     const card = previewMatchCard(this._previewCards[mode], new Date());
     if (!card || !requestedLeagues.some(league => league.id === card.fixture.league)) return null;
-    return { ...this._normaliseMatchReadCard(card, card.fixture.league), isPreview: true };
+    return { ...this._normaliseMatchReadCard(card, card.fixture.league), isPreview: true, previewMode: mode };
   },
 
   async _loadMatchday({ background = false } = {}) {
@@ -3318,7 +3335,7 @@ const appModule = {
     });
     const fixtures = this._mergeSchedule(scheduleLoaded ? scheduleResponse.value : [], persistedCards, availableLeagues, beforeKickoff, listedLeagues);
     const notices = [];
-    if (preview) notices.push(`Preview: ${preview.home} v ${preview.away}, played on 8 Nov, is shown as a sample match so the pick evidence can be seen. It is not a real fixture today.`);
+    if (preview) notices.push(previewBoardNotice(preview, preview.previewMode));
     if (!scheduleLoaded) notices.push('The full fixture schedule could not be loaded. Showing published Match Reads only.');
     const failed = boardResponses.length - successfulBoards.length;
     if (failed) notices.push(`${failed} league${failed === 1 ? '' : 's'} could not load its analyses. Please try again shortly.`);
@@ -3809,7 +3826,7 @@ const appModule = {
   // The recommendation layer's match page: Most likely, Value, Explore the match,
   // then the Match Read's research. Its Value list replaces the old selection list.
   _renderRecommendationsPage(f, container) {
-    container.innerHTML = `${f.isPreview ? renderPreviewNote(f) : ''}
+    container.innerHTML = `${f.isPreview ? renderPreviewNote(f, f.previewMode) : ''}
       <div class="recs" id="recsBlock"></div>
       <section class="match-read-summary" aria-labelledby="recsResearch">
         <h2 class="recs-title recs-head" id="recsResearch">The Match Read</h2>

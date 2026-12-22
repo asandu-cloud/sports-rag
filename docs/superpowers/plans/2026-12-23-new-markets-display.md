@@ -60,7 +60,7 @@ https://claude.ai/artifact/UP6TBfhqHJMjTZu4Hgk6kG.
 |---|---|---|---|---|
 | 1. Names, families, lines and notes | Done | 76cfbe0 | (this commit) | 32 JS files pass; Python 4,009 passed, 5 skipped |
 | 2. The wide Explore | Done | 7423059 | (this commit) | 32 JS files pass; Python 4,009 passed, 5 skipped |
-| 3. The preview and the screenshots | In progress | | | |
+| 3. The preview and the screenshots | Done | 412684c | (this commit) | 32 JS files pass; Python 4,009 passed, 5 skipped; golden no changes across 54 fixtures; 13 real-data screenshots on 8100 |
 
 ---
 

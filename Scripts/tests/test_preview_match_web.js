@@ -10,7 +10,7 @@ const helpersStart = source.indexOf('// ----- Pure render helpers');
 const helpersEnd = source.indexOf('// ----- End of pure render helpers -----');
 assert.ok(helpersStart >= 0 && helpersEnd > helpersStart);
 const h = Function('esc', source.slice(helpersStart, helpersEnd)
-  + 'return { previewMode, previewMatchCard, renderPreviewNote, renderRecommendations, renderEvidenceSheet, recommendationsFor };')(esc);
+  + 'return { previewMode, previewMatchCard, previewBoardNotice, renderPreviewNote, renderRecommendations, renderEvidenceSheet, recommendationsFor };')(esc);
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 
@@ -85,3 +85,25 @@ pricedSaved.recommendations.most_likely.forEach((item, i) => (item.evidence?.gro
 }));
 
 console.log('preview match web: ok');
+
+// ?preview=markets (D161): the wider list of markets (D158) on backend's real Everton v Chelsea card, before the
+// switch. Its note names its own match and date.
+assert.equal(h.previewMode('?preview=markets', null), 'markets');
+assert.equal(h.previewMode('', 'markets'), 'markets');
+assert.equal(h.previewMode('?preview=off', 'markets'), null);
+assert.equal(text(h.renderPreviewNote({ home: 'Everton', away: 'Chelsea' }, 'markets')),
+  'Preview. Everton v Chelsea was played on 17 Oct. It is shown here as a sample match so the wider list of markets can be seen while no club matches are on. It is not a real fixture today.');
+assert.equal(h.renderPreviewNote({ home: 'Brighton', away: 'Brentford' }, 'priced'), note, 'priced keeps the 8 Nov note');
+const marketsSaved = JSON.parse(fs.readFileSync(path.join(__dirname, '../web_app/static/preview/new-markets-card.json'), 'utf8'));
+assert.equal(marketsSaved.fixture.home_team, 'Everton');
+assert.equal(marketsSaved.fixture.away_team, 'Chelsea');
+assert.match(marketsSaved.fixture.kickoff, /^2026-10-17T/);
+assert.equal(marketsSaved.recommendations.options_list, 'wide.v1');
+assert.equal(marketsSaved.recommendations.markets.length, 16);
+assert.deepEqual(marketsSaved, JSON.parse(fs.readFileSync(path.join(__dirname, '../../docs/superpowers/specs/2026-12-17-new-markets-sample-card.json'), 'utf8')),
+  "the backend's card, unchanged");
+// The board's line above the sample says the same, for its own match.
+assert.equal(h.previewBoardNotice({ home: 'Everton', away: 'Chelsea' }, 'markets'),
+  'Preview: Everton v Chelsea, played on 17 Oct, is shown as a sample match so the wider list of markets can be seen. It is not a real fixture today.');
+assert.equal(h.previewBoardNotice({ home: 'Brighton', away: 'Brentford' }, 'evidence'),
+  'Preview: Brighton v Brentford, played on 8 Nov, is shown as a sample match so the pick evidence can be seen. It is not a real fixture today.');

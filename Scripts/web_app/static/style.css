@@ -1446,8 +1446,8 @@ button.fixture-teams:hover { color: var(--accent-l); }
 /* Explore the match on a wide read (D161, option A): families, then the family's markets. Rounded inside Explore
    only (owner, 23 Dec); everything here sits under .recs-wide, so today's Explore and the rest of the app keep D145. */
 .recs-wide .recs-title { margin-bottom: 16px; }
-.recs-fams { display: flex; gap: 8px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
-.recs-fams::-webkit-scrollbar { display: none; }
+/* The families wrap, so every one stays in sight on a phone. */
+.recs-fams { display: flex; flex-wrap: wrap; gap: 8px; }
 .recs-fam {
   flex: none;
   min-height: 44px;
@@ -1507,7 +1507,7 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-wide .recs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .recs-wide .recs-tile { gap: 4px; padding: 14px; border-radius: 16px; }
 /* Two tiles: the one without a mark starts lower, so both labels line up. */
-.recs-wide .recs-grid:not(.recs-rows) .recs-tile:not(.is-pick) { padding-top: 44px; }
+.recs-wide .recs-grid:not(.recs-rows) .recs-tile:not(.is-pick) { padding-top: 42px; }
 .recs-wide .recs-tile .recs-fig { margin-top: 6px; }
 .recs-wide .recs-pickmark { padding: 0 10px; border-radius: 999px; }
 .recs-wide .recs-tile .recs-add { margin-top: 10px; border-radius: 999px; }
@@ -1523,7 +1523,7 @@ button.fixture-teams:hover { color: var(--accent-l); }
   column-gap: 12px; row-gap: 4px;
   padding: 12px 12px 12px 14px;
 }
-.recs-wide .recs-rows .recs-pickmark { grid-area: mark; }
+.recs-wide .recs-rows .recs-pickmark { grid-area: mark; justify-self: start; }
 .recs-wide .recs-rows .recs-option-label { grid-area: label; }
 .recs-wide .recs-rows .recs-option-chance { grid-area: chance; }
 .recs-wide .recs-rows .recs-bar { grid-area: bar; }
