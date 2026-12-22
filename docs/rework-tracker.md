@@ -6544,3 +6544,12 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   suite 3,983 passed; golden unchanged.
 - 20 Dec, frontend: the saved preview card (`static/preview/pick-evidence-priced-card.json`) now says "at this price"
   in its one detail line, as the live v2 cards do. That text only; the file has no cache tag.
+
+**D161 — New-markets display (23 Dec; owner chose option A; frontend; backend's part).**
+- 23 Dec, backend: a full saved card for the display, `docs/superpowers/specs/2026-12-17-new-markets-sample-card.json`
+  (the `match-read-card.v2` shape of `static/preview/pick-evidence-priced-card.json`). Everton v Chelsea (17 Oct),
+  built as the sample block was: the golden read replayed with `SPIX_NEW_MARKETS=on` set inline, then the website's own
+  `_card_from_read` with `SPIX_RECOMMENDATIONS=on` and `SPIX_PICK_EVIDENCE=priced` inline. Priced like this reads
+  copies of the server's files. 16 markets in the list, the recommendations block the same as the sample block's apart
+  from Priced like this, which shows on the goals pick only; the corners and double chance picks have no rows (that
+  history starts 6 and 9 Oct). No `.env` change, no requests, nothing written under `Index/`.
