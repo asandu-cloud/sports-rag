@@ -430,6 +430,11 @@ on it. The Discord bot still runs the old engine until A7.
   Owner, 21 Dec: the market list changed (merged aa1955e, not released, off): team goals by half, highest-scoring half,
   BTTS by half and the first-half handicap are retired; the cards handicap (bet 81) and team cards (82, 83) are in;
   19 markets, 14 new. Cards count yellow 1, red 2 (at most 3 a player), as most books do.
+  The 22 Dec one-match test was refused again (403): no more OddsPapi history calls; the file stays at 699 matches,
+  571 priced. The bench's one 2026 run (22 Dec 09:02 UTC on 546fe2b, merged 8ffb769; 83,740 bets on 1,476 matches):
+  **no model beats the bookmakers on any of the 14 new markets.** market-split matches the market on the goals and
+  result markets (within ±0.25%) and adds nothing; half-split and team-counts are worse. Value bets lose on 20 of 21
+  rows. Report: `Research/new-markets-bench-2026-12-22/report.md`. Nothing changes live.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
