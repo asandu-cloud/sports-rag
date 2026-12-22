@@ -435,7 +435,8 @@ on it. The Discord bot still runs the old engine until A7.
   **no model beats the bookmakers on any of the 14 new markets.** market-split matches the market on the goals and
   result markets (within ±0.25%) and adds nothing; half-split and team-counts are worse. Value bets lose on 20 of 21
   rows. Report: `Research/new-markets-bench-2026-12-22/report.md`. Nothing changes live.
-  Merged 23 Dec, not released, all off: the cards handicap sentence in the spec fixed (as many cards or more wins for
+  Released 23 Dec 01:29 EET at 32b6ab3 (tag `prod-2026-12-22-2329`, owner; way back 25eda1c, tag
+  `prod-2026-12-20-2252`), all off (`SPIX_NEW_MARKETS` not set on the server): the cards handicap sentence in the spec fixed (as many cards or more wins for
   +0.5; graded like goals); the tracker's Telegram messages give the new card bets the live count and "on Spix's
   count" (owner); and the new-markets display (D161, frontend 3e44cdc, owner approved option A): a wide read's
   Explore the match draws families, then markets, then the market, with plain handicap and cards notes; new markets
