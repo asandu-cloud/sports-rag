@@ -6505,6 +6505,14 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   tracker's rules both); only the sides' meaning differs (−0.5 is the team expected to get more cards), so "reads the
   other way round" above means that and nothing more. No member-facing text used the slip: the tracker's messages
   name a leg by its label.
+- Card messages for the new card bets (owner, 23 Dec: "yes sure"). The tracker now says "on Spix's count" on every
+  card leg, not only total cards. Team cards name the team and its own count ("Everton 2 cards on Spix's count. 1 more
+  needed."); the cards handicap shows both teams' counts with nothing needed ("Everton 3, Chelsea 2 cards on Spix's
+  count."), from the followed match the tracker already saves (no new column). The other team's card is news, not a
+  correction; a count going down is a correction. Total cards messages are unchanged (pinned by a test). Replay: 20
+  matches, 480 of 480 legs agree. 4 tests; suite 4,013 passed. Found on the way, not changed: `/api/bets` accepts
+  new-market legs while `SPIX_NEW_MARKETS` is off (it checks only `supported()`); the site never offers them, so none
+  has been tracked.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

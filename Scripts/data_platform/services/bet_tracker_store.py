@@ -132,9 +132,17 @@ class Store:
         return self._bet(row) if row else None
 
     def bet_by_id(self, bet_id: int) -> Optional[Dict[str, Any]]:
-        """For the tracker: the bet whatever its account, with ``user_id``."""
+        """For the tracker: the bet whatever its account, with ``user_id``. A cards handicap leg (D158) also carries
+        both teams' ``cards`` on Spix's count from its followed match, for the messages."""
         row = self.conn.execute("SELECT * FROM tracked_bets WHERE id = ?", (bet_id,)).fetchone()
-        return {**self._bet(row), "user_id": row["user_id"]} if row else None
+        if not row:
+            return None
+        bet = {**self._bet(row), "user_id": row["user_id"]}
+        for leg in bet["legs"]:
+            if leg["market"] == "cards_spreads":
+                state = (self.match(leg["event_id"]) or {}).get("state") or {}
+                leg["cards"] = list(state.get("cards") or [None, None])
+        return bet
 
     def list_bets(self, user_id: str, status: Optional[str] = None) -> List[Dict[str, Any]]:
         query, args = "SELECT * FROM tracked_bets WHERE user_id = ?", [str(user_id)]
