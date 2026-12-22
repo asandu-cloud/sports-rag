@@ -1443,6 +1443,93 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-option-label { font-weight: 700; font-size: 17px; }
 .recs-option-chance { color: var(--text2); font-size: 14px; }
 
+/* Explore the match on a wide read (D161, option A): families, then the family's markets. Rounded inside Explore
+   only (owner, 23 Dec); everything here sits under .recs-wide, so today's Explore and the rest of the app keep D145. */
+.recs-wide .recs-title { margin-bottom: 16px; }
+.recs-fams { display: flex; gap: 8px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.recs-fams::-webkit-scrollbar { display: none; }
+.recs-fam {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border2);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 15px; font-weight: 600;
+  white-space: nowrap;
+  transition: border-color .15s var(--ease), background-color .15s var(--ease), color .15s var(--ease);
+}
+.recs-fam:hover { border-color: var(--text3); color: var(--text); }
+.recs-fam.is-on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.recs-mkts {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--surface2);
+}
+.recs-mkt {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--text2);
+  font-size: 14px; font-weight: 500;
+  white-space: nowrap;
+  transition: background-color .15s var(--ease), color .15s var(--ease);
+}
+.recs-mkt:hover { background: var(--surface-hover); color: var(--text); }
+.recs-mkt.is-on { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: 0 0 0 1px var(--border); }
+.recs-wide .recs-market { margin-top: 28px; }
+.recs-h { margin: 0; font-size: 19px; font-weight: 800; line-height: 1.2; }
+.recs-wide .recs-summary { margin: 6px 0 0; }
+.recs-explain {
+  max-width: 65ch;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 14px; line-height: 1.5;
+}
+.recs-wide .recs-swipe { margin-top: 20px; }
+.recs-wide .recs-stepper {
+  justify-content: space-between; gap: 8px;
+  max-width: 420px;
+  margin: 0 auto 16px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--surface2);
+}
+.recs-wide .recs-step { width: 44px; height: 44px; border-radius: 999px; font-size: 22px; }
+.recs-wide .recs-line { min-width: 0; }
+.recs-wide .recs-line-text { font-size: 22px; }
+.recs-wide .recs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.recs-wide .recs-tile { gap: 4px; padding: 14px; border-radius: 16px; }
+/* Two tiles: the one without a mark starts lower, so both labels line up. */
+.recs-wide .recs-grid:not(.recs-rows) .recs-tile:not(.is-pick) { padding-top: 44px; }
+.recs-wide .recs-tile .recs-fig { margin-top: 6px; }
+.recs-wide .recs-pickmark { padding: 0 10px; border-radius: 999px; }
+.recs-wide .recs-tile .recs-add { margin-top: 10px; border-radius: 999px; }
+.recs-bar { display: block; height: 4px; margin-top: 2px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+.recs-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+/* Three options: one row each, the bet and its chance on the left, price and Add on the right. */
+.recs-wide .recs-rows { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.recs-wide .recs-rows .recs-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "mark mark mark" "label fig add" "chance fig add" "bar fig add";
+  align-items: center;
+  column-gap: 12px; row-gap: 4px;
+  padding: 12px 12px 12px 14px;
+}
+.recs-wide .recs-rows .recs-pickmark { grid-area: mark; }
+.recs-wide .recs-rows .recs-option-label { grid-area: label; }
+.recs-wide .recs-rows .recs-option-chance { grid-area: chance; }
+.recs-wide .recs-rows .recs-bar { grid-area: bar; }
+.recs-wide .recs-rows .recs-fig { grid-area: fig; margin-top: 0; }
+.recs-wide .recs-rows .recs-add { grid-area: add; margin-top: 0; }
+
 /* Board card */
 .match-read-fixture-card.recs-board-card { padding: 0; gap: 0; overflow: hidden; }
 .recs-board-body { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px; }

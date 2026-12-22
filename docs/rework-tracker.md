@@ -6574,3 +6574,10 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   notes (both handicap sides, true to the grading; team corners and cards; how cards are counted). Nothing else on
   screen changes: a narrow block's Most likely, Value, Explore and board card are byte-identical to main (checked by
   hash). app.js at `markets-20261223a`. 1 new test file; 32 JS files pass; Python 4,009 passed, 5 skipped.
+- 23 Dec, frontend, task 2: Explore the match draws a `wide.v1` block as families, then the family's markets (a tray,
+  only when a family has more than one), then the market: heading with the team names, the summary ("More likely" for
+  new markets, "Spix's pick here" only where `spix_leans`), the plain note, the line stepper on every line market,
+  tiles with a chance bar, and one row per option for three-option markets. A family remembers its open market while
+  the page is open. Rounded corners, pills and the spacing of option A sit under `.recs-wide` only; a narrow block is
+  byte-identical to main. app.js `markets-20261223b`, style.css `markets-20261223a`. 32 JS files pass; Python 4,009
+  passed, 5 skipped.

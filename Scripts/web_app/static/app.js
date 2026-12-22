@@ -697,9 +697,86 @@ function renderRecommendations(f, view = {}) {
     </section>`;
 }
 
+// A wide read's open family and market (D161): the family asked for, else the open market's, else the first; in it,
+// the open market, else the one last open in that family, else its first. Null when no family has a market.
+function recsWideOpen(block, home, away, view = {}) {
+  const families = recsFamilies(block, home, away);
+  if (!families.length) return null;
+  const has = (family, key) => family.markets.some(m => m.key === key);
+  const family = families.find(x => x.id === view.fam) || families.find(x => has(x, view.open)) || families[0];
+  const key = [view.open, view.famOpen?.[family.id]].find(k => has(family, k)) || family.markets[0].key;
+  return { families, family, market: (block.markets || []).find(m => m.market === key) };
+}
+
+// Explore the match on a wide read (D161, option A): families, then the family's markets, then the market. A new
+// market reads "More likely"; only today's five (spix_leans) read "Spix's pick".
+function renderWideExplorer(f, view = {}) {
+  const block = f.recommendations;
+  const opened = recsWideOpen(block, f.home, f.away, view);
+  if (!opened) return '';
+  const { families, family, market: open } = opened;
+  const added = view.added || (() => false);
+  const pills = families.map(x => `<button type="button" class="recs-fam${x === family ? ' is-on' : ''}" data-recs-fam="${esc(x.id)}" aria-pressed="${x === family}">${esc(x.name)}</button>`).join('');
+  const tray = family.markets.length > 1
+    ? `<div class="recs-mkts" role="group" aria-label="Markets">${family.markets.map(m => `<button type="button" class="recs-mkt${m.key === open.market ? ' is-on' : ''}" data-recs-tab="${esc(m.key)}" aria-pressed="${m.key === open.market}">${esc(m.choice)}</button>`).join('')}</div>`
+    : '';
+  const leans = open.spix_leans === true;
+  let body;
+  if (!open.options?.length) {
+    body = '<p class="recs-note recs-summary"><b>Nothing stands out here.</b> No bookmaker prices this market yet.</p>';
+  } else {
+    const suggested = open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null;
+    const summary = suggested
+      ? `${leans ? "Spix's pick here" : 'More likely'}: ${suggested.label}, ${chanceText(suggested.chance)}.`
+      : 'Nothing stands out here. Every option can still be added.';
+    const pairs = RECS_TILE_MARKETS.has(open.market) ? [] : recsStepperPairs(open);
+    let shown = open.options;
+    let stepper = '';
+    let note = recsExplainNote(open.market, null, f.home, f.away);
+    if (pairs.length) {
+      const index = recsLineIndex(open, view.line?.[open.market]);
+      shown = pairs[index]?.options || [];
+      if (RECS_HANDICAPS.has(open.market)) note = recsExplainNote(open.market, shown.find(o => o.side === 'home') || null, f.home, f.away);
+      stepper = `
+        <div class="recs-stepper">
+          <button type="button" class="recs-step" data-recs-step="-1" aria-label="Lower line"${index <= 0 ? ' disabled' : ''}>−</button>
+          <div class="recs-line" aria-live="polite"><span class="recs-line-text">${esc(pairs[index]?.text || '')}</span><span class="recs-line-pos">Line ${index + 1} of ${pairs.length}</span></div>
+          <button type="button" class="recs-step" data-recs-step="1" aria-label="Higher line"${index >= pairs.length - 1 ? ' disabled' : ''}>+</button>
+        </div>`;
+    }
+    const tiles = shown.map(o => {
+      const pick = recsIsSuggestion(open, o);
+      const width = Math.min(99, Math.max(1, Math.round(Number(o.chance) * 100)));
+      return `
+        <div class="recs-tile${pick ? ' is-pick' : ''}">
+          ${pick ? `<span class="recs-pickmark">${leans ? 'Spix\'s pick' : 'More likely'}</span>` : ''}
+          <span class="recs-option-label">${esc(o.label)}</span>
+          <span class="recs-fig">${recsPrice(o.typical_price)}</span>
+          <span class="recs-option-chance">${esc(recsChance(o))}</span>
+          <span class="recs-bar" aria-hidden="true"><i style="width: ${width}%"></i></span>
+          ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
+        </div>`;
+    }).join('');
+    body = `<p class="recs-note recs-summary">${esc(summary)}</p>
+      ${note ? `<p class="recs-explain">${esc(note)}</p>` : ''}
+      <div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid${shown.length > 2 ? ' recs-rows' : ''}">${tiles}</div></div>`;
+  }
+  return `
+    <section class="recs-section recs-explore recs-wide" aria-labelledby="recsExplore">
+      <h2 class="recs-title" id="recsExplore">Explore the match</h2>
+      <div class="recs-fams" role="group" aria-label="Kinds of bet">${pills}</div>
+      ${tray}
+      <div class="recs-market">
+        <h3 class="recs-h">${esc(recsMarketHeading(open.market, f.home, f.away))}</h3>
+        ${body}
+      </div>
+    </section>`;
+}
+
 // "Explore the match": every market, Spix's suggestion marked, Add on any option.
 function renderMarketExplorer(f, view = {}) {
   const block = f.recommendations;
+  if (block?.options_list === 'wide.v1') return renderWideExplorer(f, view);
   const markets = block?.markets || [];
   const open = markets.find(m => m.market === view.open) || markets[0];
   if (!open) return '';
@@ -3745,6 +3822,7 @@ const appModule = {
       const match = this.currentMatch;
       if (!match?.recommendations) return;
       const tab = event.target.closest('[data-recs-tab]');
+      const fam = event.target.closest('[data-recs-fam]');
       const step = event.target.closest('[data-recs-step]');
       const add = event.target.closest('[data-recs-add]');
       const evidence = event.target.closest('[data-recs-evidence]');
@@ -3754,8 +3832,21 @@ const appModule = {
         const line = document.getElementById(info.dataset.recsInfo);
         if (line) line.hidden = !line.hidden;
         info.setAttribute('aria-expanded', String(!!line && !line.hidden));
+      } else if (fam) {
+        // D161: a family opens on the market last open in it, else its first.
+        const view = this._recsView(match);
+        view.fam = fam.dataset.recsFam;
+        view.open = recsWideOpen(match.recommendations, match.home, match.away, { ...view, open: null })?.market?.market || null;
+        this._paintRecommendations(match);
       } else if (tab) {
-        this._recsView(match).open = tab.dataset.recsTab;
+        const view = this._recsView(match);
+        view.open = tab.dataset.recsTab;
+        const opened = match.recommendations.options_list === 'wide.v1'
+          ? recsWideOpen(match.recommendations, match.home, match.away, { ...view, fam: null }) : null;
+        if (opened) {
+          view.fam = opened.family.id;
+          view.famOpen[opened.family.id] = view.open;
+        }
         this._paintRecommendations(match);
       } else if (step && !step.disabled) this._recsStep(match, Number(step.dataset.recsStep));
       else if (add) this._recsAdd(match, add.dataset.recsAdd);
@@ -3778,7 +3869,7 @@ const appModule = {
 
   _recsView(f) {
     this._recsViews = this._recsViews || {};
-    return (this._recsViews[f.id] = this._recsViews[f.id] || { open: null, line: {} });
+    return (this._recsViews[f.id] = this._recsViews[f.id] || { open: null, line: {}, fam: null, famOpen: {} });
   },
 
   _recsSlipKey(f, leg) {
@@ -3791,7 +3882,7 @@ const appModule = {
     if (!host || !f.recommendations) return;
     const active = document.activeElement;
     const focusKey = active && host.contains(active)
-      ? ['recsTab', 'recsStep', 'recsAdd'].find(key => active.dataset[key] !== undefined)
+      ? ['recsFam', 'recsTab', 'recsStep', 'recsAdd'].find(key => active.dataset[key] !== undefined)
       : null;
     const focusValue = focusKey ? active.dataset[focusKey] : null;
     const view = { ...this._recsView(f), added: leg => slip.legs.some(l => l.key === this._recsSlipKey(f, leg)) };
@@ -3807,7 +3898,9 @@ const appModule = {
   _recsStep(f, delta) {
     const view = this._recsView(f);
     const markets = f.recommendations.markets || [];
-    const market = markets.find(m => m.market === view.open) || markets[0];
+    const market = f.recommendations.options_list === 'wide.v1'
+      ? recsWideOpen(f.recommendations, f.home, f.away, view)?.market
+      : markets.find(m => m.market === view.open) || markets[0];
     if (!market || RECS_TILE_MARKETS.has(market.market)) return;
     const last = recsStepperPairs(market).length - 1;
     if (last < 0) return; // double chance and the half results have no lines

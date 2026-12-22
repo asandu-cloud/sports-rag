@@ -132,4 +132,79 @@ assert.equal(h.recsExplainNote('cards', null, 'Fulham', 'Brentford'), COUNT.trim
 assert.equal(h.recsExplainNote('goals', null, 'Everton', 'Chelsea'), '');
 assert.equal(h.recsExplainNote('spreads', { line: -1.5 }, 'Everton', 'Chelsea'), '', 'the goals handicap keeps no note, as today');
 
+// ----- The wide Explore (task 2): families, then the market, rounded inside Explore only -----
+const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const count = (haystack, needle) => haystack.split(needle).length - 1;
+const fx = { id: '1', home: 'Everton', away: 'Chelsea', recommendations: wide };
+const explore = view => h.renderMarketExplorer(fx, { line: {}, ...view });
+
+const page = explore({ open: null });
+assert.match(page, /class="recs-section recs-explore recs-wide"/);
+assert.equal(count(page, 'data-recs-fam='), 6);
+assert.match(page, /data-recs-fam="result"[^>]*aria-pressed="true"/, 'the first family is open by default');
+assert.equal(count(page, 'data-recs-fam="goals" aria-pressed="false"'), 1);
+assert.equal(count(page, 'data-recs-tab='), 4, 'Full time, Double chance, First half, Second half');
+assert.match(page, /data-recs-tab="moneyline"[^>]*aria-pressed="true"/);
+assert.match(text(page), /Result Nothing stands out here\. Every option can still be added\./);
+assert.match(page, /class="recs-grid recs-rows"/, 'three options sit in rows');
+
+const dc = explore({ open: 'double_chance' });
+assert.match(text(dc), /Double chance More likely: Chelsea or draw, 68% chance\./);
+assert.match(dc, /<span class="recs-pickmark">More likely<\/span>/);
+assert.doesNotMatch(dc, /Spix's pick|Spix leans/, 'a new market never reads as Spix\'s pick');
+assert.doesNotMatch(dc, /data-recs-step/, 'no stepper without lines');
+
+const goals = explore({ open: 'goals' });
+assert.match(text(goals), /Goals Spix's pick here: Under 3\.5 goals, 66% chance\./);
+assert.match(goals, /<span class="recs-pickmark">Spix's pick<\/span>/);
+assert.match(text(goals), /3\.5 goals Line 4 of 7/);
+assert.match(goals, /data-recs-fam="goals"[^>]*aria-pressed="true"/, 'the open market picks its family');
+assert.equal(count(goals, 'data-recs-tab='), 5);
+assert.match(goals, /<span class="recs-bar" aria-hidden="true"><i style="width: 66%"><\/i><\/span>/);
+assert.match(goals, /class="recs-grid"/);
+assert.doesNotMatch(goals, /recs-explain/, 'goals carry no note');
+assert.match(goals, /data-recs-add="opt:goals:7"/, 'Add keeps the option index in the block');
+
+const hg = explore({ open: 'home_goals' });
+assert.match(text(hg), /Everton's goals More likely: Everton under 1\.5 goals, 59% chance\./);
+assert.match(hg, /data-recs-tab="home_goals"[^>]*>Everton</);
+
+const csp = explore({ open: 'corners_spreads' });
+assert.match(text(csp), /Corners handicap More likely: Chelsea \+1\.5 corners, 65% chance\./);
+assert.match(text(csp), /Everton −1\.5 corners Line 1 of 3/, 'the suggestion, Chelsea +1.5, pairs with Everton −1.5');
+assert.match(csp, /<p class="recs-explain">Everton −1\.5 wins if Everton get at least 2 more corners than Chelsea\. Chelsea \+1\.5 wins if Everton get no more than 1 more corner than Chelsea\.<\/p>/);
+assert.match(text(explore({ open: 'corners_spreads', line: { corners_spreads: 2 } })), /Everton \+1\.5 wins if Chelsea get no more than 1 more corner than Everton\./, 'the note follows the line shown');
+assert.match(explore({ open: 'home_corners' }), /<p class="recs-explain">Only Everton's corners count\.<\/p>/);
+
+const cardsPage = explore({ open: 'cards' });
+assert.match(cardsPage, /data-recs-fam="cards"[^>]*aria-pressed="true"/);
+assert.equal(count(cardsPage, 'data-recs-tab='), 0, 'a family with one market shows no tray');
+assert.match(text(cardsPage), /A yellow card counts 1 and a red 2/);
+assert.equal(count(explore({ open: 'btts' }), 'data-recs-tab='), 0);
+
+assert.match(explore({ open: 'nope' }), /data-recs-fam="result"[^>]*aria-pressed="true"/, 'an unknown open market falls back to the first family');
+assert.match(explore({ open: 'nope' }), /data-recs-tab="moneyline"[^>]*aria-pressed="true"/);
+assert.match(text(explore({ fam: 'goals', famOpen: { goals: 'h2_goals' }, open: null })), /Goals in the second half/, 'a family remembers its market');
+assert.match(text(explore({ fam: 'goals', famOpen: {}, open: 'corners' })), /^Explore the match .* Goals Spix's pick here: Under 3\.5/, 'an open market outside the family gives way to the family');
+assert.match(explore({ fam: 'cards', open: null }), /data-recs-fam="cards"[^>]*aria-pressed="true"/);
+assert.match(explore({ fam: 'nope', open: null }), /data-recs-fam="result"[^>]*aria-pressed="true"/);
+
+// Cards with all four markets (Fulham v Brentford, 12 Dec)
+const fb = { id: '2', home: 'Fulham', away: 'Brentford', recommendations: withCards };
+const fbc = h.renderMarketExplorer(fb, { open: 'cards_spreads', line: {} });
+assert.equal(count(fbc, 'data-recs-tab='), 4);
+assert.match(text(fbc), /Cards handicap More likely: Brentford \+0\.5 cards, 64% chance\./);
+assert.match(text(fbc), /Fulham −0\.5 cards Line 1 of 2/);
+assert.match(fbc, /<p class="recs-explain">Fulham −0\.5 wins if Fulham get more cards than Brentford\. Brentford \+0\.5 wins if Brentford get as many cards as Fulham or more\. A yellow/);
+assert.match(h.renderMarketExplorer(fb, { open: 'away_cards', line: {} }), /data-recs-tab="away_cards"[^>]*>Brentford</);
+
+// Team names are escaped where they are drawn
+const odd = { id: '3', home: '<b>A</b>', away: 'B', recommendations: wide };
+assert.doesNotMatch(h.renderMarketExplorer(odd, { open: 'home_corners', line: {} }), /<b>A<\/b>/);
+
+// The board card and Most likely of a wide read keep their look; Most likely names the new market
+const ml = h.renderRecommendations(fx);
+assert.match(text(ml), /Double chance Chelsea or draw/);
+assert.doesNotMatch(ml, /double_chance</);
+
 console.log('test_new_markets_display_web: ok');
