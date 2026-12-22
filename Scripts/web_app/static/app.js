@@ -251,9 +251,10 @@ function recsPriced(block) {
   return Boolean(block?.most_likely?.length) || (block?.markets || []).some(m => m.options?.length);
 }
 
-// Markets with a suggestion, plus value picks.
+// Markets with a suggestion, plus value picks. Only Spix's picks count: a wide read's new markets (spix_leans false)
+// carry a "More likely" mark, not a suggestion (owner, 23 Dec, D161).
 function recsSuggestionCount(block) {
-  return (block?.markets || []).filter(m => m.suggestion).length + (block?.value?.length || 0);
+  return (block?.markets || []).filter(m => m.suggestion && m.spix_leans !== false).length + (block?.value?.length || 0);
 }
 
 // A value item names its side, line and label (D65). Older blocks, and a handicap that
