@@ -7,7 +7,8 @@
 
 Plain words, team names as Spix shows them, minutes as 61'. Never a price, odds, cash-out, a bookmaker link, another bet,
 or sympathy and excitement that push the next bet (the plan's section 5). Cards say "on Spix's count", since a
-bookmaker can count them differently.
+bookmaker can count them differently: the total, each team's cards and the cards handicap (D158), the handicap with
+both teams' counts (the store adds them to its legs).
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ MARK = {"won": "✓", "half_won": "½", "lost": "✗", "half_lost": "½", "stake
 HEADING = {"won": "Leg won", "half_won": "Leg half won", "lost": "Leg lost", "half_lost": "Leg half lost",
            "stake_back": "Stake back", "void": "Leg void"}
 KIND = {"won": "won", "half_won": "won", "lost": "lost", "half_lost": "lost", "stake_back": "void", "void": "void"}
+TEAM_CARDS = {"home_cards": "home_team", "away_cards": "away_team"}  # D158: the team whose cards a leg counts
+CARDS = ("cards", *TEAM_CARDS, "cards_spreads")
 
 
 def _match(leg: Mapping[str, Any]) -> str:
@@ -42,6 +45,11 @@ def _minute(leg: Mapping[str, Any]) -> str:
 def _count_words(leg: Mapping[str, Any], *, of_needed: bool = True) -> str:
     """The leg's count in plain words: "3 of 4" for a live Over, "2 goals" otherwise, the score for a result."""
     market, count = leg.get("market"), leg.get("count")
+    if market in TEAM_CARDS and count is not None:
+        return f"{leg.get(TEAM_CARDS[market])} {count} card{'' if count == 1 else 's'}"
+    if market == "cards_spreads":
+        cards = _cards(leg)
+        return f"{leg.get('home_team')} {cards[0]}, {leg.get('away_team')} {cards[1]} cards" if cards else ""
     if market in ("goals", "cards", "corners") and count is not None:
         if of_needed and leg.get("needed"):
             return f"{count} of {leg['needed']}"
@@ -51,7 +59,7 @@ def _count_words(leg: Mapping[str, Any], *, of_needed: bool = True) -> str:
 
 
 def _spix_count(leg: Mapping[str, Any]) -> str:
-    return " on Spix's count" if leg.get("market") == "cards" else ""
+    return " on Spix's count" if leg.get("market") in CARDS else ""
 
 
 def _key(*parts: Any) -> str:
@@ -61,7 +69,9 @@ def _key(*parts: Any) -> str:
 def _progress(leg: Mapping[str, Any]) -> str:
     head = f"{leg['label']} · {_match(leg)}{_minute(leg)}"
     words = _count_words(leg)
-    if leg.get("market") in ("goals", "cards", "corners"):
+    if leg.get("market") == "cards_spreads":
+        return f"{head}\n{words}{_spix_count(leg)}."
+    if leg.get("market") in ("goals", "cards", "corners", *TEAM_CARDS):
         if leg.get("needed"):
             left = leg["needed"] - (leg.get("count") or 0)
             return f"{head}\n{words}{_spix_count(leg)}. {left} more needed."
@@ -69,10 +79,20 @@ def _progress(leg: Mapping[str, Any]) -> str:
     return f"{head}\nScore {words}."
 
 
+def _cards(leg: Mapping[str, Any]) -> Optional[tuple]:
+    """A cards handicap leg's (home, away) cards on Spix's count, or None before they are known."""
+    pair = leg.get("cards")
+    return tuple(pair) if pair and len(pair) == 2 and None not in pair else None
+
+
 def _decision(leg: Mapping[str, Any], *, early: bool) -> str:
     state = leg["state"]
     head = f"{MARK[state]} {HEADING[state]} · {_match(leg)}{_minute(leg)}"
-    body = f"{leg['label']}: {_count_words(leg, of_needed=False)}{_spix_count(leg)}."
+    words = _count_words(leg, of_needed=False)
+    if not words and leg.get("market") == "cards_spreads":
+        body = f"{leg['label']}."
+    else:
+        body = f"{leg['label']}: {words}{_spix_count(leg)}."
     if early and state in ("won", "lost"):
         body += f" This leg is {state} whatever happens next."
     if leg.get("note"):
@@ -101,7 +121,9 @@ def _full_time(bet: Mapping[str, Any], event_id: str) -> str:
     first = legs[0]
     lines = [f"Full time · {_match(first)} {_score(first)}".rstrip()]
     for leg in legs:
-        count = f" ({leg['count']})" if leg.get("market") in ("goals", "cards", "corners") and leg.get("count") is not None else ""
+        count = f" ({leg['count']})" if leg.get("market") in ("goals", "cards", "corners", *TEAM_CARDS) and leg.get("count") is not None else ""
+        if leg.get("market") == "cards_spreads" and _cards(leg):
+            count = " ({}–{})".format(*_cards(leg))
         lines.append(f"{MARK.get(leg['state'], '?')} {leg['label']}{count}")
     lines.append(f"{bet.get('name') or 'Your bet'}: {_record(bet['legs'])}.")
     return "\n".join(lines)
@@ -139,8 +161,19 @@ def compose(before: Mapping[str, Any], after: Mapping[str, Any], *, mode: str,
             add("cant_follow", "decision", f"{leg['label']} · {_match(leg)}\n{leg['note']}",
                 _key(leg["id"], "cant_follow"))
             continue
+        if state == "live" and leg.get("market") == "cards_spreads":
+            # either team's card is news; a count going down is a correction, the other team's card is not
+            now_cards, was_cards = _cards(leg), _cards(was)
+            if now_cards and was_cards and now_cards != was_cards:
+                if any(n < w for n, w in zip(now_cards, was_cards)):
+                    add("correction", "progress",
+                        f"↩ Correction · {_match(leg)}\n{leg['label']} is back to {_count_words(leg)}"
+                        f"{_spix_count(leg)}.", _key(leg["id"], "down", *now_cards))
+                else:
+                    add("progress", "progress", _progress(leg), _key(leg["id"], "cards", *now_cards))
+            continue
         if state == "live" and leg.get("count") is not None and was.get("count") is not None:
-            if leg["count"] < was["count"] and leg["market"] in ("goals", "cards", "corners", "btts"):
+            if leg["count"] < was["count"] and leg["market"] in ("goals", "cards", "corners", "btts", *TEAM_CARDS):
                 add("correction", "progress",
                     f"↩ Correction · {_match(leg)}\n{leg['label']} is back to {_count_words(leg)}{_spix_count(leg)}.",
                     _key(leg["id"], "down", leg["count"]))
@@ -190,6 +223,8 @@ def live_text(bet: Mapping[str, Any], *, now: datetime) -> str:
                 parts.append(f"{leg['minute']}'")
         elif leg.get("market") in ("btts", "moneyline", "spreads"):
             parts.append(_score(leg))
+        elif leg.get("market") == "cards_spreads":
+            parts.append(_count_words(leg))
         elif leg.get("count") is not None:
             parts.append(str(leg["count"]))
         if leg.get("note") and state in ("unknown", "waiting", "void"):

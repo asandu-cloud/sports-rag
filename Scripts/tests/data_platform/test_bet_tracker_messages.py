@@ -9,10 +9,11 @@ NOW = datetime(2026, 12, 5, 16, 58, tzinfo=timezone.utc)
 
 def leg(id=1, market="cards", side="over", line=3.5, label="Cards over 3.5", state="live", count=2, needed=4,
         minute=58, status="2H", score=(1, 0), event="99", home="Everton", away="Wolves",
-        kickoff="2026-12-05T15:00:00+00:00", note=None):
+        kickoff="2026-12-05T15:00:00+00:00", note=None, cards=None):
     return {"id": id, "event_id": event, "home_team": home, "away_team": away, "kickoff": kickoff, "market": market,
             "side": side, "line": line, "label": label, "state": state, "count": count, "needed": needed,
-            "minute": minute, "match_status": status, "score": {"home": score[0], "away": score[1]}, "note": note}
+            "minute": minute, "match_status": status, "score": {"home": score[0], "away": score[1]}, "note": note,
+            **({"cards": list(cards)} if cards is not None else {})}
 
 
 def bet(*legs, name="Saturday cards"):
@@ -133,3 +134,50 @@ def test_a_handicap_or_result_moving_against_the_side_is_not_a_correction():
     messages = compose(bet(leg(**away, count=0, score=(0, 0))), bet(leg(**away, count=-1, score=(1, 0))),
                        mode="every")
     assert [m["kind"] for m in messages] == ["progress"]
+
+
+def test_total_cards_messages_are_unchanged():
+    from data_platform.services.bet_tracker_messages import compose
+
+    [progress] = compose(bet(leg(count=2)), bet(leg(count=3, minute=61)), mode="every")
+    assert progress["text"] == "Cards over 3.5 · Everton v Wolves, 61'\n3 of 4 on Spix's count. 1 more needed."
+    [won] = compose(bet(leg(count=3)), bet(leg(count=4, state="won", minute=74)), mode="decisions")
+    assert won["text"] == ("✓ Leg won · Everton v Wolves, 74'\n"
+                           "Cards over 3.5: 4 cards on Spix's count. This leg is won whatever happens next.")
+
+
+def test_team_cards_say_the_team_its_count_and_what_is_still_needed():
+    from data_platform.services.bet_tracker_messages import compose
+
+    home = dict(market="home_cards", side="over", line=2.5, label="Everton over 2.5 cards", needed=3)
+    [progress] = compose(bet(leg(**home, count=1)), bet(leg(**home, count=2, minute=61)), mode="every")
+    assert progress["text"] == "Everton over 2.5 cards · Everton v Wolves, 61'\nEverton 2 cards on Spix's count. 1 more needed."
+    away = dict(market="away_cards", side="under", line=1.5, label="Wolves under 1.5 cards", needed=None)
+    [lost] = compose(bet(leg(**away, count=1)), bet(leg(**away, count=2, state="lost", minute=70)), mode="decisions")
+    assert lost["kind"] == "lost"
+    assert "Wolves under 1.5 cards: Wolves 2 cards on Spix's count. This leg is lost" in lost["text"]
+    [down] = compose(bet(leg(**away, count=1)), bet(leg(**away, count=0)), mode="every")
+    assert down["kind"] == "correction" and "Wolves 0 cards on Spix's count" in down["text"]
+
+
+def test_the_cards_handicap_shows_both_teams_counts_and_nothing_needed():
+    from data_platform.services.bet_tracker_messages import compose, live_text
+
+    spread = dict(market="cards_spreads", side="home", line=-0.5, label="Everton −0.5 cards", needed=None)
+    [progress] = compose(bet(leg(**spread, count=0, cards=(2, 2))), bet(leg(**spread, count=1, cards=(3, 2))),
+                         mode="every")
+    assert progress["text"] == "Everton −0.5 cards · Everton v Wolves, 58'\nEverton 3, Wolves 2 cards on Spix's count."
+    assert "needed" not in progress["text"]
+    # the other team's card moves the count against the side: news, not a correction
+    [against] = compose(bet(leg(**spread, count=1, cards=(3, 2))), bet(leg(**spread, count=0, cards=(3, 3))),
+                        mode="every")
+    assert against["kind"] == "progress" and "Everton 3, Wolves 3 cards on Spix's count." in against["text"]
+    [taken_back] = compose(bet(leg(**spread, count=1, cards=(3, 2))), bet(leg(**spread, count=0, cards=(2, 2))),
+                           mode="every")
+    assert taken_back["kind"] == "correction" and "back to Everton 2, Wolves 2 cards" in taken_back["text"]
+    finished = dict(spread, state="won", status="FT", minute=90)
+    messages = compose(bet(leg(**spread, count=1, cards=(3, 2))), bet(leg(**finished, count=1, cards=(3, 2))),
+                       mode="decisions")
+    assert "✓ Everton −0.5 cards (3–2)" in messages[0]["text"]
+    assert "Everton 3, Wolves 2 cards" in live_text(bet(leg(**spread, count=1, cards=(3, 2))), now=NOW)
+    assert "Everton 3, Wolves 2 cards" in live_text(bet(leg(**finished, count=1, cards=(3, 2))), now=NOW)
