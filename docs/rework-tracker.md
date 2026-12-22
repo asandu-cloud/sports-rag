@@ -6568,3 +6568,9 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   (`bet_tracker_rules.py`): "Brentford +0.5 cards" wins when Brentford get as many cards as Fulham or more. D158's
   7.5.1 says "or fewer", which is wrong; the canvas had the same slip (fixed). Sent to the backend through the
   orchestrator.
+- 23 Dec, frontend, task 1 (plan `2026-12-23-new-markets-display.md`): the 19 markets have names in Most likely and
+  the slip ("Double chance", "Team goals", "Cards handicap"), headings with the team names ("Everton's goals"), the
+  six families with only the markets a read lists, the line stepper on the corners and cards handicaps, and plain
+  notes (both handicap sides, true to the grading; team corners and cards; how cards are counted). Nothing else on
+  screen changes: a narrow block's Most likely, Value, Explore and board card are byte-identical to main (checked by
+  hash). app.js at `markets-20261223a`. 1 new test file; 32 JS files pass; Python 4,009 passed, 5 skipped.

@@ -99,9 +99,39 @@ function marketLabel(group) {
 // ----- Recommendation layer (recommendations.v1, design B "tiles", D63) -----
 // The block is built by the backend; these helpers only draw it. Chances are the
 // bookmakers' own view without their margin, so prices sit beside them as figures.
-const RECS_MARKETS = { moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners' };
-const RECS_UNITS = { goals: ' goals', corners: ' corners' };
+// The wide list's markets (D158, D161) carry short names for Most likely and the slip; their headings are below.
+const RECS_MARKETS = {
+  moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners',
+  double_chance: 'Double chance', home_goals: 'Team goals', away_goals: 'Team goals', h1_goals: 'First-half goals',
+  h2_goals: 'Second-half goals', h1_moneyline: 'First-half result', h2_moneyline: 'Second-half result',
+  home_corners: 'Team corners', away_corners: 'Team corners', corners_spreads: 'Corners handicap', cards: 'Cards',
+  cards_spreads: 'Cards handicap', home_cards: 'Team cards', away_cards: 'Team cards',
+};
+const RECS_UNITS = {
+  goals: ' goals', corners: ' corners', cards: ' cards', home_goals: ' goals', away_goals: ' goals', h1_goals: ' goals',
+  h2_goals: ' goals', home_corners: ' corners', away_corners: ' corners', home_cards: ' cards', away_cards: ' cards',
+};
 const RECS_TILE_MARKETS = new Set(['moneyline', 'btts']);
+// Handicaps step by the home side's line, each paired with the away side's opposite line.
+const RECS_HANDICAPS = new Set(['spreads', 'corners_spreads', 'cards_spreads']);
+// Headings for the wide list (D158 7.5.1); {home} and {away} are the team names. Others use RECS_MARKETS.
+const RECS_HEADINGS = {
+  double_chance: 'Double chance', home_goals: "{home}'s goals", away_goals: "{away}'s goals",
+  h1_goals: 'Goals in the first half', h2_goals: 'Goals in the second half', h1_moneyline: 'First-half result',
+  h2_moneyline: 'Second-half result', home_corners: "{home}'s corners", away_corners: "{away}'s corners",
+  corners_spreads: 'Corners handicap', cards: 'Cards', cards_spreads: 'Cards handicap', home_cards: "{home}'s cards",
+  away_cards: "{away}'s cards",
+};
+// Explore the match's families on a wide read, each with its markets and the words on their choices (D161).
+const RECS_FAMILIES = [
+  { id: 'result', name: 'Result', markets: [['moneyline', 'Full time'], ['double_chance', 'Double chance'], ['h1_moneyline', 'First half'], ['h2_moneyline', 'Second half']] },
+  { id: 'goals', name: 'Goals', markets: [['goals', 'Match'], ['home_goals', '{home}'], ['away_goals', '{away}'], ['h1_goals', 'First half'], ['h2_goals', 'Second half']] },
+  { id: 'btts', name: 'Both teams to score', markets: [['btts', 'Full time']] },
+  { id: 'handicap', name: 'Handicap', markets: [['spreads', 'Full time']] },
+  { id: 'corners', name: 'Corners', markets: [['corners', 'Match'], ['home_corners', '{home}'], ['away_corners', '{away}'], ['corners_spreads', 'Handicap']] },
+  { id: 'cards', name: 'Cards', markets: [['cards', 'Match'], ['cards_spreads', 'Handicap'], ['home_cards', '{home}'], ['away_cards', '{away}']] },
+];
+const RECS_ALWAYS_LISTED = new Set(['moneyline', 'goals', 'btts', 'spreads', 'corners']);
 function chancePercent(p) {
   return `${Math.min(99, Math.max(1, Math.round(Number(p) * 100)))}%`;
 }
@@ -151,6 +181,49 @@ function recsPrice(value) {
 
 function recsMarketName(market) {
   return RECS_MARKETS[market] || marketLabel(market);
+}
+
+const recsTeams = (words, home, away) => words.replace('{home}', home).replace('{away}', away);
+
+function recsMarketHeading(market, home, away) {
+  return RECS_HEADINGS[market] ? recsTeams(RECS_HEADINGS[market], home, away) : recsMarketName(market);
+}
+
+// The families with the markets this read lists: a new market only with options, today's five as the block lists
+// them; a market the frontend does not know is left out, so no raw key shows.
+function recsFamilies(block, home, away) {
+  const listed = new Map((block?.markets || []).map(m => [m.market, m]));
+  const shown = key => listed.has(key) && (RECS_ALWAYS_LISTED.has(key) || Boolean(listed.get(key).options?.length));
+  return RECS_FAMILIES.map(family => ({
+    id: family.id,
+    name: family.name,
+    markets: family.markets.filter(([key]) => shown(key)).map(([key, choice]) => ({ key, choice: recsTeams(choice, home, away) })),
+  })).filter(family => family.markets.length);
+}
+
+// The plain words under a market (D161). Both handicaps grade as goals do: a side with line L wins when its count
+// plus L beats the other side's (bet_tracker_rules). Cards add how they are counted.
+function recsExplainNote(market, homeOption, home, away) {
+  const cardsCount = 'A yellow card counts 1 and a red 2, at most 3 a player. Most bookmakers count the same way; check yours.';
+  if (market === 'corners_spreads' || market === 'cards_spreads') {
+    if (!homeOption || !Number.isFinite(Number(homeOption.line))) return '';
+    const unit = market === 'cards_spreads' ? ['card', 'cards'] : ['corner', 'corners'];
+    const signed = line => `${line > 0 ? '+' : '−'}${Math.abs(line)}`;
+    const side = (team, opp, line) => {
+      const n = Math.abs(line) - 0.5;
+      if (line < 0) return `${team} ${signed(line)} wins if ${team} get ${n === 0 ? 'more' : `at least ${n + 1} more`} ${unit[1]} than ${opp}.`;
+      return n === 0
+        ? `${team} ${signed(line)} wins if ${team} get as many ${unit[1]} as ${opp} or more.`
+        : `${team} ${signed(line)} wins if ${opp} get no more than ${n} more ${unit[n === 1 ? 0 : 1]} than ${team}.`;
+    };
+    const line = Number(homeOption.line);
+    const note = `${side(home, away, line)} ${side(away, home, -line)}`;
+    return market === 'cards_spreads' ? `${note} ${cardsCount}` : note;
+  }
+  if (market === 'home_corners' || market === 'away_corners') return `Only ${market === 'home_corners' ? home : away}'s corners count.`;
+  if (market === 'home_cards' || market === 'away_cards') return `Only ${market === 'home_cards' ? home : away}'s cards count. ${cardsCount}`;
+  if (market === 'cards') return cardsCount;
+  return '';
 }
 
 // The block's prices_as_of is UTC without an offset; it is shown in the viewer's time.
@@ -210,7 +283,7 @@ function recsValueLeg(item, block) {
 // The stepper's lines. Handicap pairs each home line with the away side's opposite line.
 function recsStepperPairs(market) {
   const options = market?.options || [];
-  if (market?.market === 'spreads') {
+  if (RECS_HANDICAPS.has(market?.market)) {
     return options.filter(o => o.side === 'home').sort((a, b) => a.line - b.line).map(home => ({
       text: home.label,
       options: [home, options.find(o => o.side === 'away' && o.line === -home.line)].filter(Boolean),
@@ -3737,6 +3810,7 @@ const appModule = {
     const market = markets.find(m => m.market === view.open) || markets[0];
     if (!market || RECS_TILE_MARKETS.has(market.market)) return;
     const last = recsStepperPairs(market).length - 1;
+    if (last < 0) return; // double chance and the half results have no lines
     view.line[market.market] = Math.min(Math.max(recsLineIndex(market, view.line[market.market]) + delta, 0), last);
     this._paintRecommendations(f);
   },
