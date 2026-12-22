@@ -26,7 +26,7 @@ Building the code started 20 Dec (owner: build now, run once the backfill has la
 | 2 | Half shares and dispersion | Done | 917e7c9, done commit | 3 tests; suite 3,991 passed, 5 skipped. First-half shares 0.43–0.46; corners alpha 0.06–0.09; cards alpha 0–0.11 |
 | 3 | The models | Done | 187579d, done commit | 4 tests; suite 3,995 passed, 5 skipped. Not scored on 2026 (kept for the one named run) |
 | 4 | Scoring and the report | Done | e6edc25, done commit | 4 tests; suite 3,999 passed, 5 skipped. Zero line exact on 62,050 real bets |
-| 5 | The run | Waiting for the backfill | | |
+| 5 | The run | Done | no start commit (run first, on 546fe2b), done commit | Run 22 Dec 09:02 UTC on 546fe2b: 83,740 bets on 1,476 matches, zero line exact. No model beats the market on any of the 14 markets; report `Research/new-markets-bench-2026-12-22/` |
 
 ## Global Constraints
 
@@ -128,6 +128,6 @@ test `Scripts/tests/game_read/test_new_market_models.py`.
 
 ### Task 5: The run
 
-- [ ] After plan 2's backfill has landed (the price table alone gives only Oct–Dec), commit, then run once:
+- [x] After plan 2's backfill has landed (the price table alone gives only Oct–Dec), commit, then run once:
   the command above. Report to the owner in plain words: which markets, if any, a model beats the market on, by how
   much, and on how many bets. Tracker line with the result; nothing changes live.
