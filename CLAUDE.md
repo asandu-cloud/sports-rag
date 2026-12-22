@@ -58,7 +58,7 @@ on it. The Discord bot still runs the old engine until A7.
 - **Cobalt palette live 9 Nov (D80).** Cobalt `#0246A4` replaced the turf green, lime cream `#D5F097` the
   highlighter, and mint cream `#F2FFFA` is the light ground; the dark theme uses a light cobalt `#88B4F2`. Since
   9 Nov evening the dark theme is "cobalt night" (D85): near-black greys with a faint cobalt tint (`--bg #111316`)
-  and mint cream text. Cache tags are `priced-20261219b` (style.css; D160), `priced-20261219c` (app.js; D160), `plain-20261217c` (fixtures-tab.js; D157), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
+  and mint cream text. Cache tags are `markets-20261223b` (style.css; D161), `markets-20261223d` (app.js; D161), `plain-20261217c` (fixtures-tab.js; D157), `home-20261217a` (home-hero.js), `wins-20261217a` (home-wins.js), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144),
   `research-20261204a` (the research files; D145, D107, D111, D112, D114, D116–D118, D121, D133, D134), `loaders-20261124a` (loaders.js/.css; D112, D113, D132) and `night-20261109a` (theme.js). Open for the owner: the steel blue of the Away segment and the "preliminary" label now sits close to
   the cobalt.
 - **Home page opening live 11 Nov (D98, owner).** "Every match, read for you", with three tilted packs from the
@@ -435,6 +435,13 @@ on it. The Discord bot still runs the old engine until A7.
   **no model beats the bookmakers on any of the 14 new markets.** market-split matches the market on the goals and
   result markets (within ±0.25%) and adds nothing; half-split and team-counts are worse. Value bets lose on 20 of 21
   rows. Report: `Research/new-markets-bench-2026-12-22/report.md`. Nothing changes live.
+  Merged 23 Dec, not released, all off: the cards handicap sentence in the spec fixed (as many cards or more wins for
+  +0.5; graded like goals); the tracker's Telegram messages give the new card bets the live count and "on Spix's
+  count" (owner); and the new-markets display (D161, frontend 3e44cdc, owner approved option A): a wide read's
+  Explore the match draws families, then markets, then the market, with plain handicap and cards notes; new markets
+  read "More likely", never "Spix's pick"; narrow cards unchanged; `/app?preview=markets` shows the real Everton v
+  Chelsea card (17 Oct). Open for the owner: `/api/bets` accepts new-market legs while the switch is off (the site
+  never offers them); a lock is a small backend change. A wide board card counts the new markets in "N suggestions".
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
