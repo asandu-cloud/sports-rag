@@ -6545,14 +6545,20 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
 - 20 Dec, frontend: the saved preview card (`static/preview/pick-evidence-priced-card.json`) now says "at this price"
   in its one detail line, as the live v2 cards do. That text only; the file has no cache tag.
 
-**D161 — New markets display, frontend (23 Dec; owner; frontend, D-number from the orchestrator).** Refers back to
-D158. The owner chose option A on the canvas "Explore the Match: Rounded" (23 Dec): Explore the match draws a
-`wide.v1` block as families (Result, Goals, Both teams to score, Handicap, Corners, Cards), then the market. Rounded
-corners only inside Explore (owner); a block without `options_list` draws exactly as today. New markets read "More
-likely", never "Spix's pick", in line with the 22 Dec bench (no model beats the bookmakers on them). Shown with
-`/app?preview=markets` on a saved real Everton v Chelsea card (backend builds it); `SPIX_NEW_MARKETS` stays off.
-Design `docs/superpowers/specs/2026-12-23-new-markets-display-design.md` (owner approved 23 Dec); plan
-`docs/superpowers/plans/2026-12-23-new-markets-display.md` (3 tasks).
+**D161 — New-markets display (23 Dec; owner chose option A; frontend; backend's part).**
+- 23 Dec, backend: a full saved card for the display, `docs/superpowers/specs/2026-12-17-new-markets-sample-card.json`
+  (the `match-read-card.v2` shape of `static/preview/pick-evidence-priced-card.json`). Everton v Chelsea (17 Oct),
+  built as the sample block was: the golden read replayed with `SPIX_NEW_MARKETS=on` set inline, then the website's own
+  `_card_from_read` with `SPIX_RECOMMENDATIONS=on` and `SPIX_PICK_EVIDENCE=priced` inline. Priced like this reads
+  copies of the server's files. 16 markets in the list, the recommendations block the same as the sample block's apart
+  from Priced like this, which shows on the goals pick only; the corners and double chance picks have no rows (that
+  history starts 6 and 9 Oct). No `.env` change, no requests, nothing written under `Index/`.
+- 23 Dec, frontend: the design and plan. Explore the match draws a `wide.v1` block as families (Result, Goals, Both
+  teams to score, Handicap, Corners, Cards), then the market; refers back to D158. Rounded corners only inside Explore
+  (owner); a block without `options_list` draws exactly as today. New markets read "More likely", never "Spix's pick",
+  in line with the 22 Dec bench. Shown with `/app?preview=markets` on the card above; `SPIX_NEW_MARKETS` stays off.
+  Design `docs/superpowers/specs/2026-12-23-new-markets-display-design.md` (owner approved 23 Dec); plan
+  `docs/superpowers/plans/2026-12-23-new-markets-display.md` (3 tasks).
 - 23 Dec, frontend: the cards handicap is graded exactly as the goals handicap, with cards counted
   (`bet_tracker_rules.py`): "Brentford +0.5 cards" wins when Brentford get as many cards as Fulham or more. D158's
   7.5.1 says "or fewer", which is wrong; the canvas had the same slip (fixed). Sent to the backend through the
