@@ -6482,6 +6482,11 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   handicap on 66% of matches, each team's cards on 60%. The cards handicap reads the other way round from goals
   ("Fulham −0.5 cards" wins when Fulham get more cards), which the screens may need to say. Suite 4,009 passed;
   golden unchanged.
+- OddsPapi one-match test (22 Dec, the owner's plan of 21 Dec): refused again, 403 RESTRICTED_ACCESS on
+  `/v4/historical-odds` at the first call. No backfill was running before it; afterwards still 699 done, 571 priced,
+  and no new log lines. No more OddsPapi history calls. The OddsPapi file stays at 571 priced matches (January to
+  October 2026). The bench's one 2026 run can now go ahead on that file plus the price table, once the owner or the
+  orchestrator says go.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
