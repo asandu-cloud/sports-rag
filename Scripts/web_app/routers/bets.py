@@ -128,7 +128,7 @@ def list_bets(status: Optional[str] = None, user: Optional[Dict[str, Any]] = Dep
 
 @router.post("", status_code=201)
 def track(body: BetBody, user: Optional[Dict[str, Any]] = Depends(get_current_user)):
-    from data_platform.services.bet_tracker_rules import label, supported
+    from data_platform.services.bet_tracker_rules import label, offered, supported
 
     user = _member(user)
     seen = set()
@@ -136,6 +136,8 @@ def track(body: BetBody, user: Optional[Dict[str, Any]] = Depends(get_current_us
         if not supported(leg.model_dump()):
             _refuse(422, "unsupported_leg", "Spix can follow results, handicaps, goals, both teams to score, "
                                             "corners and cards, on whole, half or quarter lines.")
+        if not offered(leg.model_dump()):
+            _refuse(422, "market_not_offered", "Spix doesn't offer this market.")
         key = (leg.event_id, leg.market, leg.side, leg.line)
         if key in seen:
             _refuse(422, "duplicate_leg", "The same leg is in the bet twice.")
