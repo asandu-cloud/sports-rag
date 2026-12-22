@@ -442,7 +442,8 @@ on it. The Discord bot still runs the old engine until A7.
   Explore the match draws families, then markets, then the market, with plain handicap and cards notes; new markets
   read "More likely", never "Spix's pick"; narrow cards unchanged; `/app?preview=markets` shows the real Everton v
   Chelsea card (17 Oct). A board card counts only Spix's picks in "N suggestions" (owner). Owner, 23 Dec: lock
-  `/api/bets` against new-market legs while the switch is off (backend, to come).
+  `/api/bets` against new-market legs while the switch is off; merged 23 Dec (retired markets always refused; saved
+  bets still settle), not released.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
