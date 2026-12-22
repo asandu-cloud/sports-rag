@@ -6544,3 +6544,16 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   suite 3,983 passed; golden unchanged.
 - 20 Dec, frontend: the saved preview card (`static/preview/pick-evidence-priced-card.json`) now says "at this price"
   in its one detail line, as the live v2 cards do. That text only; the file has no cache tag.
+
+**D161 — New markets display, frontend (23 Dec; owner; frontend, D-number from the orchestrator).** Refers back to
+D158. The owner chose option A on the canvas "Explore the Match: Rounded" (23 Dec): Explore the match draws a
+`wide.v1` block as families (Result, Goals, Both teams to score, Handicap, Corners, Cards), then the market. Rounded
+corners only inside Explore (owner); a block without `options_list` draws exactly as today. New markets read "More
+likely", never "Spix's pick", in line with the 22 Dec bench (no model beats the bookmakers on them). Shown with
+`/app?preview=markets` on a saved real Everton v Chelsea card (backend builds it); `SPIX_NEW_MARKETS` stays off.
+Design `docs/superpowers/specs/2026-12-23-new-markets-display-design.md` (owner approved 23 Dec); plan
+`docs/superpowers/plans/2026-12-23-new-markets-display.md` (3 tasks).
+- 23 Dec, frontend: the cards handicap is graded exactly as the goals handicap, with cards counted
+  (`bet_tracker_rules.py`): "Brentford +0.5 cards" wins when Brentford get as many cards as Fulham or more. D158's
+  7.5.1 says "or fewer", which is wrong; the canvas had the same slip (fixed). Sent to the backend through the
+  orchestrator.
