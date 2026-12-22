@@ -6566,3 +6566,33 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   copies of the server's files. 16 markets in the list, the recommendations block the same as the sample block's apart
   from Priced like this, which shows on the goals pick only; the corners and double chance picks have no rows (that
   history starts 6 and 9 Oct). No `.env` change, no requests, nothing written under `Index/`.
+- 23 Dec, frontend: the design and plan. Explore the match draws a `wide.v1` block as families (Result, Goals, Both
+  teams to score, Handicap, Corners, Cards), then the market; refers back to D158. Rounded corners only inside Explore
+  (owner); a block without `options_list` draws exactly as today. New markets read "More likely", never "Spix's pick",
+  in line with the 22 Dec bench. Shown with `/app?preview=markets` on the card above; `SPIX_NEW_MARKETS` stays off.
+  Design `docs/superpowers/specs/2026-12-23-new-markets-display-design.md` (owner approved 23 Dec); plan
+  `docs/superpowers/plans/2026-12-23-new-markets-display.md` (3 tasks).
+- 23 Dec, frontend: the cards handicap is graded exactly as the goals handicap, with cards counted
+  (`bet_tracker_rules.py`): "Brentford +0.5 cards" wins when Brentford get as many cards as Fulham or more. D158's
+  7.5.1 says "or fewer", which is wrong; the canvas had the same slip (fixed). Sent to the backend through the
+  orchestrator.
+- 23 Dec, frontend, task 1 (plan `2026-12-23-new-markets-display.md`): the 19 markets have names in Most likely and
+  the slip ("Double chance", "Team goals", "Cards handicap"), headings with the team names ("Everton's goals"), the
+  six families with only the markets a read lists, the line stepper on the corners and cards handicaps, and plain
+  notes (both handicap sides, true to the grading; team corners and cards; how cards are counted). Nothing else on
+  screen changes: a narrow block's Most likely, Value, Explore and board card are byte-identical to main (checked by
+  hash). app.js at `markets-20261223a`. 1 new test file; 32 JS files pass; Python 4,009 passed, 5 skipped.
+- 23 Dec, frontend, task 2: Explore the match draws a `wide.v1` block as families, then the family's markets (a tray,
+  only when a family has more than one), then the market: heading with the team names, the summary ("More likely" for
+  new markets, "Spix's pick here" only where `spix_leans`), the plain note, the line stepper on every line market,
+  tiles with a chance bar, and one row per option for three-option markets. A family remembers its open market while
+  the page is open. Rounded corners, pills and the spacing of option A sit under `.recs-wide` only; a narrow block is
+  byte-identical to main. app.js `markets-20261223b`, style.css `markets-20261223a`. 32 JS files pass; Python 4,009
+  passed, 5 skipped.
+- 23 Dec, frontend, task 3: `/app?preview=markets` puts backend's real Everton v Chelsea card
+  (`static/preview/new-markets-card.json`, the spec file byte for byte) on today's board for that browser tab; the
+  board's line and the match page's note now name each sample's own match and date ("played on 17 Oct … the wider
+  list of markets"). From the screenshots: the families wrap onto a second line on a phone, so Corners and Cards are
+  never hidden off to the side (the canvas scrolled them); the "More likely" mark no longer stretches across a row;
+  two tiles' labels line up. app.js `markets-20261223d`, style.css `markets-20261223b`. 32 JS files pass; Python
+  4,009 passed, 5 skipped; golden no changes across 54 fixtures.

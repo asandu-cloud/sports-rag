@@ -99,9 +99,39 @@ function marketLabel(group) {
 // ----- Recommendation layer (recommendations.v1, design B "tiles", D63) -----
 // The block is built by the backend; these helpers only draw it. Chances are the
 // bookmakers' own view without their margin, so prices sit beside them as figures.
-const RECS_MARKETS = { moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners' };
-const RECS_UNITS = { goals: ' goals', corners: ' corners' };
+// The wide list's markets (D158, D161) carry short names for Most likely and the slip; their headings are below.
+const RECS_MARKETS = {
+  moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners',
+  double_chance: 'Double chance', home_goals: 'Team goals', away_goals: 'Team goals', h1_goals: 'First-half goals',
+  h2_goals: 'Second-half goals', h1_moneyline: 'First-half result', h2_moneyline: 'Second-half result',
+  home_corners: 'Team corners', away_corners: 'Team corners', corners_spreads: 'Corners handicap', cards: 'Cards',
+  cards_spreads: 'Cards handicap', home_cards: 'Team cards', away_cards: 'Team cards',
+};
+const RECS_UNITS = {
+  goals: ' goals', corners: ' corners', cards: ' cards', home_goals: ' goals', away_goals: ' goals', h1_goals: ' goals',
+  h2_goals: ' goals', home_corners: ' corners', away_corners: ' corners', home_cards: ' cards', away_cards: ' cards',
+};
 const RECS_TILE_MARKETS = new Set(['moneyline', 'btts']);
+// Handicaps step by the home side's line, each paired with the away side's opposite line.
+const RECS_HANDICAPS = new Set(['spreads', 'corners_spreads', 'cards_spreads']);
+// Headings for the wide list (D158 7.5.1); {home} and {away} are the team names. Others use RECS_MARKETS.
+const RECS_HEADINGS = {
+  double_chance: 'Double chance', home_goals: "{home}'s goals", away_goals: "{away}'s goals",
+  h1_goals: 'Goals in the first half', h2_goals: 'Goals in the second half', h1_moneyline: 'First-half result',
+  h2_moneyline: 'Second-half result', home_corners: "{home}'s corners", away_corners: "{away}'s corners",
+  corners_spreads: 'Corners handicap', cards: 'Cards', cards_spreads: 'Cards handicap', home_cards: "{home}'s cards",
+  away_cards: "{away}'s cards",
+};
+// Explore the match's families on a wide read, each with its markets and the words on their choices (D161).
+const RECS_FAMILIES = [
+  { id: 'result', name: 'Result', markets: [['moneyline', 'Full time'], ['double_chance', 'Double chance'], ['h1_moneyline', 'First half'], ['h2_moneyline', 'Second half']] },
+  { id: 'goals', name: 'Goals', markets: [['goals', 'Match'], ['home_goals', '{home}'], ['away_goals', '{away}'], ['h1_goals', 'First half'], ['h2_goals', 'Second half']] },
+  { id: 'btts', name: 'Both teams to score', markets: [['btts', 'Full time']] },
+  { id: 'handicap', name: 'Handicap', markets: [['spreads', 'Full time']] },
+  { id: 'corners', name: 'Corners', markets: [['corners', 'Match'], ['home_corners', '{home}'], ['away_corners', '{away}'], ['corners_spreads', 'Handicap']] },
+  { id: 'cards', name: 'Cards', markets: [['cards', 'Match'], ['cards_spreads', 'Handicap'], ['home_cards', '{home}'], ['away_cards', '{away}']] },
+];
+const RECS_ALWAYS_LISTED = new Set(['moneyline', 'goals', 'btts', 'spreads', 'corners']);
 function chancePercent(p) {
   return `${Math.min(99, Math.max(1, Math.round(Number(p) * 100)))}%`;
 }
@@ -151,6 +181,49 @@ function recsPrice(value) {
 
 function recsMarketName(market) {
   return RECS_MARKETS[market] || marketLabel(market);
+}
+
+const recsTeams = (words, home, away) => words.replace('{home}', home).replace('{away}', away);
+
+function recsMarketHeading(market, home, away) {
+  return RECS_HEADINGS[market] ? recsTeams(RECS_HEADINGS[market], home, away) : recsMarketName(market);
+}
+
+// The families with the markets this read lists: a new market only with options, today's five as the block lists
+// them; a market the frontend does not know is left out, so no raw key shows.
+function recsFamilies(block, home, away) {
+  const listed = new Map((block?.markets || []).map(m => [m.market, m]));
+  const shown = key => listed.has(key) && (RECS_ALWAYS_LISTED.has(key) || Boolean(listed.get(key).options?.length));
+  return RECS_FAMILIES.map(family => ({
+    id: family.id,
+    name: family.name,
+    markets: family.markets.filter(([key]) => shown(key)).map(([key, choice]) => ({ key, choice: recsTeams(choice, home, away) })),
+  })).filter(family => family.markets.length);
+}
+
+// The plain words under a market (D161). Both handicaps grade as goals do: a side with line L wins when its count
+// plus L beats the other side's (bet_tracker_rules). Cards add how they are counted.
+function recsExplainNote(market, homeOption, home, away) {
+  const cardsCount = 'A yellow card counts 1 and a red 2, at most 3 a player. Most bookmakers count the same way; check yours.';
+  if (market === 'corners_spreads' || market === 'cards_spreads') {
+    if (!homeOption || !Number.isFinite(Number(homeOption.line))) return '';
+    const unit = market === 'cards_spreads' ? ['card', 'cards'] : ['corner', 'corners'];
+    const signed = line => `${line > 0 ? '+' : '−'}${Math.abs(line)}`;
+    const side = (team, opp, line) => {
+      const n = Math.abs(line) - 0.5;
+      if (line < 0) return `${team} ${signed(line)} wins if ${team} get ${n === 0 ? 'more' : `at least ${n + 1} more`} ${unit[1]} than ${opp}.`;
+      return n === 0
+        ? `${team} ${signed(line)} wins if ${team} get as many ${unit[1]} as ${opp} or more.`
+        : `${team} ${signed(line)} wins if ${opp} get no more than ${n} more ${unit[n === 1 ? 0 : 1]} than ${team}.`;
+    };
+    const line = Number(homeOption.line);
+    const note = `${side(home, away, line)} ${side(away, home, -line)}`;
+    return market === 'cards_spreads' ? `${note} ${cardsCount}` : note;
+  }
+  if (market === 'home_corners' || market === 'away_corners') return `Only ${market === 'home_corners' ? home : away}'s corners count.`;
+  if (market === 'home_cards' || market === 'away_cards') return `Only ${market === 'home_cards' ? home : away}'s cards count. ${cardsCount}`;
+  if (market === 'cards') return cardsCount;
+  return '';
 }
 
 // The block's prices_as_of is UTC without an offset; it is shown in the viewer's time.
@@ -210,7 +283,7 @@ function recsValueLeg(item, block) {
 // The stepper's lines. Handicap pairs each home line with the away side's opposite line.
 function recsStepperPairs(market) {
   const options = market?.options || [];
-  if (market?.market === 'spreads') {
+  if (RECS_HANDICAPS.has(market?.market)) {
     return options.filter(o => o.side === 'home').sort((a, b) => a.line - b.line).map(home => ({
       text: home.label,
       options: [home, options.find(o => o.side === 'away' && o.line === -home.line)].filter(Boolean),
@@ -549,8 +622,18 @@ function renderEvidenceSheet(f, ref, options = {}) {
 // ----- Sample match (D84): a link-only preview of the pick evidence while no club matches are on -----
 // ?preview=evidence puts a saved real card (Brighton v Brentford, 8 Nov, built by the production pick-evidence code)
 // on today's board for the browser session, labelled as a preview; ?preview=priced shows the same match as Priced like
-// this draws it (D160); ?preview=off ends it. Nothing is written anywhere.
-const PREVIEW_CARDS = { evidence: '/static/preview/pick-evidence-card.json', priced: '/static/preview/pick-evidence-priced-card.json' };
+// this draws it (D160); ?preview=markets shows the wider list of markets on Everton v Chelsea, 17 Oct (D161);
+// ?preview=off ends it. Nothing is written anywhere.
+const PREVIEW_CARDS = {
+  evidence: '/static/preview/pick-evidence-card.json',
+  priced: '/static/preview/pick-evidence-priced-card.json',
+  markets: '/static/preview/new-markets-card.json',
+};
+const PREVIEW_NOTES = {
+  evidence: { played: '8 Nov', shows: 'the pick evidence' },
+  priced: { played: '8 Nov', shows: 'the pick evidence' },
+  markets: { played: '17 Oct', shows: 'the wider list of markets' },
+};
 function previewMode(search, stored) {
   const asked = new URLSearchParams(search || '').get('preview');
   if (asked === 'off') return null;
@@ -567,8 +650,15 @@ function previewMatchCard(card, now) {
   return { ...card, preview: true, fixture: { ...card.fixture, kickoff: start } };
 }
 
-function renderPreviewNote(f) {
-  return `<p class="preview-note"><b>Preview.</b> ${esc(f.home)} v ${esc(f.away)} was played on 8 Nov. It is shown here as a sample match so the pick evidence can be seen while no club matches are on. It is not a real fixture today.</p>`;
+// The board's line above the sample (plain text; the board escapes its notices).
+function previewBoardNotice(f, mode = 'evidence') {
+  const about = PREVIEW_NOTES[mode] || PREVIEW_NOTES.evidence;
+  return `Preview: ${f.home} v ${f.away}, played on ${about.played}, is shown as a sample match so ${about.shows} can be seen. It is not a real fixture today.`;
+}
+
+function renderPreviewNote(f, mode = 'evidence') {
+  const about = PREVIEW_NOTES[mode] || PREVIEW_NOTES.evidence;
+  return `<p class="preview-note"><b>Preview.</b> ${esc(f.home)} v ${esc(f.away)} was played on ${about.played}. It is shown here as a sample match so ${about.shows} can be seen while no club matches are on. It is not a real fixture today.</p>`;
 }
 
 // Most likely and Value: the top of the match page.
@@ -624,9 +714,86 @@ function renderRecommendations(f, view = {}) {
     </section>`;
 }
 
+// A wide read's open family and market (D161): the family asked for, else the open market's, else the first; in it,
+// the open market, else the one last open in that family, else its first. Null when no family has a market.
+function recsWideOpen(block, home, away, view = {}) {
+  const families = recsFamilies(block, home, away);
+  if (!families.length) return null;
+  const has = (family, key) => family.markets.some(m => m.key === key);
+  const family = families.find(x => x.id === view.fam) || families.find(x => has(x, view.open)) || families[0];
+  const key = [view.open, view.famOpen?.[family.id]].find(k => has(family, k)) || family.markets[0].key;
+  return { families, family, market: (block.markets || []).find(m => m.market === key) };
+}
+
+// Explore the match on a wide read (D161, option A): families, then the family's markets, then the market. A new
+// market reads "More likely"; only today's five (spix_leans) read "Spix's pick".
+function renderWideExplorer(f, view = {}) {
+  const block = f.recommendations;
+  const opened = recsWideOpen(block, f.home, f.away, view);
+  if (!opened) return '';
+  const { families, family, market: open } = opened;
+  const added = view.added || (() => false);
+  const pills = families.map(x => `<button type="button" class="recs-fam${x === family ? ' is-on' : ''}" data-recs-fam="${esc(x.id)}" aria-pressed="${x === family}">${esc(x.name)}</button>`).join('');
+  const tray = family.markets.length > 1
+    ? `<div class="recs-mkts" role="group" aria-label="Markets">${family.markets.map(m => `<button type="button" class="recs-mkt${m.key === open.market ? ' is-on' : ''}" data-recs-tab="${esc(m.key)}" aria-pressed="${m.key === open.market}">${esc(m.choice)}</button>`).join('')}</div>`
+    : '';
+  const leans = open.spix_leans === true;
+  let body;
+  if (!open.options?.length) {
+    body = '<p class="recs-note recs-summary"><b>Nothing stands out here.</b> No bookmaker prices this market yet.</p>';
+  } else {
+    const suggested = open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null;
+    const summary = suggested
+      ? `${leans ? "Spix's pick here" : 'More likely'}: ${suggested.label}, ${chanceText(suggested.chance)}.`
+      : 'Nothing stands out here. Every option can still be added.';
+    const pairs = RECS_TILE_MARKETS.has(open.market) ? [] : recsStepperPairs(open);
+    let shown = open.options;
+    let stepper = '';
+    let note = recsExplainNote(open.market, null, f.home, f.away);
+    if (pairs.length) {
+      const index = recsLineIndex(open, view.line?.[open.market]);
+      shown = pairs[index]?.options || [];
+      if (RECS_HANDICAPS.has(open.market)) note = recsExplainNote(open.market, shown.find(o => o.side === 'home') || null, f.home, f.away);
+      stepper = `
+        <div class="recs-stepper">
+          <button type="button" class="recs-step" data-recs-step="-1" aria-label="Lower line"${index <= 0 ? ' disabled' : ''}>−</button>
+          <div class="recs-line" aria-live="polite"><span class="recs-line-text">${esc(pairs[index]?.text || '')}</span><span class="recs-line-pos">Line ${index + 1} of ${pairs.length}</span></div>
+          <button type="button" class="recs-step" data-recs-step="1" aria-label="Higher line"${index >= pairs.length - 1 ? ' disabled' : ''}>+</button>
+        </div>`;
+    }
+    const tiles = shown.map(o => {
+      const pick = recsIsSuggestion(open, o);
+      const width = Math.min(99, Math.max(1, Math.round(Number(o.chance) * 100)));
+      return `
+        <div class="recs-tile${pick ? ' is-pick' : ''}">
+          ${pick ? `<span class="recs-pickmark">${leans ? 'Spix\'s pick' : 'More likely'}</span>` : ''}
+          <span class="recs-option-label">${esc(o.label)}</span>
+          <span class="recs-fig">${recsPrice(o.typical_price)}</span>
+          <span class="recs-option-chance">${esc(recsChance(o))}</span>
+          <span class="recs-bar" aria-hidden="true"><i style="width: ${width}%"></i></span>
+          ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
+        </div>`;
+    }).join('');
+    body = `<p class="recs-note recs-summary">${esc(summary)}</p>
+      ${note ? `<p class="recs-explain">${esc(note)}</p>` : ''}
+      <div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid${shown.length > 2 ? ' recs-rows' : ''}">${tiles}</div></div>`;
+  }
+  return `
+    <section class="recs-section recs-explore recs-wide" aria-labelledby="recsExplore">
+      <h2 class="recs-title" id="recsExplore">Explore the match</h2>
+      <div class="recs-fams" role="group" aria-label="Kinds of bet">${pills}</div>
+      ${tray}
+      <div class="recs-market">
+        <h3 class="recs-h">${esc(recsMarketHeading(open.market, f.home, f.away))}</h3>
+        ${body}
+      </div>
+    </section>`;
+}
+
 // "Explore the match": every market, Spix's suggestion marked, Add on any option.
 function renderMarketExplorer(f, view = {}) {
   const block = f.recommendations;
+  if (block?.options_list === 'wide.v1') return renderWideExplorer(f, view);
   const markets = block?.markets || [];
   const open = markets.find(m => m.market === view.open) || markets[0];
   if (!open) return '';
@@ -3090,7 +3257,7 @@ const appModule = {
     }
     const card = previewMatchCard(this._previewCards[mode], new Date());
     if (!card || !requestedLeagues.some(league => league.id === card.fixture.league)) return null;
-    return { ...this._normaliseMatchReadCard(card, card.fixture.league), isPreview: true };
+    return { ...this._normaliseMatchReadCard(card, card.fixture.league), isPreview: true, previewMode: mode };
   },
 
   async _loadMatchday({ background = false } = {}) {
@@ -3168,7 +3335,7 @@ const appModule = {
     });
     const fixtures = this._mergeSchedule(scheduleLoaded ? scheduleResponse.value : [], persistedCards, availableLeagues, beforeKickoff, listedLeagues);
     const notices = [];
-    if (preview) notices.push(`Preview: ${preview.home} v ${preview.away}, played on 8 Nov, is shown as a sample match so the pick evidence can be seen. It is not a real fixture today.`);
+    if (preview) notices.push(previewBoardNotice(preview, preview.previewMode));
     if (!scheduleLoaded) notices.push('The full fixture schedule could not be loaded. Showing published Match Reads only.');
     const failed = boardResponses.length - successfulBoards.length;
     if (failed) notices.push(`${failed} league${failed === 1 ? '' : 's'} could not load its analyses. Please try again shortly.`);
@@ -3659,7 +3826,7 @@ const appModule = {
   // The recommendation layer's match page: Most likely, Value, Explore the match,
   // then the Match Read's research. Its Value list replaces the old selection list.
   _renderRecommendationsPage(f, container) {
-    container.innerHTML = `${f.isPreview ? renderPreviewNote(f) : ''}
+    container.innerHTML = `${f.isPreview ? renderPreviewNote(f, f.previewMode) : ''}
       <div class="recs" id="recsBlock"></div>
       <section class="match-read-summary" aria-labelledby="recsResearch">
         <h2 class="recs-title recs-head" id="recsResearch">The Match Read</h2>
@@ -3672,6 +3839,7 @@ const appModule = {
       const match = this.currentMatch;
       if (!match?.recommendations) return;
       const tab = event.target.closest('[data-recs-tab]');
+      const fam = event.target.closest('[data-recs-fam]');
       const step = event.target.closest('[data-recs-step]');
       const add = event.target.closest('[data-recs-add]');
       const evidence = event.target.closest('[data-recs-evidence]');
@@ -3681,8 +3849,21 @@ const appModule = {
         const line = document.getElementById(info.dataset.recsInfo);
         if (line) line.hidden = !line.hidden;
         info.setAttribute('aria-expanded', String(!!line && !line.hidden));
+      } else if (fam) {
+        // D161: a family opens on the market last open in it, else its first.
+        const view = this._recsView(match);
+        view.fam = fam.dataset.recsFam;
+        view.open = recsWideOpen(match.recommendations, match.home, match.away, { ...view, open: null })?.market?.market || null;
+        this._paintRecommendations(match);
       } else if (tab) {
-        this._recsView(match).open = tab.dataset.recsTab;
+        const view = this._recsView(match);
+        view.open = tab.dataset.recsTab;
+        const opened = match.recommendations.options_list === 'wide.v1'
+          ? recsWideOpen(match.recommendations, match.home, match.away, { ...view, fam: null }) : null;
+        if (opened) {
+          view.fam = opened.family.id;
+          view.famOpen[opened.family.id] = view.open;
+        }
         this._paintRecommendations(match);
       } else if (step && !step.disabled) this._recsStep(match, Number(step.dataset.recsStep));
       else if (add) this._recsAdd(match, add.dataset.recsAdd);
@@ -3705,7 +3886,7 @@ const appModule = {
 
   _recsView(f) {
     this._recsViews = this._recsViews || {};
-    return (this._recsViews[f.id] = this._recsViews[f.id] || { open: null, line: {} });
+    return (this._recsViews[f.id] = this._recsViews[f.id] || { open: null, line: {}, fam: null, famOpen: {} });
   },
 
   _recsSlipKey(f, leg) {
@@ -3718,7 +3899,7 @@ const appModule = {
     if (!host || !f.recommendations) return;
     const active = document.activeElement;
     const focusKey = active && host.contains(active)
-      ? ['recsTab', 'recsStep', 'recsAdd'].find(key => active.dataset[key] !== undefined)
+      ? ['recsFam', 'recsTab', 'recsStep', 'recsAdd'].find(key => active.dataset[key] !== undefined)
       : null;
     const focusValue = focusKey ? active.dataset[focusKey] : null;
     const view = { ...this._recsView(f), added: leg => slip.legs.some(l => l.key === this._recsSlipKey(f, leg)) };
@@ -3734,9 +3915,12 @@ const appModule = {
   _recsStep(f, delta) {
     const view = this._recsView(f);
     const markets = f.recommendations.markets || [];
-    const market = markets.find(m => m.market === view.open) || markets[0];
+    const market = f.recommendations.options_list === 'wide.v1'
+      ? recsWideOpen(f.recommendations, f.home, f.away, view)?.market
+      : markets.find(m => m.market === view.open) || markets[0];
     if (!market || RECS_TILE_MARKETS.has(market.market)) return;
     const last = recsStepperPairs(market).length - 1;
+    if (last < 0) return; // double chance and the half results have no lines
     view.line[market.market] = Math.min(Math.max(recsLineIndex(market, view.line[market.market]) + delta, 0), last);
     this._paintRecommendations(f);
   },
