@@ -231,3 +231,19 @@ def test_a_team_corners_leg_waits_for_two_agreeing_answers_too(setup):
     feed.rows["99"] = answer(minute=74, corners=(6, 3))
     tracker.cycle(KICKOFF + timedelta(minutes=89))
     assert leg()["state"] == "won"
+
+
+def test_a_saved_new_market_bet_still_settles_while_the_switch_is_off(setup):
+    """D158: the switch decides what can be tracked, never whether a bet already saved is followed."""
+    from data_platform import new_markets
+
+    store, feed, tracker, _, _ = setup
+    assert not new_markets.enabled()
+    bet_id = store.add_bet("42", None, [{"event_id": "99", "league": "EPL", "home_team": "Everton",
+                                         "away_team": "Wolves", "kickoff": KICKOFF.isoformat(),
+                                         "market": "cards_spreads", "side": "home", "line": -0.5,
+                                         "label": "Everton −0.5 cards"}], now=KICKOFF)
+    feed.rows["99"] = answer(status="FT", minute=90, goals=(1, 0), cards=3)
+    tracker.cycle(KICKOFF + timedelta(minutes=115))
+    assert store.get_bet("42", bet_id)["legs"][0]["state"] == "won"
+    assert any("✓ Everton −0.5 cards (3–0)" in m["text"] for m in pings(store))

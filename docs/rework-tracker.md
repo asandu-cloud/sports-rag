@@ -6513,6 +6513,11 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   matches, 480 of 480 legs agree. 4 tests; suite 4,013 passed. Found on the way, not changed: `/api/bets` accepts
   new-market legs while `SPIX_NEW_MARKETS` is off (it checks only `supported()`); the site never offers them, so none
   has been tracked.
+- Tracking lock (owner, 23 Dec: "Yes, add the lock"). `POST /api/bets` now refuses a leg in a new market while
+  `SPIX_NEW_MARKETS` is off, and a leg in a retired market always (Spix no longer offers those, switch on or off), with
+  "Spix doesn't offer this market." (kind `market_not_offered`). Total cards is today's market and is not affected. A
+  bet already saved is still graded and messaged whatever the switch says. `bet_tracker_rules.offered()`; 2 tests
+  (the third case, a saved bet settling while off, already held and is now pinned); suite 4,015 passed.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

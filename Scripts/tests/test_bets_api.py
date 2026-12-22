@@ -153,3 +153,18 @@ def test_stopping_a_bet_after_kickoff_keeps_it_as_stopped(site):
     store.update_leg(bet["legs"][0]["id"], state="live", match_status="1H", minute=3)
     store.close()
     assert site.delete(f"/api/bets/{bet['id']}").json()["status"] == "stopped"
+
+
+def test_new_markets_are_refused_until_the_switch_is_on(site, monkeypatch):
+    """D158 (owner, 23 Dec): a new market can be tracked only once Spix offers it; a retired one never again."""
+    team_cards = {"event_id": "1557493", "market": "home_cards", "side": "over", "line": 1.5}
+    retired = {"event_id": "1557493", "market": "h1_btts", "side": "yes", "line": None}
+    for leg in (team_cards, retired):
+        response = site.post("/api/bets", json=slip(leg))
+        assert response.status_code == 422, leg
+        assert response.json()["detail"]["kind"] == "market_not_offered"
+        assert response.json()["detail"]["message"] == "Spix doesn't offer this market."
+    monkeypatch.setenv("SPIX_NEW_MARKETS", "on")
+    response = site.post("/api/bets", json=slip(team_cards))
+    assert response.status_code == 201 and response.json()["legs"][0]["label"] == "Liverpool over 1.5 cards"
+    assert site.post("/api/bets", json=slip(retired)).json()["detail"]["kind"] == "market_not_offered"

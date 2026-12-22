@@ -62,6 +62,15 @@ def _line(value: Any) -> Optional[float]:
     return line if math.isfinite(line) and math.isclose(line * 4, round(line * 4), abs_tol=1e-8) else None
 
 
+def offered(leg: Mapping[str, Any]) -> bool:
+    """Whether a new leg's market can be tracked now (D158, owner 23 Dec): a new market once ``SPIX_NEW_MARKETS`` is
+    on, a retired one never. A leg saved before is still followed (``supported``), whatever the switch says."""
+    market = leg.get("market")
+    if market in new_markets.RETIRED:
+        return False
+    return market not in CATALOGUE or new_markets.enabled()
+
+
 def supported(leg: Mapping[str, Any]) -> bool:
     """Spix's markets, a known side, and a whole, half or quarter line where the market has one."""
     market, side = leg.get("market"), leg.get("side")
