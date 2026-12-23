@@ -448,6 +448,11 @@ on it. The Discord bot still runs the old engine until A7.
   (D159): `SPIX_NEW_MARKETS=off` and a website restart; reads made while on keep their wide list. Reads already made
   stay narrow; matches more than 2 hours away get a new read about every 6 hours (`MATCH_READ_EARLY_REFRESH_MINUTES`,
   360), so the wide list fills in over the next hours.
+  Owner, 23 Dec: Most likely draws from every market on a wide read (the likeliest rule over all 19, at least 50%
+  and priced 1.30 or more, one bet a family, able to win together on half scores); merged 23 Dec (abae33f), not
+  released. With the switch already on, releasing it changes Most likely on new reads at once: on the 54 golden
+  matches it changed 41, often a team to score or a corners handicap at +1.5 near the 1.30 floor. Way back: release
+  32b6ab3 (tag `prod-2026-12-22-2329`).
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
