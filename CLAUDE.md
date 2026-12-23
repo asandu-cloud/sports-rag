@@ -452,7 +452,8 @@ on it. The Discord bot still runs the old engine until A7.
   and priced 1.30 or more, one bet a family, able to win together on half scores); merged 23 Dec (abae33f), not
   released. With the switch already on, releasing it changes Most likely on new reads at once: on the 54 golden
   matches it changed 41, often a team to score or a corners handicap at +1.5 near the 1.30 floor. Way back: release
-  32b6ab3 (tag `prod-2026-12-22-2329`).
+  32b6ab3 (tag `prod-2026-12-22-2329`). Owner, 24 Dec: a new-market option in Most likely reads as Spix's pick in
+  Explore the match and counts in the board's "N suggestions" (frontend building); both go out in one release.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
