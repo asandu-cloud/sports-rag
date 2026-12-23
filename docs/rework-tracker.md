@@ -6518,6 +6518,22 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   "Spix doesn't offer this market." (kind `market_not_offered`). Total cards is today's market and is not affected. A
   bet already saved is still graded and messaged whatever the switch says. `bet_tracker_rules.offered()`; 2 tests
   (the third case, a saved bet settling while off, already held and is now pinned); suite 4,015 passed.
+- Most likely from every market (owner, 23 Dec: "every new market to be eligible for being picked inside most likely";
+  chose the likeliest rule over the fairest one). On a wide read (`SPIX_NEW_MARKETS=on`) the likeliest rule now draws
+  from all 19 markets, not today's five plus double chance: the likeliest bets at 50% or more and priced 1.30 or more,
+  one bet per family, all able to win together on first-half and second-half scores. Off, nothing changes (golden
+  unchanged). A pick's "why" names only a figure that fits: corners markets the match's corners, none for cards or
+  one half. On the 54 golden matches with the switch on inline and their own price-table rows, Most likely changes on
+  41; 51 picks come from markets the old pool did not have (first-half goals 12, corners handicap 17,
+  home or away goals 14, second-half goals 6, away corners 1, second-half result 1) and 18 are double chance. The
+  new picks are often a team to score or a corners handicap at +1.5, priced near the 1.30 floor. The sample block
+  and card (Everton v Chelsea) now show first-half over 0.5 goals, corners over 8.5 and Chelsea or draw, with no
+  Priced like this rows (those markets' history starts 6 Oct). `shadow_picks` keeps recording the old pool as
+  `likeliest`. 3 tests (one replaced); suite 4,017 passed. **`SPIX_NEW_MARKETS` has been on in the server's `.env`
+  since 23 Dec 01:40 EET (owner), so releasing this changes Most likely on new reads at once, with no further switch
+  step.** Way back: release 32b6ab3 (tag `prod-2026-12-22-2329`), or `SPIX_NEW_MARKETS=off` and a website restart.
+  The frontend's `static/preview/new-markets-card.json` is copied from the regenerated card, identical (its test
+  checks it byte for byte).
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

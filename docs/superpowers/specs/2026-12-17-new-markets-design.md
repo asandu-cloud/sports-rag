@@ -234,8 +234,10 @@ functions.
   cards "Cards"; cards_spreads "Cards handicap"; home_cards "{home}'s cards"; away_cards "{away}'s cards".
   The families for Explore the match's sections are `new_markets.FAMILY`: result, goals, btts, handicap, corners,
   cards.
-- **Most likely** keeps its shape. With `SPIX_BEST_BETS=likeliest` it draws from moneyline, double chance, goals,
-  btts, spreads and corners; with `fairest` from every market, one per family.
+- **Most likely** keeps its shape and draws from every market on a wide read, one bet per family, all able to win
+  together on first-half and second-half scores: with `SPIX_BEST_BETS=likeliest` the likeliest (at least 50% and
+  priced 1.30 or more; owner, 23 Dec, was moneyline, double chance, goals, btts, spreads and corners), with
+  `fairest` the fairest. A pick's "why" names only a figure that fits its market: none for cards or one half.
 - **Size and load** (task 9, 54 golden matches): the packed read grows about 4.6 KB (median 62.2 → 66.8 KB) and the
   card builds in about 16 ms instead of 13. Every new market had options on all 54; cards on 40. (Measured on the
   list of 17 Dec; the list of 21 Dec has 5 fewer markets, so a read should grow a little less.)

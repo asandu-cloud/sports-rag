@@ -21,9 +21,9 @@ read recorded when it was made, so a card already shown keeps its bets; a read f
 
 D158, when the read recorded ``SPIX_NEW_MARKETS=on``: the wide list. Every market of ``new_markets`` joins today's
 five (``"options_list": "wide.v1"``, markets in ``new_markets.WIDE_ORDER``), double chance takes the ±0.5 handicap's
-place, and the new markets' marks read "More likely" (``spix_leans`` false). The likeliest rule still draws from
-today's five, with double chance; the fairest rule draws from every market, one bet a family, checked on first-half
-and second-half scorelines (``wins_halves``). A read that did not record it gets exactly today's output.
+place, and the new markets' marks read "More likely" (``spix_leans`` false). Both rules draw from every market (the
+likeliest one since the owner's call of 23 Dec), one bet a family, checked on first-half and second-half scorelines
+(``wins_halves``). A read that did not record it gets exactly today's output.
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ BEST_BETS_SWITCH = "SPIX_BEST_BETS"
 MARKETS = ("moneyline", "goals", "btts", "spreads", "corners")
 GOAL_MARKETS = MARKETS[:4]
 WIDE_LIST = "wide.v1"
-LIKELIEST_WIDE = ("moneyline", "double_chance", "goals", "btts", "spreads", "corners")
+LIKELIEST_WIDE = ("moneyline", "double_chance", "goals", "btts", "spreads", "corners")  # shadow_picks' likeliest
 MAX_HALF_SCORE = 6
 NO_CLASH_FAMILIES = ("corners", "cards")  # never decided by the scoreline
 
@@ -213,15 +213,21 @@ def suggestion(market_options: List[dict]) -> Optional[dict]:
     return min(eligible, key=_rank) if eligible else None
 
 
-def most_likely(suggestions: Iterable[Optional[dict]]) -> List[dict]:
+def most_likely(suggestions: Iterable[Optional[dict]], *, wide: bool = False) -> List[dict]:
     """Up to ``MAX_MOST_LIKELY`` markets' suggestions, by chance, each able to win with every one kept before it and
-    none the same bet as one kept under another market's name."""
+    none the same bet as one kept under another market's name. ``wide`` (D158): one bet a family, all able to win
+    together on first-half and second-half scorelines."""
     kept: List[dict] = []
     for option in sorted((s for s in suggestions if s), key=_rank):
         if len(kept) == MAX_MOST_LIKELY:
             break
-        if all(k["market"] != option["market"] and can_win_together(k, option) and not same_bet(k, option)
-               for k in kept):
+        if wide:
+            fits = all(_family(k) != _family(option) and not same_bet(k, option, halves=True) for k in kept) \
+                and _all_win_together_halves(kept + [option])
+        else:
+            fits = all(k["market"] != option["market"] and can_win_together(k, option) and not same_bet(k, option)
+                       for k in kept)
+        if fits:
             kept.append(option)
     return kept
 
@@ -313,11 +319,14 @@ def why(option: Mapping[str, Any], metrics: Mapping[str, Any], fixture: Mapping[
         corners: Optional[float] = None) -> Optional[str]:
     """One plain sentence from the read's own figures (owner signs off the copy); None when a figure is missing."""
     market = option.get("market")
+    family = _family(option)
     if market == "goals":
         total = _figure((metrics or {}).get("projected_total_goals"))
         return None if total is None else f"Spix expects about {total:.1f} goals."
-    if market == "corners":
+    if family == "corners":  # a team's corners and the handicap take the match's corners too (D158)
         return None if corners is None else f"Spix expects about {corners:.1f} corners."
+    if family == "cards" or market in ("h1_goals", "h2_goals"):
+        return None  # no figure of Spix's own for cards, or for one half
     team_goals = (metrics or {}).get("team_goals") or {}
     home, away = _figure(team_goals.get("home")), _figure(team_goals.get("away"))
     if home is None or away is None:
@@ -381,8 +390,7 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
     else:
         markets = [{"market": m, "suggestion": suggestion(by_market.get(m, [])), "options": by_market.get(m, [])}
                    for m in names]
-        pool = LIKELIEST_WIDE if is_wide else MARKETS
-        picks = most_likely(m["suggestion"] for m in markets if m["market"] in pool)
+        picks = most_likely((m["suggestion"] for m in markets if is_wide or m["market"] in MARKETS), wide=is_wide)
     if is_wide:
         markets = [{**m, "spix_leans": m["market"] in MARKETS} for m in markets]
     corners = corners_figure(canonical_results)
