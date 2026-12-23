@@ -6621,3 +6621,9 @@ card for Brighton v Brentford (8 Nov). Release and the `.env` line each need the
   a new market's "More likely" mark is not counted (`spix_leans` false). The preview card reads "3 suggestions" (goals,
   BTTS, corners) instead of 12; a narrow block is unchanged (hash check). app.js `markets-20261223e`. 32 JS files
   pass; Python 4,013 passed, 5 skipped.
+- 24 Dec, frontend (owner, through the orchestrator): a new market's option that is one of Most likely's picks
+  (same market, side and line) reads "Spix's pick" in Explore the match, with "Spix's pick here" above, and the
+  stepper opens on its line; the market's other options keep "More likely", and a new market outside Most likely is
+  unchanged. The board's "N suggestions" counts those markets too: the preview card reads "5 suggestions" (goals,
+  BTTS, corners, first-half goals, double chance). Frontend only, from `most_likely`; a narrow block is unchanged
+  (hash check). app.js `markets-20261224a`. 32 JS files pass; Python 4,017 passed, 5 skipped.

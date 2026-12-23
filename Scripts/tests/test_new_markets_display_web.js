@@ -148,11 +148,33 @@ assert.match(page, /data-recs-tab="moneyline"[^>]*aria-pressed="true"/);
 assert.match(text(page), /Result Nothing stands out here\. Every option can still be added\./);
 assert.match(page, /class="recs-grid recs-rows"/, 'three options sit in rows');
 
+// A new-market option that is one of Most likely's picks reads as Spix's pick (owner, 24 Dec); the rest keep
+// "More likely". Double chance and first-half goals are in this card's Most likely.
 const dc = explore({ open: 'double_chance' });
-assert.match(text(dc), /Double chance More likely: Chelsea or draw, 68% chance\./);
-assert.match(dc, /<span class="recs-pickmark">More likely<\/span>/);
-assert.doesNotMatch(dc, /Spix's pick|Spix leans/, 'a new market never reads as Spix\'s pick');
+assert.match(text(dc), /Double chance Spix's pick here: Chelsea or draw, 68% chance\./);
+assert.match(dc, /<span class="recs-pickmark">Spix's pick<\/span>/);
+assert.doesNotMatch(dc, /More likely/);
 assert.doesNotMatch(dc, /data-recs-step/, 'no stepper without lines');
+const h1 = explore({ open: 'h1_goals' });
+assert.match(text(h1), /Spix's pick here: Over 0\.5 goals in the first half, 75% chance\./);
+assert.equal(count(h1, '<span class="recs-pickmark">Spix\'s pick</span>'), 1);
+assert.doesNotMatch(explore({ open: 'h2_goals' }), /Spix's pick/, 'a new market outside Most likely keeps "More likely"');
+
+// Most likely's pick on another line than the market's likelier side: the pick reads Spix's pick, the stepper opens
+// on its line, and the likelier side keeps "More likely" on its own line.
+const h2 = wideMarket('h2_goals');
+const h2pick = h2.options.find(o => o.side === 'over' && o.line !== h2.suggestion.line);
+const movedFx = { ...fx, recommendations: { ...wide, most_likely: [{ ...h2pick, why: null }] } };
+const moved = h.renderMarketExplorer(movedFx, { open: 'h2_goals', line: {} });
+assert.match(text(moved), new RegExp(`Spix's pick here: ${h2pick.label.replace('.', '\\.')}`));
+assert.equal(count(moved, '<span class="recs-pickmark">Spix\'s pick</span>'), 1);
+assert.match(text(moved), new RegExp(`${String(h2pick.line).replace('.', '\\.')} goals .*Line`), 'the stepper opens on the pick');
+const suggestedLine = h.recsStepperPairs(h2).findIndex(p => p.options.some(o => o.line === h2.suggestion.line));
+const other = h.renderMarketExplorer(movedFx, { open: 'h2_goals', line: { h2_goals: suggestedLine } });
+assert.match(other, /<span class="recs-pickmark">More likely<\/span>/, 'the likelier side keeps its mark');
+assert.doesNotMatch(other, /<span class="recs-pickmark">Spix's pick<\/span>/);
+const offLine = { ...fx, recommendations: { ...wide, most_likely: [{ ...h2pick, line: 9.5 }] } };
+assert.doesNotMatch(h.renderMarketExplorer(offLine, { open: 'h2_goals', line: {} }), /Spix's pick/, 'side and line must both match');
 
 const goals = explore({ open: 'goals' });
 assert.match(text(goals), /Goals Spix's pick here: Under 3\.5 goals, 66% chance\./);
@@ -207,9 +229,11 @@ const ml = h.renderRecommendations(fx);
 assert.match(text(ml), /Double chance Chelsea or draw/);
 assert.doesNotMatch(ml, /double_chance</);
 
-// The board counts only Spix's picks (owner, 23 Dec): a new market's "More likely" mark is not a suggestion.
+// The board counts Spix's picks (owner, 23 Dec), and a new market whose option is in Most likely (owner, 24 Dec).
 const boardWide = text(h.renderRecsBoardCard(fx, "", ""));
-assert.match(boardWide, /\b3 suggestions\b/, "goals, btts and corners; none of the new markets");
-assert.doesNotMatch(boardWide, /12 suggestions/);
+assert.match(boardWide, /\b5 suggestions\b/, "goals, btts and corners, plus first-half goals and double chance");
+const noNewInMl = { ...fx, recommendations: { ...wide, most_likely: wide.most_likely.filter(o => o.market === 'corners') } };
+assert.match(text(h.renderRecsBoardCard(noNewInMl, "", "")), /\b3 suggestions\b/, "a new market's More likely mark is not a suggestion");
+assert.match(text(h.renderRecsBoardCard(offLine, "", "")), /\b3 suggestions\b/, 'a Most likely pick that matches no option is not counted');
 
 console.log('test_new_markets_display_web: ok');
