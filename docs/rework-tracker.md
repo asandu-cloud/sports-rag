@@ -6534,6 +6534,13 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   step.** Way back: release 32b6ab3 (tag `prod-2026-12-22-2329`), or `SPIX_NEW_MARKETS=off` and a website restart.
   The frontend's `static/preview/new-markets-card.json` is copied from the regenerated card, identical (its test
   checks it byte for byte).
+- Priced like this for the new-market picks, measured 23 Dec on copies of the server's price table and
+  `priced_markets.sqlite3` (built 23 Dec 07:27 UTC), each match's history cut at its kickoff: on the 87 domestic
+  matches of 18–22 Dec, the all-markets rule gives 132 new-market Most likely picks, and 113 would show rows. All
+  double chance (40), team goals (29), second-half goals (12) and half results (7) picks would; first-half goals 16 of
+  17, team corners 2 of 3, the corners handicap 7 of 24. A team row needs 6 past matches with the same handicap line,
+  priced only from 6 Oct; +1.5 works, lines like +3.5 or +6.5 rarely repeat. Of the 19 without rows, 15 had 1 of the
+  3 rows, 4 none. Fills in by itself week by week. Nothing changed; no requests.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
