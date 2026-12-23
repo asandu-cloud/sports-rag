@@ -85,11 +85,38 @@ def test_new_markets_say_more_likely():
     assert all(leans[m] is False for m in ("double_chance", "cards", "h1_goals", "home_corners"))
 
 
-def test_likeliest_draws_from_five_with_double_chance():
-    picks = block(wide_read())["most_likely"]
-    names = {p["market"] for p in picks}
-    assert "double_chance" in names and names <= set(rec.MARKETS) | {"double_chance"}
-    assert "h1_goals" not in names  # under 1.5 first-half goals is likelier, but not in the likeliest pool
+def test_likeliest_draws_from_every_market():
+    """Owner, 23 Dec: every market of the wide list can be a Most likely pick, today's five and the new ones."""
+    rows = [r for r in ROWS if r["bet_id"] != 6] + pair(6, 1.5, 3.60, 1.33)  # first-half under 1.5 at about 73%
+    picks = block(with_switches(all_markets_results() + [priced(rows)], SPIX_NEW_MARKETS="on"))["most_likely"]
+    names = [p["market"] for p in picks]
+    assert names[:2] == ["double_chance", "h1_goals"]  # a new market in Most likely, the likeliest of its family
+    assert "goals" not in names  # under 3.5 goals is the same family, so it gives way
+    assert len(picks) == 3 and len({nm.FAMILY.get(n, n) for n in names}) == 3
+
+
+def test_likeliest_wide_keeps_one_bet_a_family_that_can_all_win_together():
+    over_1_5 = mk("goals", "over", 1.5, 0.78, 1.30)
+    h1_under = mk("h1_goals", "under", 1.5, 0.74, 1.35)  # the goals family again
+    home_draw = mk("double_chance", "home_draw", None, 0.72, 1.36)
+    home_win = mk("moneyline", "home", None, 0.71, 1.38)  # the result family again
+    cards = mk("home_cards", "over", 0.5, 0.70, 1.40)
+    picks = rec.most_likely([over_1_5, h1_under, home_draw, home_win, cards], wide=True)
+    assert picks == [over_1_5, home_draw, cards]
+    home_nil = mk("home_goals", "under", 0.5, 0.60, 1.60)
+    h1_home_win = mk("h1_moneyline", "home", None, 0.55, 1.70)
+    assert rec.most_likely([home_nil, h1_home_win], wide=True) == [home_nil]  # the home side can't lead on 0
+    assert rec.most_likely([home_draw, home_win]) == [home_draw, home_win]  # a read that is not wide: as today
+
+
+def test_why_names_only_a_figure_that_fits_the_market():
+    fixture = {"home_team": "Lyon", "away_team": "Lens"}
+    say = lambda market: rec.why(mk(market, "over", 1.5, 0.6, 1.6), METRICS, fixture, corners=9.8)
+    assert say("home_corners") == say("corners_spreads") == "Spix expects about 9.8 corners."
+    assert say("home_cards") is None and say("cards") is None and say("cards_spreads") is None
+    assert say("h1_goals") is None and say("h2_goals") is None  # no figure for one half
+    assert say("home_goals") == say("moneyline")  # each team's goals, as for the result
+    assert say("goals").startswith("Spix expects about")
 
 
 def test_fairest_picks_three_families():

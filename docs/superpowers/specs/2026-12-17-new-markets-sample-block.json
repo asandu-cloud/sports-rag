@@ -3,6 +3,16 @@
   "prices_as_of": "2026-10-17T12:00:00Z",
   "most_likely": [
     {
+      "market": "h1_goals",
+      "side": "over",
+      "line": 0.5,
+      "label": "Over 0.5 goals in the first half",
+      "chance": 0.7456457308066703,
+      "typical_price": 1.3,
+      "long_shot": false,
+      "why": null
+    },
+    {
       "market": "corners",
       "side": "over",
       "line": 8.5,
@@ -21,16 +31,6 @@
       "typical_price": 1.4,
       "long_shot": false,
       "why": "Spix expects Everton about 1.3 goals and Chelsea about 1.6."
-    },
-    {
-      "market": "goals",
-      "side": "under",
-      "line": 3.5,
-      "label": "Under 3.5 goals",
-      "chance": 0.6623270818217456,
-      "typical_price": 1.45,
-      "long_shot": false,
-      "why": "Spix expects about 3.0 goals."
     }
   ],
   "value": [],
