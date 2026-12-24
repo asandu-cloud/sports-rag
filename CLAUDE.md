@@ -452,7 +452,7 @@ on it. The Discord bot still runs the old engine until A7.
   and priced 1.30 or more, one bet a family, able to win together on half scores); merged 23 Dec (abae33f). On the 54
   golden matches it changed 41, often a team to score or a corners handicap at +1.5 near the 1.30 floor. Owner, 24 Dec:
   a new-market option in Most likely reads as Spix's pick in Explore the match and counts in the board's
-  "N suggestions" (frontend 1c8d27e). **Both released together at 49998ec (owner); pushed 24 Dec 01:56 EET, but the
+  "N suggestions" (frontend 1c8d27e). **Both released together at 49998ec (tag `prod-2026-12-24-1621`, owner); pushed 24 Dec 01:56 EET, but the
   server took it only at 18:21 EET (cause not yet checked; GitHub was unreachable from the Mac).** Checked 24 Dec
   18:45 EET: all 10 EPL reads for 26–27 Dec are `wide.v1` with 19 markets, Most likely drawn from all of them (cards,
   team goals, double chance, first-half goals among them; Most likely is rebuilt when served, so older wide reads show
