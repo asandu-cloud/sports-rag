@@ -14,8 +14,8 @@ no request, no database write; a card never fails for its evidence.
 |---|---|---|---|---|
 | 1 | The switch; `most_likely`, `best_bets` and `block` take a check; `most_likely_gap` | Done | e258fca, this | 8 new; suite 4,025 passed; golden unchanged |
 | 2 | Priced like this answers "does this bet have rows?" for one card; the website's cards use it | Done | e7d59d5, this | 7 new; suite 4,032 passed; golden unchanged |
-| 3 | The wins reel, the before-kickoff file and the owner dashboard use the same check | In progress | | |
-| 4 | Measured on 18–22 Dec; tracker and hand-off | Not started | | |
+| 3 | The wins reel, the before-kickoff file and the owner dashboard use the same check | Done | 242ec63, this | 3 new; suite 4,035 passed; golden unchanged |
+| 4 | Measured on 18–22 Dec; tracker and hand-off | In progress | | |
 
 ## Tasks
 
