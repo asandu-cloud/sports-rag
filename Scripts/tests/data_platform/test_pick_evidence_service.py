@@ -458,3 +458,18 @@ def test_check_for_fails_closed_while_the_database_is_busy(tmp_path):
     service = PricedPickEvidence(PricedHistory(priced_file(tmp_path / "ph.sqlite3")),
                                  teams=History(football_data=tmp_path / "none.sqlite3", platform=Busy()))
     assert service.check_for(FIXTURE, now=NOW) == "unavailable"
+
+
+def test_check_for_answers_each_bet_once_until_the_files_change(tmp_path, monkeypatch):
+    from data_platform import priced_groups
+
+    path = priced_file(tmp_path / "ph.sqlite3")
+    service, calls, real = priced_service(path), [], priced_groups.pick_evidence_v2
+    monkeypatch.setattr(priced_groups, "pick_evidence_v2", lambda *a, **k: calls.append(1) or real(*a, **k))
+    for _ in range(3):  # the board builds the same card every 90 seconds
+        assert service.check_for(FIXTURE, now=NOW)(OVER_1_5, [OVER_1_5]) is True
+    assert len(calls) == 1
+    import os
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 60))  # the daily refresh rebuilt the file
+    service.check_for(FIXTURE, now=NOW + timedelta(hours=2))(OVER_1_5, [OVER_1_5])
+    assert len(calls) == 2

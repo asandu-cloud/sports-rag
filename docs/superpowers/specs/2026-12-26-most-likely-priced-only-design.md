@@ -68,7 +68,10 @@ list, so hiding a pick never stops its market's data being saved. The rows a mar
 `SPIX_MOST_LIKELY_PRICED=off` and a website restart. Reads made while the switch was on keep its list, and later
 reads go back to today's rule. Or go back to the release before this one.
 
-## Left to the builder
+## Measured before release (26 Dec)
 
-Names, the module the chooser lives in, caching, and measuring how often a card ends with fewer than 3 picks on last
-weekend's matches before release.
+On the 87 domestic matches of 18–22 Dec, with the server's past-prices files (copies of 23 Dec) and the website's own
+check: every match keeps 3 picks, and Most likely changes on 19. The bets that give way are corners handicaps (17),
+first-half goals (1) and away corners (1); total corners (12), goals (2), handicap (2), away corners, double chance and
+both teams to score (1 each) take their place. The check takes about 16 ms a card the first time and 0.1 ms after, its
+answers kept until the past-prices files change. The European cups are not in that sample.

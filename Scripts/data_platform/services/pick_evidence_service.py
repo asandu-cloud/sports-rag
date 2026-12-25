@@ -319,6 +319,9 @@ class PricedMarkets:
         self._data, self._mtime = (by_market, since), mtime
 
 
+ANSWERS_KEPT = 50_000  # Most likely's cached answers (D162); about a week of boards
+
+
 class PricedPickEvidence:
     def __init__(self, history: Optional[PricedHistory] = None, *, teams: Optional[History] = None,
                  markets: Optional[PricedMarkets] = None):
@@ -327,6 +330,8 @@ class PricedPickEvidence:
         self._history = history or PricedHistory()
         self._teams = teams or History()
         self._markets = markets or PricedMarkets()
+        self._answers: Dict[tuple, bool] = {}  # Most likely's check (D162), kept while the files are unchanged
+        self._answers_stamp = None
 
     def check_for(self, fixture: Mapping[str, Any], *, now) -> Union[str, Callable[[dict, List[dict]], bool]]:
         """Most likely's check for one card (D162): ``check(option, every option)`` is true when Priced like this can
@@ -345,10 +350,13 @@ class PricedPickEvidence:
             logger.warning("Most likely's check unavailable for %s (%s)", fixture.get("event_id"), type(exc).__name__)
             return "unavailable"
         markets: list = []
-        answers: Dict[tuple, bool] = {}
+        stamp = (self._history._mtime, self._markets._mtime)
+        if stamp != self._answers_stamp or len(self._answers) > ANSWERS_KEPT:
+            self._answers, self._answers_stamp = {}, stamp
+        answers, event = self._answers, str(fixture.get("event_id") or "")
 
         def check(option: Mapping[str, Any], options: List[dict]) -> bool:
-            key = (option.get("market"), option.get("side"), option.get("line"), option.get("chance"))
+            key = (event, option.get("market"), option.get("side"), option.get("line"), option.get("chance"))
             if key not in answers:
                 if option.get("market") in new_markets.MARKETS and not markets:
                     try:

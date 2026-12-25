@@ -6563,6 +6563,15 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
   check, its database reads inside the gate the loader already holds; the owner dashboard's `log_most_likely` checks
   a priced read's match with the website's service. So the reel and the dashboard grade the Most likely the site
   showed. 3 tests; suite 4,035 passed; golden unchanged.
+- Task 4 (done): measured on the 87 domestic matches of 18–22 Dec with copies of the server's past-prices files and
+  the website's check: every match keeps 3 picks; Most likely changes on 19 (corners handicaps give way 17 times,
+  mostly to total corners). The check takes about 16 ms a card the first time and 0.1 ms after: its answers are kept
+  until the past-prices files change (1 test). Suite 4,036 passed; golden unchanged; JS 32 of 32.
+- **Off until the owner says (released or not).** To turn on: release, then `SPIX_MOST_LIKELY_PRICED=on` in the
+  server's `.env` and a website restart; reads made from then on follow the rule (a match more than 2 hours away gets
+  a new read about every 6 hours). **Way back:** `SPIX_MOST_LIKELY_PRICED=off` and a website restart (reads made while
+  on keep their list); or the release before this one. The frontend needs `most_likely_gap` (`not_domestic`,
+  `no_priced_rows`, `unavailable`) for an empty list's words.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
