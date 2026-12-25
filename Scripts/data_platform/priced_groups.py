@@ -289,18 +289,36 @@ def build_v2(block: Mapping[str, Any], fixture: Mapping[str, Any], *, history: S
     league = fixture.get("league")
     if league not in pick_evidence.DOMESTIC or not team_ids or None in team_ids:
         return out
-    before = str(fixture.get("kickoff") or "")[:10] or "9999-12-31"
-    since = window_start(before) if before[:4].isdigit() and before != "9999-12-31" else "0000-01-01"
-    names = (fixture.get("home_team"), fixture.get("away_team"))
     options = [o for m in block.get("markets") or [] for o in m.get("options") or []]
     for index, pick in enumerate(block.get("most_likely") or []):
-        if pick.get("market") in new_markets.MARKETS:
-            found = _new_pick_evidence(pick, chances, league, team_ids, names, before, chances_since,
-                                       alpha) if chances else None
-        else:
-            found = _pick_evidence(pick, history, league, team_ids, names, before, since, options, alpha)
+        found = pick_evidence_v2(pick, fixture, history=history, team_ids=team_ids, options=options, chances=chances,
+                                 chances_since=chances_since, alpha=alpha)
         if found:
             out["picks"][index] = found
     if out["picks"]:
-        out["evidence"] = {"version": VERSION, "since": since, "competition": league, "alpha": alpha}
+        out["evidence"] = {"version": VERSION, "since": _window(fixture)[1], "competition": league, "alpha": alpha}
     return out
+
+
+def _window(fixture: Mapping[str, Any]) -> tuple:
+    """(``before``, ``since``): the match's kickoff date and the start of its window."""
+    before = str(fixture.get("kickoff") or "")[:10] or "9999-12-31"
+    since = window_start(before) if before[:4].isdigit() and before != "9999-12-31" else "0000-01-01"
+    return before, since
+
+
+def pick_evidence_v2(pick: Mapping[str, Any], fixture: Mapping[str, Any], *, history: Sequence[Mapping[str, Any]],
+                     team_ids: Optional[tuple], options: Sequence[Mapping[str, Any]],
+                     chances: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
+                     chances_since: Optional[str] = None, alpha: float = ALPHA) -> Optional[dict]:
+    """One bet's Priced like this (verdict, groups, combined reading), or None when fewer than two groups have their
+    matches; what ``build_v2`` shows and what Most likely's check (D162) asks."""
+    league = fixture.get("league")
+    if league not in pick_evidence.DOMESTIC or not team_ids or None in team_ids:
+        return None
+    before, since = _window(fixture)
+    names = (fixture.get("home_team"), fixture.get("away_team"))
+    if pick.get("market") in new_markets.MARKETS:
+        return _new_pick_evidence(pick, chances, league, team_ids, names, before, chances_since,
+                                  alpha) if chances else None
+    return _pick_evidence(pick, history, league, team_ids, names, before, since, options, alpha)

@@ -6553,6 +6553,12 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
   `most_likely` and `best_bets` take a `keep` check, asked only about a bet that fits; `block` takes it for a read
   that recorded the switch, fails closed without one, and an empty list carries `most_likely_gap` (`not_domestic`,
   `no_priced_rows`, `unavailable`). 8 tests; suite 4,025 passed; golden unchanged.
+- Task 2 (done): `priced_groups.pick_evidence_v2` is one bet's Priced like this, taken out of `build_v2` unchanged, so
+  the check and the evidence shown are the same function. `PricedPickEvidence.check_for(fixture, now=)` gives a card's
+  check (answers cached per bet), or `not_domestic`, or `unavailable` (no teams, the past-prices file not read, the
+  database busy). `build_match_read_card(read, priced_check=)` passes it to the block; every website card (board, match
+  page, Live tab, Fixtures tab) gives the priced service's, whatever `SPIX_PICK_EVIDENCE` shows. 7 tests; suite 4,032
+  passed; golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
