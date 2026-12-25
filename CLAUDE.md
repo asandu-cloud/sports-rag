@@ -457,6 +457,14 @@ on it. The Discord bot still runs the old engine until A7.
   18:45 EET: all 10 EPL reads for 26–27 Dec are `wide.v1` with 19 markets, Most likely drawn from all of them (cards,
   team goals, double chance, first-half goals among them; Most likely is rebuilt when served, so older wide reads show
   it too). Way back: release 32b6ab3 (tag `prod-2026-12-22-2329`), or `SPIX_NEW_MARKETS=off` and a website restart.
+- **Most likely only with Priced like this (D162, owner approved the design 26 Dec; merged 26 Dec at 7f0234f, not
+  released).** With `SPIX_MOST_LIKELY_PRICED=on`, Most likely keeps only bets Priced like this can back, the next
+  likeliest backed bet filling a gap, every market included; no Most likely in the European cups. Only reads that
+  recorded the switch follow it (a read made before keeps its list). The website's cards, the wins reel, the
+  before-kickoff file and the owner dashboard use the same check. An empty list carries `most_likely_gap`
+  (`not_domestic`, `no_priced_rows`, `unavailable`); the frontend's wording for it comes before the switch goes on.
+  On 18–22 Dec's 87 domestic matches: 3 picks on every match, 19 changed (17 corners handicaps gave way). To go live:
+  release, then the owner adds `SPIX_MOST_LIKELY_PRICED=on` and restarts the website. Way back: `=off` and a restart.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
@@ -487,6 +495,7 @@ Check the switches with `Scripts.rag_ingest.core.engine_switches.snapshot()`:
 - `SPIX_CARDS_REFERENCE`
 - `SPIX_BEST_BETS`
 - `SPIX_NEW_MARKETS` (D158; off by default, on adds the wider list of markets)
+- `SPIX_MOST_LIKELY_PRICED` (D162; off by default, on keeps Most likely to bets Priced like this can back)
 
 The tests pin every switch to its default (`Scripts/tests/conftest.py`). After a switch changes, the website must be
 restarted.
