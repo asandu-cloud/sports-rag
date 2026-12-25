@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 import sqlite3
 import threading
-from typing import Any, Dict, List, Mapping, MutableMapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, MutableMapping, Optional, Sequence, Union
 
 from .. import new_markets, pick_evidence
 
@@ -262,6 +262,12 @@ class PricedHistory:
             by_league.setdefault(row["competition"], []).append(row)
         self._index, self._mtime = (by_team, by_league), mtime
 
+    def loaded(self, now) -> bool:
+        """Whether any past prices are in memory (the file read at least once)."""
+        with self._lock:
+            self._refresh(now)
+            return any(self._index)
+
     def subset(self, now, league: str, team_ids: Sequence[int]) -> List[dict]:
         """The matches either team played or tonight's league had, each once."""
         with self._lock:
@@ -313,6 +319,9 @@ class PricedMarkets:
         self._data, self._mtime = (by_market, since), mtime
 
 
+ANSWERS_KEPT = 50_000  # Most likely's cached answers (D162); about a week of boards
+
+
 class PricedPickEvidence:
     def __init__(self, history: Optional[PricedHistory] = None, *, teams: Optional[History] = None,
                  markets: Optional[PricedMarkets] = None):
@@ -321,6 +330,50 @@ class PricedPickEvidence:
         self._history = history or PricedHistory()
         self._teams = teams or History()
         self._markets = markets or PricedMarkets()
+        self._answers: Dict[tuple, bool] = {}  # Most likely's check (D162), kept while the files are unchanged
+        self._answers_stamp = None
+
+    def check_for(self, fixture: Mapping[str, Any], *, now) -> Union[str, Callable[[dict, List[dict]], bool]]:
+        """Most likely's check for one card (D162): ``check(option, every option)`` is true when Priced like this can
+        back the bet (two groups with their matches, as the card would show). ``not_domestic`` outside the ten
+        leagues; ``unavailable`` when the teams or the past prices cannot be read, so the list fails closed."""
+        from .. import priced_groups
+
+        if fixture.get("league") not in pick_evidence.DOMESTIC:
+            return "not_domestic"
+        try:
+            teams = self._teams.teams(str(fixture.get("event_id") or ""), now)
+            if not teams or None in teams or not self._history.loaded(now):
+                return "unavailable"
+            history = self._history.subset(now, fixture["league"], teams)
+        except Exception as exc:  # the card must never fail for its evidence
+            logger.warning("Most likely's check unavailable for %s (%s)", fixture.get("event_id"), type(exc).__name__)
+            return "unavailable"
+        markets: list = []
+        stamp = (self._history._mtime, self._markets._mtime)
+        if stamp != self._answers_stamp or len(self._answers) > ANSWERS_KEPT:
+            self._answers, self._answers_stamp = {}, stamp
+        answers, event = self._answers, str(fixture.get("event_id") or "")
+
+        def check(option: Mapping[str, Any], options: List[dict]) -> bool:
+            key = (event, option.get("market"), option.get("side"), option.get("line"), option.get("chance"))
+            if key not in answers:
+                if option.get("market") in new_markets.MARKETS and not markets:
+                    try:
+                        markets.append(self._markets.get(now))
+                    except Exception as exc:  # no new-market chances: those bets are not backed
+                        logger.warning("Most likely's new-market chances unavailable (%s)", type(exc).__name__)
+                        markets.append((None, None))
+                chances, since = markets[0] if markets else (None, None)
+                try:
+                    answers[key] = priced_groups.pick_evidence_v2(
+                        option, fixture, history=history, team_ids=teams, options=options, chances=chances,
+                        chances_since=since) is not None
+                except Exception as exc:
+                    logger.warning("Most likely's check skipped a bet (%s)", type(exc).__name__)
+                    answers[key] = False
+            return answers[key]
+        return check
 
     def attach(self, card: MutableMapping[str, Any], canonical_results, *, now) -> None:
         """As ``PickEvidence.attach``, with Priced like this (``pick-evidence.v2``)."""

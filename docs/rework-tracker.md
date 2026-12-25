@@ -6542,6 +6542,37 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   priced only from 6 Oct; +1.5 works, lines like +3.5 or +6.5 rarely repeat. Of the 19 without rows, 15 had 1 of the
   3 rows, 4 none. Fills in by itself week by week. Nothing changed; no requests.
 
+### D162: Most likely only with Priced like this (owner, 26 Dec 2026)
+
+"lets keep gathering and saving data for each market that we are currently using, but do not recommend picks that
+cannot display priced liked this". The owner's answers: a bet without rows gives way to the next likeliest; no Most
+likely in the European cups; every pick, today's five markets too. Data for all 19 markets keeps being saved daily.
+Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (owner approved 26 Dec), plan
+`docs/superpowers/plans/2026-12-26-most-likely-priced-only.md`.
+- Task 1 (done): engine switch `SPIX_MOST_LIKELY_PRICED` (off; recorded on each read, pinned off in the tests).
+  `most_likely` and `best_bets` take a `keep` check, asked only about a bet that fits; `block` takes it for a read
+  that recorded the switch, fails closed without one, and an empty list carries `most_likely_gap` (`not_domestic`,
+  `no_priced_rows`, `unavailable`). 8 tests; suite 4,025 passed; golden unchanged.
+- Task 2 (done): `priced_groups.pick_evidence_v2` is one bet's Priced like this, taken out of `build_v2` unchanged, so
+  the check and the evidence shown are the same function. `PricedPickEvidence.check_for(fixture, now=)` gives a card's
+  check (answers cached per bet), or `not_domestic`, or `unavailable` (no teams, the past-prices file not read, the
+  database busy). `build_match_read_card(read, priced_check=)` passes it to the block; every website card (board, match
+  page, Live tab, Fixtures tab) gives the priced service's, whatever `SPIX_PICK_EVIDENCE` shows. 7 tests; suite 4,032
+  passed; golden unchanged.
+- Task 3 (done): `home_wins.shown_at_kickoff` (the wins reel and the before-kickoff file) gives every card the same
+  check, its database reads inside the gate the loader already holds; the owner dashboard's `log_most_likely` checks
+  a priced read's match with the website's service. So the reel and the dashboard grade the Most likely the site
+  showed. 3 tests; suite 4,035 passed; golden unchanged.
+- Task 4 (done): measured on the 87 domestic matches of 18–22 Dec with copies of the server's past-prices files and
+  the website's check: every match keeps 3 picks; Most likely changes on 19 (corners handicaps give way 17 times,
+  mostly to total corners). The check takes about 16 ms a card the first time and 0.1 ms after: its answers are kept
+  until the past-prices files change (1 test). Suite 4,036 passed; golden unchanged; JS 32 of 32.
+- **Off until the owner says (released or not).** To turn on: release, then `SPIX_MOST_LIKELY_PRICED=on` in the
+  server's `.env` and a website restart; reads made from then on follow the rule (a match more than 2 hours away gets
+  a new read about every 6 hours). **Way back:** `SPIX_MOST_LIKELY_PRICED=off` and a website restart (reads made while
+  on keep their list); or the release before this one. The frontend needs `most_likely_gap` (`not_domestic`,
+  `no_priced_rows`, `unavailable`) for an empty list's words.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in

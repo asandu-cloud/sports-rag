@@ -19,12 +19,14 @@ class MatchReadCardError(ValueError):
     """Raised when an incomplete persisted Match Read is adapted for a card."""
 
 
-def build_match_read_card(read: Mapping[str, Any]) -> Dict[str, Any]:
+def build_match_read_card(read: Mapping[str, Any], *, priced_check=None) -> Dict[str, Any]:
     """Project one persisted Match Read into the common delivery contract.
 
     The result intentionally preserves the fact that individual selections
     are not a same-game package.  ``packages`` only carries a real quote from
     the persisted record; it never derives a combined price/probability.
+    ``priced_check(card fixture)`` gives Most likely its Priced like this check
+    on a read that recorded ``SPIX_MOST_LIKELY_PRICED=on`` (D162).
     """
     source = dict(read or {})
     fixture = _mapping(source.get("fixture"), "fixture")
@@ -38,16 +40,17 @@ def build_match_read_card(read: Mapping[str, Any]) -> Dict[str, Any]:
     if not isinstance(packages, Sequence) or isinstance(packages, (str, bytes)):
         raise MatchReadCardError("packages must be a sequence.")
 
+    card_fixture = {
+        "event_id": _required_text(fixture.get("event_id"), "fixture.event_id"),
+        "league": _required_text(fixture.get("league"), "fixture.league"),
+        "home_team": _required_text(fixture.get("home_team"), "fixture.home_team"),
+        "away_team": _required_text(fixture.get("away_team"), "fixture.away_team"),
+        "kickoff": fixture.get("kickoff"),
+    }
     return {
         "schema_version": MATCH_READ_CARD_SCHEMA_VERSION,
         "id": _required_int(source.get("id"), "id"),
-        "fixture": {
-            "event_id": _required_text(fixture.get("event_id"), "fixture.event_id"),
-            "league": _required_text(fixture.get("league"), "fixture.league"),
-            "home_team": _required_text(fixture.get("home_team"), "fixture.home_team"),
-            "away_team": _required_text(fixture.get("away_team"), "fixture.away_team"),
-            "kickoff": fixture.get("kickoff"),
-        },
+        "fixture": card_fixture,
         "stage": _required_text(source.get("stage"), "stage"),
         "version": _required_int(source.get("version"), "version"),
         "status": status,
@@ -62,7 +65,7 @@ def build_match_read_card(read: Mapping[str, Any]) -> Dict[str, Any]:
         # The market's fair price per main line and Spix's own take (D36): what each bet is worth, no bookmaker named.
         "fair_prices": _fair_prices_card(_mapping_or_empty(source.get("data")).get("canonical_results")),
         # What Spix would take in each market, Most likely and Value (D52, D53); only behind the display switch.
-        "recommendations": _recommendations_card(source, selections),
+        "recommendations": _recommendations_card(source, selections, card_fixture, priced_check),
         "visuals": _visuals_card(script.get("visuals")),
         "timing": {
             "is_preliminary": _optional_text(timing.get("state")) == "preliminary",
@@ -189,16 +192,19 @@ def _fair_prices_card(canonical_results: Any) -> Dict[str, Any]:
     return fair_card([item for item in results if isinstance(item, Mapping)])
 
 
-def _recommendations_card(source: Mapping[str, Any], selections: Sequence[Any]) -> Dict[str, Any] | None:
+def _recommendations_card(source: Mapping[str, Any], selections: Sequence[Any], fixture: Mapping[str, Any] | None = None,
+                          priced_check=None) -> Dict[str, Any] | None:
     from .. import recommendations
 
     if not recommendations.enabled():
         return None
     results = _mapping_or_empty(source.get("data")).get("canonical_results")
     results = results if isinstance(results, Sequence) and not isinstance(results, (str, bytes)) else []
+    keep = priced_check(dict(fixture or {})) if priced_check and recommendations.priced(results) else None
     return recommendations.block(results, selections=[item for item in selections if isinstance(item, Mapping)],
                                  metrics=_metrics_card(results),
-                                 prices_as_of=_mapping_or_empty(source.get("provenance")).get("evaluated_at"))
+                                 prices_as_of=_mapping_or_empty(source.get("provenance")).get("evaluated_at"),
+                                 keep=keep)
 
 
 def _visuals_card(value: Any) -> Dict[str, str | None]:

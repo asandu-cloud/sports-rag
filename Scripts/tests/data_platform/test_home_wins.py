@@ -356,3 +356,30 @@ def test_card_handicap_team_cards_and_retired_picks_grade():
     assert home_wins.grade({"market": "home_cards", "side": "over", "line": 2.5}, {**facts, "cards": None}) is None
     assert home_wins.grade({"market": "highest_half", "side": "equal", "line": None}, facts) == "miss"
     assert home_wins.grade({"market": "h2_home_goals", "side": "over", "line": 0.5}, facts) == "hit"
+
+
+def test_shown_at_kickoff_hands_every_card_one_priced_check(settings, engine, session_factory, monkeypatch):
+    """D162: the reel and the before-kickoff file grade the Most likely the board showed, so their cards take the same
+    Priced like this check, its database reads inside the gate the loader already holds."""
+    from contextlib import nullcontext
+
+    from data_platform.services import match_read_cards
+    from web_app.routers import match_reads as board
+    from Scripts.tests.data_platform.test_before_kickoff_api import started_read
+    from Scripts.tests.data_platform.test_match_read_api import _service
+
+    service = _service(session_factory)
+    started_read(service, "fixture-shown")
+    monkeypatch.setattr(board, "_get_match_read_service", lambda: service)
+    monkeypatch.setenv("SPIX_RECOMMENDATIONS", "on")
+    built, real = [], match_read_cards.build_match_read_card
+    monkeypatch.setattr(match_read_cards, "build_match_read_card",
+                        lambda read, **kw: built.append(kw.get("priced_check")) or real(read, **kw))
+    now = datetime(2026, 9, 6, 12, 30, tzinfo=timezone.utc)
+    mine = lambda fixture: "unavailable"
+    home_wins.shown_at_kickoff([date(2026, 9, 6)], now=now, gate=nullcontext, priced_check=mine)
+    assert built == [mine]
+    built.clear()
+    home_wins.shown_at_kickoff([date(2026, 9, 6)], now=now, gate=nullcontext)
+    [default] = built
+    assert default({"event_id": "1", "league": "UCL"}) == "not_domestic"

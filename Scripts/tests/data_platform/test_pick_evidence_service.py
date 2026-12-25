@@ -413,3 +413,63 @@ def test_priced_mode_gives_a_new_market_pick_its_groups(tmp_path):
                        teams=History(football_data=tmp_path / "none.sqlite3", platform=Platform()),
                        markets=PricedMarkets(tmp_path / "no-markets.sqlite3")).attach(plain, CORNERS, now=NOW)
     assert "evidence" not in plain["recommendations"]["most_likely"][0]
+
+
+# ---- Most likely only with Priced like this (D162) -------------------------------------------------------------------
+
+FIXTURE = {"event_id": "1557465", "league": "EPL", "home_team": "Manchester City", "away_team": "Nottingham Forest",
+           "kickoff": "2026-11-21T15:00:00+00:00"}
+OVER_1_5 = pick("goals", "over", 1.5, chance=0.7, price=1.33, label="Over 1.5 goals")
+CORNERS_OVER = pick("corners", "over", 8.5, chance=0.7, price=1.35, label="Over 8.5 corners")
+
+
+def test_check_for_backs_only_bets_with_two_groups(tmp_path):
+    check = priced_service(priced_file(tmp_path / "ph.sqlite3")).check_for(FIXTURE, now=NOW)
+    assert callable(check)
+    assert check(OVER_1_5, [OVER_1_5, CORNERS_OVER]) is True
+    assert check(CORNERS_OVER, [OVER_1_5, CORNERS_OVER]) is False  # the file has no corners lines
+
+
+def test_check_for_answers_the_same_as_the_evidence_shown(tmp_path):
+    from data_platform import priced_groups
+
+    service = priced_service(priced_file(tmp_path / "ph.sqlite3"))
+    check = service.check_for(FIXTURE, now=NOW)
+    target = card(most_likely=[OVER_1_5])
+    service.attach(target, CORNERS, now=NOW)
+    assert check(OVER_1_5, [OVER_1_5]) == ("evidence" in target["recommendations"]["most_likely"][0])
+    assert priced_groups.pick_evidence_v2  # the one function both use
+
+
+def test_check_for_says_why_it_cannot_check(tmp_path):
+    path = priced_file(tmp_path / "ph.sqlite3")
+    assert priced_service(path).check_for({**FIXTURE, "league": "UCL"}, now=NOW) == "not_domestic"
+    assert priced_service(tmp_path / "missing.sqlite3").check_for(FIXTURE, now=NOW) == "unavailable"
+    assert priced_service(path, Platform(teams=None)).check_for(FIXTURE, now=NOW) == "unavailable"
+
+
+def test_check_for_fails_closed_while_the_database_is_busy(tmp_path):
+    from data_platform.services.pick_evidence_service import History, PricedHistory, PricedPickEvidence
+
+    class Busy(Platform):
+        def teams(self, event_id):
+            raise RuntimeError("database is locked")
+
+    service = PricedPickEvidence(PricedHistory(priced_file(tmp_path / "ph.sqlite3")),
+                                 teams=History(football_data=tmp_path / "none.sqlite3", platform=Busy()))
+    assert service.check_for(FIXTURE, now=NOW) == "unavailable"
+
+
+def test_check_for_answers_each_bet_once_until_the_files_change(tmp_path, monkeypatch):
+    from data_platform import priced_groups
+
+    path = priced_file(tmp_path / "ph.sqlite3")
+    service, calls, real = priced_service(path), [], priced_groups.pick_evidence_v2
+    monkeypatch.setattr(priced_groups, "pick_evidence_v2", lambda *a, **k: calls.append(1) or real(*a, **k))
+    for _ in range(3):  # the board builds the same card every 90 seconds
+        assert service.check_for(FIXTURE, now=NOW)(OVER_1_5, [OVER_1_5]) is True
+    assert len(calls) == 1
+    import os
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 60))  # the daily refresh rebuilt the file
+    service.check_for(FIXTURE, now=NOW + timedelta(hours=2))(OVER_1_5, [OVER_1_5])
+    assert len(calls) == 2

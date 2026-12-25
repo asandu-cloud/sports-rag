@@ -71,9 +71,15 @@ def _read_json(db, ids: List[int]) -> Dict[int, dict]:
         f"SELECT rowid, read_json FROM match_reads WHERE rowid IN ({_marks(len(ids))})", ids)}
 
 
-def _store_read(conn, fixture_api_id: str, match: dict, read: dict, now: datetime) -> int:
-    picks = recommendations.block(read.get("canonical_results") or [], selections=[], metrics={},
-                                  prices_as_of=match["read_at"])["most_likely"]
+def _store_read(conn, fixture_api_id: str, match: dict, read: dict, now: datetime, priced_check=None) -> int:
+    results = read.get("canonical_results") or []
+    keep = None
+    if recommendations.priced(results):  # D162: the Most likely the site showed, only bets Priced like this backs
+        fixture = {"event_id": fixture_api_id, "league": match["league"], "home_team": match["home"],
+                   "away_team": match["away"], "kickoff": match["kickoff"]}
+        keep = priced_check(fixture) if priced_check else _priced_check(fixture, now)
+    picks = recommendations.block(results, selections=[], metrics={}, prices_as_of=match["read_at"],
+                                  keep=keep)["most_likely"]
     with conn:
         conn.execute(
             "INSERT INTO matches (fixture_api_id, league, home, away, kickoff, status, read_id, read_at, logged_at) "
@@ -182,8 +188,21 @@ def grade(conn, platform_path, *, now: datetime, gate=data_access) -> dict:
     return out
 
 
-def log_most_likely(conn, platform_path, *, now: datetime, gate=data_access) -> dict:
-    """Log the Most likely of every finished match not logged yet; ``skipped_busy`` when the refresh held the gate."""
+_PRICED = None
+
+
+def _priced_check(fixture: dict, now: datetime):
+    """The website's Priced like this check for one match (D162), its service made once."""
+    global _PRICED
+    if _PRICED is None:
+        from Scripts.data_platform.services.pick_evidence_service import PricedPickEvidence
+        _PRICED = PricedPickEvidence()
+    return _PRICED.check_for(fixture, now=now)
+
+
+def log_most_likely(conn, platform_path, *, now: datetime, gate=data_access, priced_check=None) -> dict:
+    """Log the Most likely of every finished match not logged yet; ``skipped_busy`` when the refresh held the gate.
+    ``priced_check`` (D162) defaults to the website's."""
     out = {"logged": 0, "picks": 0, "skipped_busy": False}
     done = {row[0] for row in conn.execute("SELECT fixture_api_id FROM matches WHERE read_id IS NOT NULL")}
     try:
@@ -194,7 +213,8 @@ def log_most_likely(conn, platform_path, *, now: datetime, gate=data_access) -> 
                 reads = _read_json(db, [todo[f]["rowid"] for f in batch])
             for fixture_api_id in batch:
                 match = todo[fixture_api_id]
-                out["picks"] += _store_read(conn, fixture_api_id, match, reads.get(match["rowid"]) or {}, now)
+                out["picks"] += _store_read(conn, fixture_api_id, match, reads.get(match["rowid"]) or {}, now,
+                                            priced_check)
                 out["logged"] += 1
     except RefreshBusy:
         out["skipped_busy"] = True

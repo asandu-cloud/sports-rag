@@ -261,7 +261,9 @@ def _card_from_read(read: Mapping[str, Any]) -> Dict[str, Any]:
     )
 
     try:
-        card = build_match_read_card(read)
+        # Most likely keeps only bets Priced like this can back on a read that recorded the switch (D162)
+        card = build_match_read_card(
+            read, priced_check=lambda fixture: _get_priced_pick_evidence().check_for(fixture, now=_utc_now()))
     except MatchReadCardError as exc:
         raise ValueError(f"Stored Match Read {read.get('id')} is not deliverable: {exc}") from exc
     card["update"] = _update_metadata(read)

@@ -16,7 +16,7 @@ def test_defaults_are_todays_behaviour(monkeypatch):
                                           "SPIX_MARKET_ANCHOR": "off", "SPIX_SELECTION_POLICY": "legacy",
                                           "SPIX_BOOKMAKER_SET": "all", "SPIX_CONFIDENCE_LABELS": "edge",
                                           "SPIX_CARDS_REFERENCE": "off", "SPIX_BEST_BETS": "likeliest",
-                                          "SPIX_NEW_MARKETS": "off"}
+                                          "SPIX_NEW_MARKETS": "off", "SPIX_MOST_LIKELY_PRICED": "off"}
     assert prediction_guardrails.fixed_dispersion_enabled() is False
     assert team_resolution.document_store_handle() is None
 

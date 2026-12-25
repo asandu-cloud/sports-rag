@@ -272,3 +272,47 @@ def test_new_market_picks_grade_or_wait():
         assert outcome is None and reason, market
     assert all(name in report.MARKETS for name in new_markets.MARKETS)
     assert report.MARKETS["h1_goals"] == "Goals in the first half"
+
+
+# ---- Most likely only with Priced like this (D162) -------------------------------------------------------------------
+
+def switched(read, **switches):
+    for r in read["canonical_results"]:
+        r.setdefault("context", {})["engine_switches"] = {"version": "engine-switches.v1", **switches}
+    return read
+
+
+def test_a_priced_read_logs_only_the_picks_its_check_backs(platform, conn):
+    add_fixture(platform, 101, "2026-11-03 20:00:00.000000")
+    add_fixture(platform, 102, "2026-11-03 20:00:00.000000")
+    add_read(platform, 101, "2026-11-03 18:00:00.000000", "2026-11-03T20:00:00Z",
+             switched(priced_read(), SPIX_MOST_LIKELY_PRICED="on"))
+    add_read(platform, 102, "2026-11-03 18:00:00.000000", "2026-11-03T20:00:00Z", priced_read())
+    asked = []
+
+    def priced_check(fixture):
+        asked.append(fixture)
+        return lambda option, options: False  # nothing backed
+
+    assert sync.log_most_likely(conn, platform, now=NOW, gate=nullcontext, priced_check=priced_check) == {
+        "logged": 2, "picks": 1, "skipped_busy": False}  # 101 logs none, 102 (no switch) its one pick
+    assert [f["event_id"] for f in asked] == ["101"]
+    assert asked[0] == {"event_id": "101", "league": "Ligue1", "home_team": HOME, "away_team": AWAY,
+                        "kickoff": asked[0]["kickoff"]} and asked[0]["kickoff"].startswith("2026-11-03")
+    assert [r[0] for r in conn.execute("SELECT fixture_api_id FROM most_likely")] == ["102"]
+
+
+def test_the_default_check_is_the_websites_service(platform, conn, monkeypatch):
+    asked = []
+
+    class Service:
+        def check_for(self, fixture, *, now):
+            asked.append((fixture["event_id"], now))
+            return "unavailable"
+
+    monkeypatch.setattr(sync, "_PRICED", Service())
+    add_fixture(platform, 101, "2026-11-03 20:00:00.000000")
+    add_read(platform, 101, "2026-11-03 18:00:00.000000", "2026-11-03T20:00:00Z",
+             switched(priced_read(), SPIX_MOST_LIKELY_PRICED="on"))
+    assert sync.log_most_likely(conn, platform, now=NOW, gate=nullcontext)["picks"] == 0
+    assert asked == [("101", NOW)]
