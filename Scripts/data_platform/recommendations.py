@@ -30,7 +30,7 @@ from __future__ import annotations
 import functools
 import itertools
 import os
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Union
 
 from Scripts.rag_ingest.core import engine_switches
 
@@ -47,6 +47,8 @@ MAX_FAIR_PRICE = 2.00  # D129: from here the fair bets on one match nearly alway
 PAYOUT_SPLIT = 1.60
 MAX_KEEP = 0.06
 BEST_BETS_SWITCH = "SPIX_BEST_BETS"
+PRICED_SWITCH = "SPIX_MOST_LIKELY_PRICED"  # D162: Most likely keeps only bets Priced like this can back
+GAPS = ("not_domestic", "no_priced_rows", "unavailable")  # why a priced read's Most likely is empty
 MARKETS = ("moneyline", "goals", "btts", "spreads", "corners")
 GOAL_MARKETS = MARKETS[:4]
 WIDE_LIST = "wide.v1"
@@ -213,10 +215,12 @@ def suggestion(market_options: List[dict]) -> Optional[dict]:
     return min(eligible, key=_rank) if eligible else None
 
 
-def most_likely(suggestions: Iterable[Optional[dict]], *, wide: bool = False) -> List[dict]:
+def most_likely(suggestions: Iterable[Optional[dict]], *, wide: bool = False,
+                keep: Optional[Callable[[dict], bool]] = None) -> List[dict]:
     """Up to ``MAX_MOST_LIKELY`` markets' suggestions, by chance, each able to win with every one kept before it and
     none the same bet as one kept under another market's name. ``wide`` (D158): one bet a family, all able to win
-    together on first-half and second-half scorelines."""
+    together on first-half and second-half scorelines. ``keep`` (D162) is asked only about an option that fits; a
+    refused one gives way to the next."""
     kept: List[dict] = []
     for option in sorted((s for s in suggestions if s), key=_rank):
         if len(kept) == MAX_MOST_LIKELY:
@@ -227,7 +231,7 @@ def most_likely(suggestions: Iterable[Optional[dict]], *, wide: bool = False) ->
         else:
             fits = all(k["market"] != option["market"] and can_win_together(k, option) and not same_bet(k, option)
                        for k in kept)
-        if fits:
+        if fits and (keep is None or keep(option)):
             kept.append(option)
     return kept
 
@@ -259,10 +263,11 @@ def _all_win_together_halves(options: List[Mapping[str, Any]]) -> bool:
     return not masks or bool(functools.reduce(lambda a, b: a & b, masks))
 
 
-def best_bets(market_options: Iterable[Mapping[str, Any]], *, wide: bool = False) -> List[dict]:
+def best_bets(market_options: Iterable[Mapping[str, Any]], *, wide: bool = False,
+              keep: Optional[Callable[[dict], bool]] = None) -> List[dict]:
     """D129: the fairest option under ``PAYOUT_SPLIT``, the fairest from it, then the next fairest, from three markets
     that can all win together and never the same bet twice; listed fairest first. ``wide`` (D158): from three
-    families, checked on first-half and second-half scorelines."""
+    families, checked on first-half and second-half scorelines. ``keep`` (D162): as in ``most_likely``."""
     order = sorted(fair_options(market_options), key=_fairness)
     group, together = (_family, _all_win_together_halves) if wide else (lambda o: o["market"], _all_win_together)
     kept: List[dict] = []
@@ -271,7 +276,7 @@ def best_bets(market_options: Iterable[Mapping[str, Any]], *, wide: bool = False
         for option in pool:
             if len(kept) < MAX_MOST_LIKELY and option not in kept \
                     and all(group(k) != group(option) and not same_bet(k, option, halves=wide) for k in kept) \
-                    and together(kept + [option]):
+                    and together(kept + [option]) and (keep is None or keep(option)):
                 kept.append(option)
                 break
     return sorted(kept, key=_fairness)
@@ -285,6 +290,16 @@ def fairest_suggestion(market_options: List[dict], picks: List[dict], *, wide: b
         return mine[0]
     fair = [o for o in fair_options(market_options) if not any(same_bet(o, p, halves=wide) for p in picks)]
     return min(fair, key=_fairness) if fair else None
+
+
+def priced(canonical_results: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether the read recorded ``SPIX_MOST_LIKELY_PRICED=on`` (D162); the live switch never changes a read already
+    made."""
+    for result in canonical_results or []:
+        switches = (result.get("context") or {}).get("engine_switches") if isinstance(result, Mapping) else None
+        if isinstance(switches, Mapping) and PRICED_SWITCH in switches:
+            return str(switches[PRICED_SWITCH]).strip().lower() == "on"
+    return False
 
 
 def rule(canonical_results: Iterable[Mapping[str, Any]]) -> str:
@@ -372,9 +387,14 @@ def _score_grid(results: Mapping[str, Mapping[str, Any]]) -> Optional[dict]:
 
 
 def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterable[Mapping[str, Any]],
-          metrics: Mapping[str, Any], prices_as_of) -> dict:
+          metrics: Mapping[str, Any], prices_as_of,
+          keep: Union[None, str, Callable[[dict, List[dict]], bool]] = None) -> dict:
     """The ``recommendations.v1`` block of one read: Most likely, Value, every market's options and suggestion, and
-    the score grid same-match goal legs combine through (null when the prices could not fit one)."""
+    the score grid same-match goal legs combine through (null when the prices could not fit one).
+
+    A read that recorded ``SPIX_MOST_LIKELY_PRICED=on`` (D162) keeps only the bets ``keep(option, every option)``
+    backs; ``keep`` given as one of ``GAPS``, or not given, keeps none (fails closed). An empty list then carries
+    ``most_likely_gap``; with no bet clearing the floors there is no key. Any other read ignores ``keep``."""
     canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
     results, by_market = fp._results(canonical_results), options(canonical_results)
     is_wide = wide(canonical_results)
@@ -383,14 +403,24 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
         names = list(dict.fromkeys([*names, *MARKETS]))
         from .new_markets import WIDE_ORDER
         names.sort(key=WIDE_ORDER.index)
+    check, gap = None, None
+    if priced(canonical_results):
+        every = [o for m in names for o in by_market.get(m, [])]
+        if callable(keep):
+            check, gap = (lambda option: bool(keep(option, every))), "no_priced_rows"
+        else:
+            check, gap = (lambda option: False), keep if keep in GAPS else "unavailable"
     if rule(canonical_results) == "fairest":
-        picks = best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide)
+        picks = best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide, keep=check)
+        candidates = bool(best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide)) if check else False
         markets = [{"market": m, "suggestion": fairest_suggestion(by_market.get(m, []), picks, wide=is_wide),
                     "options": by_market.get(m, [])} for m in names]
     else:
         markets = [{"market": m, "suggestion": suggestion(by_market.get(m, [])), "options": by_market.get(m, [])}
                    for m in names]
-        picks = most_likely((m["suggestion"] for m in markets if is_wide or m["market"] in MARKETS), wide=is_wide)
+        pool = [m["suggestion"] for m in markets if is_wide or m["market"] in MARKETS]
+        picks = most_likely(pool, wide=is_wide, keep=check)
+        candidates = any(pool)
     if is_wide:
         markets = [{**m, "spix_leans": m["market"] in MARKETS} for m in markets]
     corners = corners_figure(canonical_results)
@@ -402,4 +432,6 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
     out = {"version": VERSION, "prices_as_of": prices_as_of, "most_likely": likely,
            "value": [_value(canonical_results, s, fixture) for s in ordered[:MAX_VALUE]], "markets": markets,
            "score_grid": _score_grid(results)}
+    if check is not None and not likely and candidates:
+        out["most_likely_gap"] = gap
     return {**out, "options_list": WIDE_LIST} if is_wide else out

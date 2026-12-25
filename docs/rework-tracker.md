@@ -6542,6 +6542,18 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   priced only from 6 Oct; +1.5 works, lines like +3.5 or +6.5 rarely repeat. Of the 19 without rows, 15 had 1 of the
   3 rows, 4 none. Fills in by itself week by week. Nothing changed; no requests.
 
+### D162: Most likely only with Priced like this (owner, 26 Dec 2026)
+
+"lets keep gathering and saving data for each market that we are currently using, but do not recommend picks that
+cannot display priced liked this". The owner's answers: a bet without rows gives way to the next likeliest; no Most
+likely in the European cups; every pick, today's five markets too. Data for all 19 markets keeps being saved daily.
+Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (owner approved 26 Dec), plan
+`docs/superpowers/plans/2026-12-26-most-likely-priced-only.md`.
+- Task 1 (done): engine switch `SPIX_MOST_LIKELY_PRICED` (off; recorded on each read, pinned off in the tests).
+  `most_likely` and `best_bets` take a `keep` check, asked only about a bet that fits; `block` takes it for a read
+  that recorded the switch, fails closed without one, and an empty list carries `most_likely_gap` (`not_domestic`,
+  `no_priced_rows`, `unavailable`). 8 tests; suite 4,025 passed; golden unchanged.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in
