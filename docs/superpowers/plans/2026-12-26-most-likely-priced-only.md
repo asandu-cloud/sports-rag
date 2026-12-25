@@ -13,7 +13,7 @@ no request, no database write; a card never fails for its evidence.
 | Task | What it builds | Status | Commits | Tests |
 |---|---|---|---|---|
 | 1 | The switch; `most_likely`, `best_bets` and `block` take a check; `most_likely_gap` | Done | e258fca, this | 8 new; suite 4,025 passed; golden unchanged |
-| 2 | Priced like this answers "does this bet have rows?" for one card; the website's cards use it | Not started | | |
+| 2 | Priced like this answers "does this bet have rows?" for one card; the website's cards use it | In progress | | |
 | 3 | The wins reel, the before-kickoff file and the owner dashboard use the same check | Not started | | |
 | 4 | Measured on 18–22 Dec; tracker and hand-off | Not started | | |
 
