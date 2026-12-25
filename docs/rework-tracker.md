@@ -6559,6 +6559,10 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
   database busy). `build_match_read_card(read, priced_check=)` passes it to the block; every website card (board, match
   page, Live tab, Fixtures tab) gives the priced service's, whatever `SPIX_PICK_EVIDENCE` shows. 7 tests; suite 4,032
   passed; golden unchanged.
+- Task 3 (done): `home_wins.shown_at_kickoff` (the wins reel and the before-kickoff file) gives every card the same
+  check, its database reads inside the gate the loader already holds; the owner dashboard's `log_most_likely` checks
+  a priced read's match with the website's service. So the reel and the dashboard grade the Most likely the site
+  showed. 3 tests; suite 4,035 passed; golden unchanged.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

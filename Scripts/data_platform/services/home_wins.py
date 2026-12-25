@@ -185,9 +185,11 @@ def last_full_week(now: datetime) -> date:
     return today - timedelta(days=today.weekday() + 7)
 
 
-def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None) -> List[dict]:
+def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None, priced_check=None) -> List[dict]:
     """Every public league's cards as the board showed them at kickoff on these UTC days (D70), one gate hold per
-    day so the refresh can take the database between days. Built without pick notes or evidence."""
+    day so the refresh can take the database between days. Built without pick notes or evidence, but with the board's
+    Priced like this check (D162), so a priced read's Most likely is the one shown; by default its database reads
+    run inside the gate this loader already holds."""
     scripts = str(Path(__file__).resolve().parents[2])
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
@@ -196,6 +198,12 @@ def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None) -> List[
 
     from .refresh_coordination import data_access
     gate = gate or data_access
+    if priced_check is None:
+        from contextlib import nullcontext
+
+        from .pick_evidence_service import History, PricedPickEvidence
+        priced = PricedPickEvidence(teams=History(gate=nullcontext))
+        priced_check = lambda fixture: priced.check_for(fixture, now=now)  # noqa: E731
     service, cards = board._get_match_read_service(), []
     for day in days:
         with gate():
@@ -203,7 +211,7 @@ def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None) -> List[
                 reads = board._load_matchday_reads(service, league=league, target_date=day)
                 for read, _ in board._shown_at_kickoff(reads, now=now):
                     try:
-                        cards.append(build_match_read_card(read))
+                        cards.append(build_match_read_card(read, priced_check=priced_check))
                     except MatchReadCardError as exc:
                         logger.warning("Skipping unreadable Match Read %s: %s", read.get("id"), exc)
     return cards
