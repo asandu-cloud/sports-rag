@@ -59,9 +59,12 @@ list, so hiding a pick never stops its market's data being saved. The rows a mar
 - **A read made before the switch keeps its old Most likely** (orchestrator's question, 26 Dec). Most likely is
   rebuilt each time a card is served, so a code change reaches old reads, as the all-markets rule did on 24 Dec. This
   rule is different: it applies only when the read itself recorded `SPIX_MOST_LIKELY_PRICED=on`, as `SPIX_BEST_BETS`
-  does. A read made before the switch recorded nothing and is served as today. A read made with it on is rebuilt with
-  each day's past-match files, but those files are cut at the match's kickoff date, so its list stays put unless the
-  files are rebuilt.
+  does. A read made before the switch recorded nothing and is served as today. A read made with it on is checked
+  when served, against past-price files the daily refresh rewrites (corrected 26 Dec, orchestrator). Only matches
+  dated before kickoff day count, so before then a bet can gain rows after a refresh and join Most likely (or, rarely,
+  lose them). Matches from kickoff day on never count, so once the kickoff-day refresh has run the list holds, and the
+  reel and the dashboard, built later, grade the list shown at kickoff. The exception is a kickoff before that day's
+  refresh finishes (about 07:15–10:00 local, Sunday 11:30 kick-offs at most), when the list can still move once.
 
 ## Way back
 
