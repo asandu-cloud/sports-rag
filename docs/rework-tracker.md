@@ -6591,6 +6591,9 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
   Most likely can change after a daily refresh, as a bet gains or loses rows. Only matches dated before kickoff day
   count, so after the kickoff-day refresh it holds (unless the match kicks off before that refresh finishes). The
   design said the list "stays put"; fixed there.
+- 27 Dec, fixed before the switch: the Fixtures tab's tally, the Research Area and the Research Assistant built their
+  cards without the Priced like this check, so with the switch on they would have shown no Most likely (it fails
+  closed). All three now use the match page's (`match_reads.priced_check`). Nothing changes while the switch is off.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

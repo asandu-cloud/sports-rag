@@ -73,7 +73,7 @@ def _read_states(reads, now: datetime) -> Tuple[set, Dict[str, List[Mapping[str,
     shown: Dict[str, List[Mapping[str, Any]]] = {}
     for read, _ in match_reads._shown_at_kickoff(reads, now=now):
         try:
-            card = build_match_read_card(read)
+            card = build_match_read_card(read, priced_check=match_reads.priced_check)
         except MatchReadCardError:
             continue
         block = card.get("recommendations") or {}
