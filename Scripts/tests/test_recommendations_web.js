@@ -54,12 +54,13 @@ const block = {
 const fixture = { id: '77', home: 'Bodo/Glimt', away: 'Lille', time: '22:00', recommendations: block };
 const page = h.renderRecommendations(fixture);
 
-// Most likely: label, chance in words with the percentage beside it, the typical price, the why, Add.
-assert.match(page, /Most likely/);
+// Spix's picks (D163; the data still calls the list most_likely): label, chance in words with the percentage beside it, the typical price, the why, Add.
+assert.match(page, /<h2 class="recs-title" id="recsMostLikely">Spix's picks<\/h2>/);
+assert.doesNotMatch(page, /Most likely/);
 assert.match(page, /Prices as of \d\d:\d\d/);
 assert.match(text(page), /Under 11\.5 corners 72% chance/);
 assert.doesNotMatch(page, /about \d+ in \d+|recs-pct/);
-// The "i" (D157): on each Most likely and Value card, a button that opens one line on where the chance comes from.
+// The "i" (D157): on each of Spix's picks and each Value card, a button that opens one line on where the chance comes from.
 assert.match(page, /<button type="button" class="recs-info" data-recs-info="recsInfo-ml-0" aria-expanded="false" aria-controls="recsInfo-ml-0" aria-label="What this chance means">i<\/button>/);
 assert.match(page, /<p class="recs-info-text" id="recsInfo-ml-1" hidden>This is the bookmakers' view, with their margin taken out\. Out of 100 matches like this one, about 67 would go this way\.<\/p>/);
 assert.match(page, /id="recsInfo-value-0" hidden>[^<]*about 48 would go this way/);
@@ -111,7 +112,7 @@ assert.match(text(result), /A long shot: \d+% chance/);
 assert.doesNotMatch(text(result), /% chance · \d+%/);
 assert.match(result, /Nothing stands out here\. Every option can still be added\./);
 
-// Goals open on Spix's suggestion's line, with the pick marked; the stepper moves along the lines.
+// Goals open on the line of the bet listed under Spix's picks, with it marked; the stepper moves along the lines.
 const goals = h.renderMarketExplorer(fixture, { open: 'goals' });
 assert.match(text(goals), /Spix's pick here: Over 2\.5 goals, 66% chance\./);
 assert.match(text(goals), /2\.5 goals Line 2 of 3/);
@@ -119,6 +120,18 @@ assert.equal(count(goals, 'recs-pickmark'), 1);
 assert.equal(count(goals, 'data-recs-add='), 2);
 assert.match(text(h.renderMarketExplorer(fixture, { open: 'goals', line: { goals: 2 } })), /3\.5 goals Line 3 of 3/);
 assert.match(h.renderMarketExplorer(fixture, { open: 'goals', line: { goals: 2 } }), /data-recs-step="1"[^>]*disabled/);
+
+// Only a bet listed at the top reads "Spix's pick" (owner, 27 Dec, D164): a market's own suggestion reads
+// "More likely", and a listed bet is marked even where the market suggests nothing.
+const bttsOpen = h.renderMarketExplorer(fixture, { open: 'btts' });
+assert.match(text(bttsOpen), /More likely: Both teams to score, 58% chance\./);
+assert.match(bttsOpen, /<span class="recs-pickmark">More likely<\/span>/);
+assert.doesNotMatch(bttsOpen, /Spix's pick/);
+const spreadsOpen = h.renderMarketExplorer(fixture, { open: 'spreads' });
+assert.match(text(spreadsOpen), /Spix's pick here: Lille \+1\.5, 67% chance\./);
+assert.equal(count(spreadsOpen, "<span class=\"recs-pickmark\">Spix's pick</span>"), 1);
+assert.doesNotMatch(h.renderMarketExplorer({ ...fixture, recommendations: { ...block, most_likely: [] } }, { open: 'goals' }), /Spix's pick/,
+  'with no list, nothing in Explore the match reads as a pick');
 
 // Handicap lines pair the home side with the away side's opposite line.
 const pairs = h.recsStepperPairs(block.markets[3]);
@@ -137,6 +150,32 @@ assert.match(unpriced, /The bookmakers haven't priced this match yet, so there a
 assert.doesNotMatch(unpriced, />Value</);
 assert.doesNotMatch(unpriced, /data-recs-add=/);
 
+// D162: a priced match whose list is empty because of Priced like this says why, on the match page and the card; the
+// Value section and the explorer stay. Without the key (or with one we do not know) nothing extra is said.
+const gapFixture = gap => ({ ...fixture, recommendations: { ...block, most_likely: [], most_likely_gap: gap } });
+const GAP_WORDS = {
+  not_domestic: ["There are no Spix's picks in the European cups. Each one is checked against past matches at a similar price, and Spix only has those for the domestic leagues. You can still explore every market below.",
+    "No Spix's picks in the European cups. You can still explore every market."],
+  no_priced_rows: ["No Spix's picks on this match. None of the likely bets has enough past matches at a similar price to check it against. You can still explore every market below.",
+    'No pick here: too few past matches at a similar price. You can still explore every market.'],
+  unavailable: ["Spix can't check its picks right now, so none are shown. Please look again later. You can still explore every market below.",
+    "Spix can't check its picks right now. Please look again later."],
+};
+for (const [gap, [onPage, onCard]] of Object.entries(GAP_WORDS)) {
+  const html = h.renderRecommendations(gapFixture(gap));
+  assert.ok(text(html).includes(onPage), gap);
+  assert.match(html, />Value</);
+  assert.doesNotMatch(html, /recs-strip/);
+  const card = text(h.renderRecsBoardCard(gapFixture(gap), '', ''));
+  assert.ok(card.includes(onCard), gap);
+  assert.match(card, /Explore the match/);
+  assert.doesNotMatch(card, /Nothing stands out here/);
+}
+for (const gap of [undefined, 'something_new', 'constructor']) {
+  assert.match(text(h.renderRecsBoardCard(gapFixture(gap), '', '')), /Nothing stands out here\. Every option can still be added\./);
+  assert.doesNotMatch(h.renderRecommendations(gapFixture(gap)), /recs-gap|undefined/);
+}
+
 // Added state comes from the caller.
 const added = h.renderRecommendations(fixture, { added: leg => leg.label === 'Lille +1.5' });
 assert.equal(count(added, 'recs-add added'), 1);
@@ -145,15 +184,27 @@ assert.equal(count(added, 'recs-add added'), 1);
 const hostile = { ...fixture, recommendations: { ...block, most_likely: [{ ...block.most_likely[0], why: '<script>x</script>' }] } };
 assert.doesNotMatch(h.renderRecommendations(hostile), /<script>/);
 
-// The board card: the first Most likely pick, and the count of suggestions (markets with one, plus value picks).
+// The board card: the first of Spix's picks, and the count of suggestions (Spix's picks and value picks, D164).
 const board = h.renderRecsBoardCard(fixture, '', '');
-assert.match(board, /Most likely/);
+assert.match(board, /<span class="recs-label">Spix's pick<\/span>/);
+assert.doesNotMatch(board, /Most likely/);
 assert.match(text(board), /Under 11\.5 corners 72% chance Odds 1\.32/);
 // The odds tile (D125): one line, the word and the price; no price, no tile.
-assert.match(board, /<span class="recs-odds"><span class="recs-odds-l">Odds<\/span><span class="recs-fig">1\.32<\/span><\/span><\/p>/);
+assert.match(board, /<span class="recs-odds"><span class="recs-odds-l">Odds<\/span><span class="recs-fig">1\.32<\/span><\/span>/);
+// D165: the match first (each team on its own row, then the kickoff time), Spix's pick in the tinted half under it.
+{
+  const at = part => { const i = board.indexOf(part); assert.ok(i >= 0, part); return i; };
+  assert.ok(at('class="recs-board-match"') < at('class="recs-board-teams"'));
+  assert.ok(at('class="recs-board-teams"') < at('class="match-card-time"'));
+  assert.ok(at('class="match-card-time"') < at('class="recs-board-bet"'));
+  assert.ok(at('class="recs-board-bet"') < at('class="recs-board-pick"'));
+  assert.ok(at('class="recs-board-pick"') < at('class="recs-board-row"'));
+  assert.equal((board.match(/class="recs-board-team"/g) || []).length, 2);
+  assert.match(board, /<p class="recs-board-chance"><b>72%<\/b> chance<\/p>/, 'only the number is bold');
+}
 const noPriceCard = h.renderRecsBoardCard({ ...fixture, recommendations: { ...block, most_likely: [{ ...block.most_likely[0], typical_price: null }] } }, '', '');
 assert.doesNotMatch(noPriceCard, /recs-odds/);
-assert.match(text(board), /3 suggestions · 1 value pick/);
+assert.match(text(board), /4 suggestions · 1 value pick/);
 assert.match(text(h.renderRecsBoardCard(empty, '', '')), /Not priced yet/);
 
 // D123: once the board's data carries the referee key, the line names the referee (a whistle, then the name, then the

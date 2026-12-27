@@ -6605,6 +6605,36 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
 - 27 Dec, fixed before the switch: the Fixtures tab's tally, the Research Area and the Research Assistant built their
   cards without the Priced like this check, so with the switch on they would have shown no Most likely (it fails
   closed). All three now use the match page's (`match_reads.priced_check`). Nothing changes while the switch is off.
+- 27 Dec, frontend: an empty list says why (owner approved the words on 27 Dec, mockup
+  https://claude.ai/artifact/9DSbiqtPEK99H84UVne7n3). With `most_likely_gap` on a priced match, the match page's section
+  and the board card each carry their own sentence for `not_domestic`, `no_priced_rows` and `unavailable`; Value and
+  "Explore the match" stay. Without the key nothing changes, so it is safe with the switch off. app.js
+  `picks-20261227a`. 32 JS files pass.
+
+**D163 — Most likely is called Spix's picks (27 Dec; owner: "lets swap the most likely branding into spix's picks";
+frontend, D-number from the orchestrator).** The name changes wherever the site shows it: the match page, the board
+card ("Spix's pick", one bet), a started match's kept picks, the Fixtures panel (its empty line reads "No Spix's picks
+for this match."), the played-match report and the home page's reel and record ("Spix made 353 picks … It also made 10
+Value picks"). Value keeps its name, and the data still calls the list `most_likely`. The owner dashboard and the
+landing-page preview keep the old name. Display only. app.js `picks-20261227b`, fixtures-tab.js `picks-20261227a`,
+home-wins.js `wins-20261227a`, the research files `research-20261227a`. 32 JS files pass.
+
+**D164 — "Spix's pick" in Explore the match only on the bets listed at the top (27 Dec; owner: "lets go with your
+recommendation"; frontend, D-number from the orchestrator).** A market's suggestion used to read "Spix's pick" for
+today's five markets even when the list above did not hold it, so one match page could show five picks for a list of
+three. Now only a bet under Spix's picks carries the mark, in any market, and its market opens on that bet's line;
+every other suggestion reads "More likely". The board's "N suggestions" counts the listed picks and value picks. This
+replaces the 23 and 24 Dec rules (D161). Display only: the data is untouched (`spix_leans` is no longer read). app.js
+`picks-20261227c`. 32 JS files pass.
+
+**D165 — Matchday redesign (27 Dec; owner picked the tinted version from the mockups; frontend, D-number from the
+orchestrator).** The card swaps its halves: the match on top (two stacked teams with crests, the time on the right), the
+bet below on a tint (Spix's pick, its chance and the odds tile), then the referee and "View match". Dates, league filters
+and cards are rounded, on Matchday only (owner): Best Bets, Fixtures, the Research Area and Tracked keep D145's square
+look. Leagues playing on the chosen day come first, each with its number of matches to come (started matches are counted
+under Live); the board now asks the schedule for the whole day to know this, and keeps the usual order when that fails.
+The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
+phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

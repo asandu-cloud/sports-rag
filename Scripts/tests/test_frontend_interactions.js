@@ -51,7 +51,7 @@ console.log('Spring reversal, settling and reduced-motion checks passed.');
     date: 'first', _selectedDateISO() { return this.date; },
     _normaliseMatchReadCard: card => card,
     _indexFixtures(fixtures) { fixtures.forEach(f => { this.fixtureIndex[f.id] = f; }); },
-    _renderFixtures() { renders++; }, _renderBestBets() { renders++; },
+    _syncLeagueDay() {}, _renderFixtures() { renders++; }, _renderBestBets() { renders++; },
   });
   const older = board._loadMatchday();
   await firstPending;

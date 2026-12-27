@@ -41,10 +41,10 @@ function ldArt(kind, {logo = '', cards = 1, title = ''}) {
       + [...price].map(ch => (ch === '.' ? '.' : `<i style="--d:${ch}"></i>`)).join('') + '</span></span>').join('')}</span>`;
   }
   if (kind === 'card') {
-    const card = '<span class="ld-fixture"><span class="ld-row"><i class="ld-sk" style="--w:90px"></i><i class="ld-sk" style="--w:60px"></i></span>'
-      + '<span class="ld-row"><i class="ld-sk ld-crest"></i><i class="ld-sk" style="--w:120px"></i></span>'
+    const card = '<span class="ld-fixture">'
+      + '<span class="ld-row"><i class="ld-sk ld-crest"></i><i class="ld-sk" style="--w:120px"></i><i class="ld-sk" style="--w:40px"></i></span>'
       + '<span class="ld-row"><i class="ld-sk ld-crest"></i><i class="ld-sk" style="--w:96px"></i></span>'
-      + '<span class="ld-tiles"><i class="ld-sk"></i><i class="ld-sk"></i><i class="ld-sk"></i></span></span>';
+      + '<span class="ld-bet"><i class="ld-sk" style="--w:72px"></i><i class="ld-sk" style="--w:150px"></i><i class="ld-sk" style="--w:96px"></i></span></span>';
     return card.repeat(Math.max(1, cards));
   }
   return `${title ? `<p class="ld-title">${ldEsc(title)}</p>` : ''}<span class="ld-tube"><span class="ld-fill"></span><span class="ld-rollball">${LD_BALL}</span></span>`;

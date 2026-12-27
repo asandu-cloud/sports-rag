@@ -57,9 +57,9 @@ assert.match(value, /<b>23%<\/b><span>chance: a long shot<\/span>/);
 assert.match(value, /<b>4\.10<\/b><span>typical price<\/span>/);
 assert.match(value, /Came in · Sun 8 Nov<\/span><span>Eredivisie<\/span>/);
 assert.match(value, /src="https:\/\/media\.api-sports\.io\/football\/teams\/420\.png" alt=""/);
-// A Most likely win: the light card, with the site's market name and an empty line where nothing extra is said.
+// A win from Spix's picks: the light card, with the site's market name and an empty line where nothing extra is said.
 const likely = wins.homeWinsCard(OSASUNA, h);
-assert.match(likely, /<article class="hw-card" role="img" aria-label="Most likely pick, Osasuna 1, Athletic Club 1: Osasuna \+0\.5, 53% chance, typical price 1\.82\. It came in\.">/);
+assert.match(likely, /<article class="hw-card" role="img" aria-label="Spix's pick, Osasuna 1, Athletic Club 1: Osasuna \+0\.5, 53% chance, typical price 1\.82\. It came in\.">/);
 assert.match(likely, /<span data-fit>Handicap<\/span>/);
 assert.match(likely, /<mark>Osasuna \+0\.5<\/mark>/);
 assert.match(likely, /<b>53%<\/b><span>chance<\/span>/);
@@ -100,11 +100,11 @@ assert.equal(wins.homeWinsAbout(243.5), 'about 243 or 244');
 assert.equal(wins.homeWinsAbout(4), 'about 4');
 assert.equal(wins.homeWinsAbout(1.2), 'about 1');
 
-// The record beside the reel: both lists, losses counted. Most likely says its chance and what happened; Value, with
+// The record beside the reel: both lists, losses counted. Spix's picks say their chance and what happened; Value, with
 // ten picks, gives counts only.
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: RECORD }, h),
-  'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>353 Most likely picks</b> and expected about 243 or 244'
-  + ' to come in. <b>248 did</b>. It made <b>10 Value picks</b> and expected about 4 or 5 to win.'
+  'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>353 picks</b> and expected about 243 or 244'
+  + ' to come in. <b>248 did</b>. It also made <b>10 Value picks</b> and expected about 4 or 5 to win.'
   + ' <b>3 did</b>, and 2 were void (stake back).');
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ ...RECORD[1], void: 1 }] }, h),
   'Every pick counts, losses too. From 4 to 8 Nov Spix made <b>10 Value picks</b> and expected about 4 or 5 to win.'
@@ -114,7 +114,7 @@ assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ ...RECORD[1], picks: 1
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [] }, h), '');
 // A record without its expected count works it out from the chance it said (D157).
 assert.match(wins.homeWinsRecord({ week: WEEK, record: [{ list: 'most_likely', picks: 10, won: 7, said: 0.65 }] }, h),
-  /<b>10 Most likely picks<\/b> and expected about 6 or 7 to come in\. <b>7 did<\/b>\.$/);
+  /<b>10 picks<\/b> and expected about 6 or 7 to come in\. <b>7 did<\/b>\.$/);
 // A list with no graded picks that week comes back with picks 0 and said null (backend, 12 Nov): it is left out.
 assert.equal(wins.homeWinsRecord({ week: WEEK, record: [{ list: 'most_likely', picks: 0, won: 0, lost: 0, void: 0, said: null,
   expected_wins: 0, happened: null }, RECORD[1]] }, h),
@@ -196,7 +196,7 @@ assert.doesNotMatch(section, /aria-pressed/);
 assert.match(section, /18\+/);
 assert.match(section, /href="https:\/\/www\.gamcare\.org\.uk\/get-support\/"/);
 assert.match(page, /<link rel="stylesheet" href="\/static\/home-wins\.css\?v=wins-20261113a">/);
-assert.match(page, /<script src="\/static\/home-wins\.js\?v=wins-20261217a"><\/script>/);
+assert.match(page, /<script src="\/static\/home-wins\.js\?v=wins-20261227a"><\/script>/);
 // On a wide screen the heading sits in the middle of the record beside it (owner, 13 Nov: "lets do middle").
 const css = fs.readFileSync(path.join(STATIC, 'home-wins.css'), 'utf8');
 assert.match(css, /\.hw-head \{[^}]*align-items: center;/);

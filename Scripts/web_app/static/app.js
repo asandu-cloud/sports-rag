@@ -99,7 +99,7 @@ function marketLabel(group) {
 // ----- Recommendation layer (recommendations.v1, design B "tiles", D63) -----
 // The block is built by the backend; these helpers only draw it. Chances are the
 // bookmakers' own view without their margin, so prices sit beside them as figures.
-// The wide list's markets (D158, D161) carry short names for Most likely and the slip; their headings are below.
+// The wide list's markets (D158, D161) carry short names for Spix's picks and the slip; their headings are below.
 const RECS_MARKETS = {
   moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners',
   double_chance: 'Double chance', home_goals: 'Team goals', away_goals: 'Team goals', h1_goals: 'First-half goals',
@@ -251,19 +251,16 @@ function recsPriced(block) {
   return Boolean(block?.most_likely?.length) || (block?.markets || []).some(m => m.options?.length);
 }
 
-// A wide read's new market (spix_leans false): its option that is one of Most likely's picks, matched on side and
-// line, reads as Spix's pick (owner, 24 Dec, D161). Null for today's five and for a market Most likely left out.
+// The market's option that is one of the bets listed under Spix's picks, matched on side and line. Only it reads
+// "Spix's pick" in Explore the match (owner, 27 Dec, D164). Null for a market with no listed bet.
 function recsMostLikelyOption(block, market) {
-  if (market?.spix_leans !== false) return null;
-  const picks = (block?.most_likely || []).filter(p => p.market === market.market);
-  return (market.options || []).find(o => picks.some(p => p.side === o.side && (p.line ?? null) === (o.line ?? null))) || null;
+  const picks = (block?.most_likely || []).filter(p => p.market === market?.market);
+  return (market?.options || []).find(o => picks.some(p => p.side === o.side && (p.line ?? null) === (o.line ?? null))) || null;
 }
 
-// Markets with a suggestion, plus value picks. Only Spix's picks count: a wide read's new market carries a
-// "More likely" mark, not a suggestion (owner, 23 Dec), unless its option is in Most likely (owner, 24 Dec, D161).
+// What the top of the match page lists: Spix's picks and value picks (D164).
 function recsSuggestionCount(block) {
-  return (block?.markets || []).filter(m => (m.suggestion && m.spix_leans !== false) || recsMostLikelyOption(block, m)).length
-    + (block?.value?.length || 0);
+  return (block?.most_likely?.length || 0) + (block?.value?.length || 0);
 }
 
 // A value item names its side, line and label (D65). Older blocks, and a handicap that
@@ -311,12 +308,25 @@ function recsIsSuggestion(market, option) {
   return Boolean(s) && option.side === s.side && option.line === s.line;
 }
 
-// The line shown: the one asked for, else the suggestion's, else the middle one.
-function recsLineIndex(market, asked) {
+// An option's mark in Explore the match: the listed bet, the market's likelier side, or none (D164).
+function recsMark(market, option, listed) {
+  if (listed && option === listed) return "Spix's pick";
+  return recsIsSuggestion(market, option) ? 'More likely' : '';
+}
+
+function recsSummary(market, listed) {
+  const s = market.suggestion;
+  const best = listed || (s ? market.options.find(o => recsIsSuggestion(market, o)) || s : null);
+  if (!best) return 'Nothing stands out here. Every option can still be added.';
+  return `${listed ? "Spix's pick here" : 'More likely'}: ${best.label}, ${chanceText(best.chance)}.`;
+}
+
+// The line shown: the one asked for, else the listed bet's, else the suggestion's, else the middle one.
+function recsLineIndex(market, asked, listed = null) {
   const pairs = recsStepperPairs(market);
   if (!pairs.length) return 0;
   if (Number.isInteger(asked)) return Math.min(Math.max(asked, 0), pairs.length - 1);
-  const at = pairs.findIndex(pair => pair.options.some(o => recsIsSuggestion(market, o)));
+  const at = pairs.findIndex(pair => pair.options.some(o => (listed ? o === listed : recsIsSuggestion(market, o))));
   return at >= 0 ? at : Math.floor(pairs.length / 2);
 }
 
@@ -325,7 +335,7 @@ function recsAddButton(ref, leg, added) {
 }
 
 // ----- Pick evidence (pick-evidence.v1 from the backend, D82; display D83 from the owner's "Easier to read" mockup) -----
-// "How Spix reads it" above the picks; under each Most likely pick a verdict, a detail line and past matches at
+// "How Spix reads it" above the picks; under each of Spix's picks a verdict, a detail line and past matches at
 // similar odds, each row opening those matches. Every key is optional: without usable evidence a card is as before.
 const EVIDENCE_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const EVIDENCE_SINCE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -485,7 +495,7 @@ function renderPricedNote(block, item, index, leagueName) {
       </div>`;
 }
 
-// What the bar and the tags mean, once under the Most likely heading.
+// What the bar and the tags mean, once under the Spix's picks heading.
 function renderPricedLegend() {
   return `<p class="recs-legend"><span><i class="recs-legend-bar"></i>came in</span><span><i class="recs-legend-mark"></i>what the price said</span><span>${recsPricedTag('agrees')} beat the price by more than luck</span><span>${recsPricedTag('leans_against')} fell short by more than luck</span></p>`;
 }
@@ -671,7 +681,20 @@ function renderPreviewNote(f, mode = 'evidence') {
   return `<p class="preview-note"><b>Preview.</b> ${esc(f.home)} v ${esc(f.away)} was played on ${about.played}. It is shown here as a sample match so ${about.shows} can be seen while no club matches are on. It is not a real fixture today.</p>`;
 }
 
-// Most likely and Value: the top of the match page.
+// Why a priced match's list is empty (D162, the block's most_likely_gap): the match page's words, then the card's.
+const RECS_GAPS = {
+  not_domestic: ["There are no Spix's picks in the European cups. Each one is checked against past matches at a similar price, and Spix only has those for the domestic leagues. You can still explore every market below.",
+    "No Spix's picks in the European cups. You can still explore every market."],
+  no_priced_rows: ["No Spix's picks on this match. None of the likely bets has enough past matches at a similar price to check it against. You can still explore every market below.",
+    'No pick here: too few past matches at a similar price. You can still explore every market.'],
+  unavailable: ["Spix can't check its picks right now, so none are shown. Please look again later. You can still explore every market below.",
+    "Spix can't check its picks right now. Please look again later."],
+};
+function recsGap(block) {
+  return !block?.most_likely?.length && Object.hasOwn(RECS_GAPS, block?.most_likely_gap) ? RECS_GAPS[block.most_likely_gap] : null;
+}
+
+// Spix's picks and Value: the top of the match page (the data calls the first list most_likely, D163).
 function renderRecommendations(f, view = {}) {
   const block = f.recommendations;
   if (!block) return '';
@@ -691,13 +714,14 @@ function renderRecommendations(f, view = {}) {
       <div class="recs-card-foot"><span class="recs-fig">${recsPrice(o.typical_price)}</span>${recsAddButton(`ml:${i}`, o, added(o))}</div>
     </article>`;
   }).join('');
+  const gap = recsGap(block);
   const mostLikely = `
     <section class="recs-section" aria-labelledby="recsMostLikely">
       <div class="recs-head">
-        <h2 class="recs-title" id="recsMostLikely">Most likely</h2>
+        <h2 class="recs-title" id="recsMostLikely">Spix's picks</h2>
         ${clock ? `<span class="recs-asof">Prices as of ${clock}</span>` : ''}
       </div>
-      ${priced
+      ${priced && gap ? `<p class="recs-note recs-gap">${esc(gap[0])}</p>` : priced
         ? `${(block.most_likely || []).some(o => recsPricedEvidence(block, o)) ? renderPricedLegend() : ''}<div class="recs-strip">${cards}</div>`
         : '<p class="recs-note">The bookmakers haven\'t priced this match yet, so there are no suggestions. They usually appear a day or two before kick-off.</p>'}
     </section>`;
@@ -735,9 +759,7 @@ function recsWideOpen(block, home, away, view = {}) {
   return { families, family, market: (block.markets || []).find(m => m.market === key) };
 }
 
-// Explore the match on a wide read (D161, option A): families, then the family's markets, then the market. Today's
-// five (spix_leans) read "Spix's pick"; a new market reads "More likely", except its option in Most likely, which
-// reads "Spix's pick" and opens the stepper on its line (owner, 24 Dec).
+// Explore the match on a wide read (D161, option A): families, then the family's markets, then the market.
 function renderWideExplorer(f, view = {}) {
   const block = f.recommendations;
   const opened = recsWideOpen(block, f.home, f.away, view);
@@ -748,22 +770,17 @@ function renderWideExplorer(f, view = {}) {
   const tray = family.markets.length > 1
     ? `<div class="recs-mkts" role="group" aria-label="Markets">${family.markets.map(m => `<button type="button" class="recs-mkt${m.key === open.market ? ' is-on' : ''}" data-recs-tab="${esc(m.key)}" aria-pressed="${m.key === open.market}">${esc(m.choice)}</button>`).join('')}</div>`
     : '';
-  const leans = open.spix_leans === true;
   const listed = recsMostLikelyOption(block, open);
   let body;
   if (!open.options?.length) {
     body = '<p class="recs-note recs-summary"><b>Nothing stands out here.</b> No bookmaker prices this market yet.</p>';
   } else {
-    const suggested = listed || (open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null);
-    const summary = suggested
-      ? `${leans || listed ? "Spix's pick here" : 'More likely'}: ${suggested.label}, ${chanceText(suggested.chance)}.`
-      : 'Nothing stands out here. Every option can still be added.';
     const pairs = RECS_TILE_MARKETS.has(open.market) ? [] : recsStepperPairs(open);
     let shown = open.options;
     let stepper = '';
     let note = recsExplainNote(open.market, null, f.home, f.away);
     if (pairs.length) {
-      const index = recsLineIndex(listed ? { ...open, suggestion: listed } : open, view.line?.[open.market]);
+      const index = recsLineIndex(open, view.line?.[open.market], listed);
       shown = pairs[index]?.options || [];
       if (RECS_HANDICAPS.has(open.market)) note = recsExplainNote(open.market, shown.find(o => o.side === 'home') || null, f.home, f.away);
       stepper = `
@@ -774,12 +791,11 @@ function renderWideExplorer(f, view = {}) {
         </div>`;
     }
     const tiles = shown.map(o => {
-      const spix = listed ? o === listed : leans && recsIsSuggestion(open, o);
-      const pick = spix || recsIsSuggestion(open, o);
+      const mark = recsMark(open, o, listed);
       const width = Math.min(99, Math.max(1, Math.round(Number(o.chance) * 100)));
       return `
-        <div class="recs-tile${pick ? ' is-pick' : ''}">
-          ${pick ? `<span class="recs-pickmark">${spix ? 'Spix\'s pick' : 'More likely'}</span>` : ''}
+        <div class="recs-tile${mark ? ' is-pick' : ''}">
+          ${mark ? `<span class="recs-pickmark">${mark}</span>` : ''}
           <span class="recs-option-label">${esc(o.label)}</span>
           <span class="recs-fig">${recsPrice(o.typical_price)}</span>
           <span class="recs-option-chance">${esc(recsChance(o))}</span>
@@ -787,7 +803,7 @@ function renderWideExplorer(f, view = {}) {
           ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
         </div>`;
     }).join('');
-    body = `<p class="recs-note recs-summary">${esc(summary)}</p>
+    body = `<p class="recs-note recs-summary">${esc(recsSummary(open, listed))}</p>
       ${note ? `<p class="recs-explain">${esc(note)}</p>` : ''}
       <div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid${shown.length > 2 ? ' recs-rows' : ''}">${tiles}</div></div>`;
   }
@@ -803,7 +819,7 @@ function renderWideExplorer(f, view = {}) {
     </section>`;
 }
 
-// "Explore the match": every market, Spix's suggestion marked, Add on any option.
+// "Explore the match": every market, the listed bet or the likelier side marked, Add on any option.
 function renderMarketExplorer(f, view = {}) {
   const block = f.recommendations;
   if (block?.options_list === 'wide.v1') return renderWideExplorer(f, view);
@@ -811,20 +827,17 @@ function renderMarketExplorer(f, view = {}) {
   const open = markets.find(m => m.market === view.open) || markets[0];
   if (!open) return '';
   const added = view.added || (() => false);
+  const listed = recsMostLikelyOption(block, open);
   const tabs = markets.map(m => `<button type="button" class="recs-tab${m === open ? ' is-on' : ''}" data-recs-tab="${esc(m.market)}" aria-pressed="${m === open}">${esc(recsMarketName(m.market))}</button>`).join('');
   let body;
   if (!open.options?.length) {
     body = '<p class="recs-note"><b>Nothing stands out here.</b> No bookmaker prices this market yet.</p>';
   } else {
-    const suggested = open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null;
-    const summary = suggested
-      ? `Spix's pick here: ${suggested.label}, ${chanceText(suggested.chance)}.`
-      : 'Nothing stands out here. Every option can still be added.';
     let shown = open.options;
     let stepper = '';
     if (!RECS_TILE_MARKETS.has(open.market)) {
       const pairs = recsStepperPairs(open);
-      const index = recsLineIndex(open, view.line?.[open.market]);
+      const index = recsLineIndex(open, view.line?.[open.market], listed);
       shown = pairs[index]?.options || [];
       stepper = `
         <div class="recs-stepper">
@@ -834,17 +847,17 @@ function renderMarketExplorer(f, view = {}) {
         </div>`;
     }
     const tiles = shown.map(o => {
-      const pick = recsIsSuggestion(open, o);
+      const mark = recsMark(open, o, listed);
       return `
-        <div class="recs-tile${pick ? ' is-pick' : ''}">
-          ${pick ? '<span class="recs-pickmark">Spix\'s pick</span>' : ''}
+        <div class="recs-tile${mark ? ' is-pick' : ''}">
+          ${mark ? `<span class="recs-pickmark">${mark}</span>` : ''}
           <span class="recs-option-label">${esc(o.label)}</span>
           <span class="recs-fig">${recsPrice(o.typical_price)}</span>
           <span class="recs-option-chance">${esc(recsChance(o))}</span>
           ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
         </div>`;
     }).join('');
-    body = `<p class="recs-note recs-summary">${esc(summary)}</p><div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid">${tiles}</div></div>`;
+    body = `<p class="recs-note recs-summary">${esc(recsSummary(open, listed))}</p><div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid">${tiles}</div></div>`;
   }
   return `
     <section class="recs-section recs-explore" aria-labelledby="recsExplore">
@@ -951,25 +964,47 @@ function recsRefereeLine(referee, values) {
   return `<span class="recs-ref">${RECS_WHISTLE}<span class="sr-only">Referee </span>${name}${value}</span>`;
 }
 
-// The board card: the first Most likely pick, then the match and how much there is to see.
+// D165: how many matches each league still has to come on the day, counted as its section heading counts them
+// (called-off matches are listed there too; started ones are under Live).
+function leagueDayCounts(rows, now = Date.now()) {
+  const counts = {};
+  rows.forEach(row => {
+    const status = String(row.status || '').toUpperCase();
+    const toCome = ['NS', 'TBD'].includes(status) && Date.parse(row.fixture?.kickoff) > now;
+    if (!toCome && !['PST', 'CANC', 'AWD', 'WO'].includes(status)) return;
+    counts[row.fixture.league] = (counts[row.fixture.league] || 0) + 1;
+  });
+  return counts;
+}
+// The leagues playing that day first, each part in Spix's usual order. No counts (null): the usual order.
+function leagueDayOrder(ids, counts) {
+  return { playing: ids.filter(id => counts?.[id]), rest: ids.filter(id => !counts?.[id]) };
+}
+// end league day
+
+// The board card (D165): the match on top, then the first of Spix's picks and how much there is to see.
 function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
   const block = f.recommendations;
   const first = block?.most_likely?.[0];
   const time = `<span class="match-card-time">${esc(f.time)}</span>`;
-  let top;
+  let bet;
   if (first) {
     // The odds tile (D125): the price on one line with its word, in the lime marker; no price, no tile.
     const price = recsPrice(first.typical_price);
     const odds = price ? `<span class="recs-odds"><span class="recs-odds-l">Odds</span><span class="recs-fig">${price}</span></span>` : '';
-    top = `
-      <div class="recs-board-topline"><span class="recs-label">Most likely</span>${time}</div>
-      <p class="recs-board-pick">${esc(first.label)}</p>
-      <p class="recs-board-chance"><span><b>${esc(recsChance(first))}</b></span>${odds}</p>`;
+    bet = `<span class="recs-label">Spix's pick</span>
+      <div class="recs-board-choice">
+        <div class="recs-board-words">
+          <p class="recs-board-pick">${esc(first.label)}</p>
+          <p class="recs-board-chance">${esc(recsChance(first)).replace(/\d+%/, '<b>$&</b>')}</p>
+        </div>
+        ${odds}
+      </div>`;
   } else if (recsPriced(block)) {
-    top = `<div class="recs-board-topline"><span class="recs-label">Explore the match</span>${time}</div>
-      <p class="recs-note">Nothing stands out here. Every option can still be added.</p>`;
+    bet = `<span class="recs-label">Explore the match</span>
+      <p class="recs-note">${esc(recsGap(block)?.[1] || 'Nothing stands out here. Every option can still be added.')}</p>`;
   } else {
-    top = `<div class="recs-board-topline"><span class="recs-label">Not priced yet</span>${time}</div>
+    bet = `<span class="recs-label">Not priced yet</span>
       <p class="recs-note">Suggestions come once the bookmakers price this match.</p>`;
   }
   const values = block?.value?.length || 0;
@@ -979,9 +1014,12 @@ function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
     ? [pluralise(recsSuggestionCount(block), 'suggestion'), values ? pluralise(values, 'value pick') : ''].filter(Boolean).join(' · ')
     : '';
   return `
-    <div class="recs-board-body">${top}</div>
-    <div class="recs-board-foot">
-      <h3 class="recs-board-teams">${homeEmblem}${boardTeamName(f.home, f.homeId)} <span class="recs-board-v">v</span> ${awayEmblem}${boardTeamName(f.away, f.awayId)}</h3>
+    <div class="recs-board-match">
+      <h3 class="recs-board-teams"><span class="recs-board-team">${homeEmblem}${boardTeamName(f.home, f.homeId)}</span><span class="sr-only"> versus </span><span class="recs-board-team">${awayEmblem}${boardTeamName(f.away, f.awayId)}</span></h3>
+      ${time}
+    </div>
+    <div class="recs-board-bet">
+      ${bet}
       <div class="recs-board-row">
         <span class="recs-board-count">${counts}</span>
         <button class="match-card-open" type="button" aria-label="View match: ${esc(f.home)} versus ${esc(f.away)}">View match <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -1030,7 +1068,7 @@ function renderBeforeKickoffCard(f, homeEmblem, awayEmblem, leagueName) {
     ? `<div class="bk-section"><span class="recs-label">${title}</span><ul class="bk-list">${items.map(row).join('')}</ul></div>` : '');
   const checked = block ? recsClock(block.readAt) : '';
   const body = block
-    ? `${list('Most likely, before kickoff', block.most_likely)}${list('Value, before kickoff', block.value)}
+    ? `${list("Spix's picks, before kickoff", block.most_likely)}${list('Value, before kickoff', block.value)}
     ${checked ? `<p class="bk-foot">Last checked at ${checked}, before kickoff.</p>` : ''}`
     : `<p class="bk-none">${esc(f.scheduleNote)}</p>`;
   return `
@@ -2859,7 +2897,7 @@ const appModule = {
     if (!filters) return;
     this._leagueResizeObserver?.disconnect();
     filters.innerHTML = `
-      <button class="league-chip league-all" data-league="all" aria-label="All leagues">All</button>
+      <button class="league-chip league-all" data-league="all" aria-label="All leagues">All leagues</button>
       <button class="league-chip league-live hidden" data-league="live" aria-label="Matches that have started">Live</button>
       <div class="league-scroll-wrap">
         <div class="league-viewport" id="leagueViewport">
@@ -2926,6 +2964,40 @@ const appModule = {
     if (!chip) return;
     chip.classList.toggle('hidden', !count);
     chip.closest('#leagueFilters').classList.toggle('has-live', Boolean(count));
+    this._queueLeagueRailUpdate();
+  },
+
+  // D165: the leagues playing on the chosen day come first, with how many matches they have. Without counts
+  // (the schedule did not load, or nobody plays) every league keeps its usual place.
+  _syncLeagueDay(counts) {
+    const content = document.querySelector('#leagueFilters .league-scroll-content');
+    if (!content) return;
+    const chips = new Map([...content.querySelectorAll('.league-chip')].map(chip => [chip.dataset.league, chip]));
+    const { playing, rest } = leagueDayOrder(this.LEAGUES.map(league => league.id), counts);
+    const key = playing.map(id => `${id}:${counts[id]}`).join();
+    if (key === this._leagueDayKey && content.dataset.day === key) return;
+    const reordered = String(this._leagueDayKey || '').replace(/:\d+/g, '') !== playing.join();
+    this._leagueDayKey = content.dataset.day = key;
+    const focused = content.contains(document.activeElement) ? document.activeElement : null;
+    content.querySelectorAll('.league-day-count, .league-day-gap').forEach(node => node.remove());
+    content.classList.toggle('has-day', playing.length > 0);
+    const line = content.querySelector('.league-selected-line');
+    [...playing, ...rest].forEach(id => {
+      const chip = chips.get(id);
+      chip.classList.toggle('is-playing', playing.includes(id));
+      if (playing.includes(id)) {
+        chip.insertAdjacentHTML('beforeend', `<span class="league-day-count"><span aria-hidden="true">${counts[id]}</span><span class="sr-only">, ${pluralise(counts[id], 'match', 'matches')}</span></span>`);
+      } else if (playing.length && id === rest[0]) {
+        line.insertAdjacentHTML('beforebegin', '<span class="league-day-gap" aria-hidden="true"></span>');
+      }
+      content.insertBefore(chip, line);
+    });
+    focused?.focus({ preventScroll: true });
+    if (reordered) {
+      const active = content.querySelector('.league-chip.active');
+      if (active) this._revealLeague(active);
+      else document.getElementById('leagueViewport').scrollLeft = 0;
+    }
     this._queueLeagueRailUpdate();
   },
 
@@ -3307,8 +3379,8 @@ const appModule = {
       this._renderBestBets({ loading: true });
     }
 
-    const scheduleUrl = `/api/match-reads/schedule/${targetDate}`
-      + (everyLeague ? '' : `?league=${encodeURIComponent(this.activeLeague)}`);
+    // The whole day whichever league is chosen: the league filters show every league's number of matches (D165).
+    const scheduleUrl = `/api/match-reads/schedule/${targetDate}`;
     const responses = await Promise.allSettled([
       (async () => {
         const response = await fetch(scheduleUrl);
@@ -3330,6 +3402,10 @@ const appModule = {
 
     const [scheduleResponse, ...boardResponses] = responses;
     const scheduleLoaded = scheduleResponse.status === 'fulfilled';
+    const day = scheduleLoaded ? scheduleResponse.value : [];
+    this._syncLeagueDay(scheduleLoaded ? leagueDayCounts(day) : null);
+    const requestedIds = new Set(requestedLeagues.map(league => league.id));
+    const schedule = day.filter(row => requestedIds.has(row.fixture?.league));
     const successfulBoards = boardResponses.filter(result => result.status === 'fulfilled');
     const availableLeagues = new Set(successfulBoards.map(result => result.value.league.id));
     const persistedCards = successfulBoards.flatMap(result => result.value.payload.cards
@@ -3346,7 +3422,7 @@ const appModule = {
         if (picks) beforeKickoff.set(picks.id, picks);
       });
     });
-    const fixtures = this._mergeSchedule(scheduleLoaded ? scheduleResponse.value : [], persistedCards, availableLeagues, beforeKickoff, listedLeagues);
+    const fixtures = this._mergeSchedule(schedule, persistedCards, availableLeagues, beforeKickoff, listedLeagues);
     const notices = [];
     if (preview) notices.push(previewBoardNotice(preview, preview.previewMode));
     if (!scheduleLoaded) notices.push('The full fixture schedule could not be loaded. Showing published Match Reads only.');
@@ -3592,15 +3668,12 @@ const appModule = {
       card.classList.add('recs-board-card');
       card.innerHTML = renderRecsBoardCard(f, emblem(f.visuals?.homeTeamLogo, f.home, 'home'), emblem(f.visuals?.awayTeamLogo, f.away, 'away'));
     } else card.innerHTML = `
-      <div class="match-card-topline">
-        <span class="match-card-time mono">${esc(f.time)}</span>
-        ${updateLabel}
-      </div>
-      <h3 class="match-card-teams">
+      ${updateLabel ? `<div class="match-card-topline">${updateLabel}</div>` : ''}
+      <div class="match-card-match"><h3 class="match-card-teams">
         <span class="match-card-team home">${emblem(f.visuals?.homeTeamLogo, f.home, 'home')}<span>${boardProfileLink(esc(f.home), boardTeamRoute(f.homeId), f.home)}</span></span>
         <span class="sr-only"> versus </span>
         <span class="match-card-team away">${emblem(f.visuals?.awayTeamLogo, f.away, 'away')}<span>${boardProfileLink(esc(f.away), boardTeamRoute(f.awayId), f.away)}</span></span>
-      </h3>
+      </h3><span class="match-card-time">${esc(f.time)}</span></div>
       ${f.isScheduleOnly
         ? `<p class="match-card-schedule-note empty-state-hint">${esc(f.scheduleNote)}</p>`
         : briefingMarkup}
@@ -3836,7 +3909,7 @@ const appModule = {
       ${keyPoints.length ? `<ul class="match-read-key-points">${keyPoints.map(point => `<li>${esc(point)}</li>`).join('')}</ul>` : ''}`;
   },
 
-  // The recommendation layer's match page: Most likely, Value, Explore the match,
+  // The recommendation layer's match page: Spix's picks, Value, Explore the match,
   // then the Match Read's research. Its Value list replaces the old selection list.
   _renderRecommendationsPage(f, container) {
     container.innerHTML = `${f.isPreview ? renderPreviewNote(f, f.previewMode) : ''}
@@ -3934,7 +4007,7 @@ const appModule = {
     if (!market || RECS_TILE_MARKETS.has(market.market)) return;
     const last = recsStepperPairs(market).length - 1;
     if (last < 0) return; // double chance and the half results have no lines
-    view.line[market.market] = Math.min(Math.max(recsLineIndex(market, view.line[market.market]) + delta, 0), last);
+    view.line[market.market] = Math.min(Math.max(recsLineIndex(market, view.line[market.market], recsMostLikelyOption(f.recommendations, market)) + delta, 0), last);
     this._paintRecommendations(f);
   },
 

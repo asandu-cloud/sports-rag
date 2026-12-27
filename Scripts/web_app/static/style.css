@@ -638,54 +638,67 @@ html[data-logo="old"] .logo-word { display: none; }
 .league-chip:focus-visible { outline-offset: -3px; }
 
 /* -- League navigation -- */
+/* D165 (owner, 27 Dec): Matchday alone is rounded; the shared date strip (timetable.css) and the other tabs keep
+   their square timetable look, so the shared pieces are only restyled under #viewFixtures. */
+#viewFixtures .fx-search-box { height: 48px; border-color: var(--border2); border-radius: 14px; }
+#viewFixtures .fx-results { border-radius: 14px; }
+#viewFixtures .date-strip { margin: 32px 0 0; padding-bottom: 0; scrollbar-width: none; }
+#viewFixtures .date-strip::-webkit-scrollbar { display: none; }
+#viewFixtures .tt-days, #viewFixtures .tt-wdays { gap: 8px; border: 0; }
+#viewFixtures .tt-week { display: block; }
+#viewFixtures .tt-wk { display: none; }
+#viewFixtures .tt-day {
+  display: flex; align-items: center; gap: 8px;
+  min-width: 0; min-height: 48px; height: 48px; padding: 0 18px;
+  border: 1px solid var(--border); border-radius: 24px;
+  background: var(--surface); color: var(--text2);
+  transition: color .16s var(--ease), background-color .16s var(--ease), border-color .16s var(--ease);
+}
+#viewFixtures .tt-day::after { display: none; }
+#viewFixtures .tt-w { order: -1; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; }
+#viewFixtures .tt-d { font-size: 22px; font-weight: 800; line-height: 1; color: var(--text); }
+#viewFixtures .tt-day:hover { border-color: var(--border2); color: var(--text); }
+#viewFixtures .tt-day[aria-pressed="true"] { background: #0246A4; border-color: #0246A4; color: #F2FFFA; }
+#viewFixtures .tt-day[aria-pressed="true"] .tt-d { color: inherit; }
+#viewFixtures .tt-day:focus-visible { outline-offset: -4px; }
+#viewFixtures .tt-day[aria-pressed="true"]:focus-visible { outline-color: #F2FFFA; }
+
 .league-filters {
   display: flex;
-  align-items: stretch;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  min-height: 52px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--border);
+  margin: 16px 0 36px;
   overscroll-behavior-x: contain;
 }
 .league-chip {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  position: relative;
-  min-height: 52px; height: 52px;
-  padding: 8px 4px;
-  font-size: var(--tt-size); font-weight: var(--tt-weight); letter-spacing: var(--tt-track); text-transform: uppercase;
-  color: var(--text3);
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  height: 44px; padding: 0 15px 0 8px;
+  border: 1px solid var(--border); border-radius: 22px;
+  background: var(--surface);
+  font-size: 15px; font-weight: 650;
+  color: var(--text);
   white-space: nowrap;
   flex-shrink: 0;
-  transition: color .16s var(--ease);
+  transition: color .16s var(--ease), background-color .16s var(--ease), border-color .16s var(--ease);
 }
-.league-chip:hover { color: var(--text); }
-.league-chip.active { color: var(--text); }
-.league-all { min-width: 44px; margin-right: 8px; }
-.league-all::before {
-  content: ''; position: absolute; right: -10px; top: 15px; bottom: 15px;
-  width: 1px; background: var(--border);
+.league-chip:hover { border-color: var(--border2); }
+.league-all, .league-live { padding: 0 18px; }
+.league-chip.is-playing { padding-right: 9px; }
+/* The leagues with no match that day step back, still there to press. */
+.has-day .league-chip:not(.is-playing) { padding-right: 10px; border-color: transparent; background: transparent; color: var(--text3); font-weight: 500; }
+.has-day .league-chip:not(.is-playing) .league-logo { opacity: .6; }
+.has-day .league-chip:not(.is-playing):hover { color: var(--text); }
+.league-chip.active { background: #0246A4; border-color: #0246A4; color: #F2FFFA; }
+.has-day .league-chip.active:not(.is-playing) { background: #0246A4; border-color: #0246A4; color: #F2FFFA; }
+.league-chip.active:focus-visible { outline-color: #F2FFFA; }
+.league-day-count {
+  display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px;
+  border-radius: 13px; background: var(--accent-dim); color: var(--accent);
+  font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums;
 }
-.league-all::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
-  height: var(--tt-bar); background: var(--accent); opacity: 0;
-  transition: opacity .16s var(--ease);
-}
-.league-all.active::after { opacity: 1; }
-/* The Live tab (D73) sits beside All when matches have started, outside the scrolling leagues. */
-.league-live { min-width: 44px; margin-right: 8px; }
-.league-filters.has-live .league-all { margin-right: 0; }
-.league-filters.has-live .league-all::before { display: none; }
-.league-live::before {
-  content: ''; position: absolute; right: -10px; top: 15px; bottom: 15px;
-  width: 1px; background: var(--border);
-}
-.league-live::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
-  height: var(--tt-bar); background: var(--accent); opacity: 0;
-  transition: opacity .16s var(--ease);
-}
-.league-live.active::after { opacity: 1; }
+.league-chip.active .league-day-count { background: rgba(242, 255, 250, .2); color: inherit; }
+.league-day-gap { flex: none; width: 1px; height: 24px; margin: 0 6px; background: var(--border); }
 .league-scroll-wrap { position: relative; flex: 1; min-width: 0; }
 .league-viewport {
   overflow-x: auto;
@@ -695,36 +708,36 @@ html[data-logo="old"] .logo-word { display: none; }
 }
 .league-viewport::-webkit-scrollbar { display: none; }
 .league-scroll-content {
-  display: flex; position: relative; align-items: stretch; gap: 20px;
+  display: flex; position: relative; align-items: center; gap: 8px;
   width: max-content; min-width: 100%;
 }
 .league-scroll-wrap::before,
 .league-scroll-wrap::after {
-  content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; width: 16px;
+  content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; width: 40px;
   pointer-events: none; opacity: 0; transition: opacity .16s var(--ease);
 }
 .league-scroll-wrap::before { left: 0; background: linear-gradient(to right, var(--bg), transparent); }
 .league-scroll-wrap::after { right: 0; background: linear-gradient(to left, var(--bg), transparent); }
 .can-scroll-left .league-scroll-wrap::before,
 .can-scroll-right .league-scroll-wrap::after { opacity: 1; }
-.league-logo,
+.league-logo {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px;
+  border-radius: 50%; background: var(--crest-bg);
+}
 .league-crest {
   display: grid; place-items: center; width: 24px; height: 24px; flex: 0 0 24px;
   padding: 2px; border-radius: 0; background: var(--crest-bg);
   box-shadow: inset 0 0 0 1px var(--border-soft);
 }
+#viewFixtures .league-crest { width: 28px; height: 28px; flex-basis: 28px; padding: 4px; border-radius: 50%; }
 .league-logo img,
 .league-crest img { width: 20px; height: 20px; object-fit: contain; }
-.league-selected-line {
-  position: absolute; bottom: -1px; left: 0; width: 1px; height: var(--tt-bar);
-  background: var(--accent); pointer-events: none; opacity: 0;
-  transform-origin: left center;
-  transition: transform .22s var(--ease), opacity .16s var(--ease);
-}
+/* The filled filter says which league is on. */
+.league-selected-line { display: none; }
 .league-scroll-controls { display: flex; align-items: center; }
 .league-scroll-button {
-  display: grid; place-items: center; min-width: 44px; min-height: 52px;
-  color: var(--text2); border-radius: 0;
+  display: grid; place-items: center; min-width: 40px; min-height: 44px;
+  color: var(--text2); border-radius: 22px;
   transition: color .16s var(--ease), background-color .16s var(--ease);
 }
 .league-scroll-button:hover:not(:disabled) { color: var(--text); background: var(--hover-wash); }
@@ -739,12 +752,12 @@ html[data-logo="old"] .logo-word { display: none; }
   #fixturesContainer.is-single-league { columns: auto; }
   #fixturesContainer.is-single-league .league-group {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    gap: 16px 24px;
+    gap: 20px 24px;
   }
 }
 .league-group {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   break-inside: avoid;
   padding-bottom: 32px;
 }
@@ -777,7 +790,7 @@ html[data-logo="old"] .logo-word { display: none; }
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--surface);
   cursor: pointer;
   transition: border-color .16s var(--ease), box-shadow .16s var(--ease);
@@ -788,7 +801,8 @@ html[data-logo="old"] .logo-word { display: none; }
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   font-size: 13px;
 }
-.match-card-time { font-weight: 600; color: var(--text2); font-variant-numeric: tabular-nums; }
+.match-card-match { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+.match-card-time { padding-top: 5px; font-size: 15px; font-weight: 600; color: var(--text2); font-variant-numeric: tabular-nums; }
 .match-card-updated { color: var(--text3); font-size: 12px; }
 .match-card-teams { display: grid; gap: 8px; font-size: inherit; font-weight: inherit; }
 .match-card-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1532,32 +1546,31 @@ button.fixture-teams:hover { color: var(--accent-l); }
 
 /* Board card */
 .match-read-fixture-card.recs-board-card { padding: 0; gap: 0; overflow: hidden; }
-.recs-board-body { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
-.recs-board-topline { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.recs-board-topline .match-card-time { font-size: 14px; }
-.recs-board-pick {
-  margin: 0;
-  font-size: 28px; font-weight: 800; line-height: 1.05;
-  font-stretch: var(--display-stretch);
+.recs-board-match { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 18px 18px 16px; }
+.recs-board-teams { margin: 0; display: grid; gap: 10px; font-size: inherit; font-weight: inherit; }
+.recs-board-team { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.recs-board-team > :not(.match-card-emblem) {
+  min-width: 0;
+  font-size: 25px; font-weight: 800; line-height: 1.1;
+  font-stretch: 74%;
   text-transform: uppercase;
-  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
-.recs-board-chance { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.recs-board-chance b { font-weight: 600; }
+.recs-board-team .match-card-emblem { width: 32px; height: 32px; flex-basis: 32px; }
+.recs-board-bet { flex: 1; display: flex; flex-direction: column; padding: 14px 18px 0; background: var(--surface2); }
+.recs-board-bet .recs-label { font-size: 12px; font-weight: 700; font-stretch: 87%; letter-spacing: .05em; line-height: 1.4; text-transform: uppercase; color: var(--text3); }
+.recs-board-bet .recs-note { margin: 3px 0 0; }
+.recs-board-choice { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 3px; }
+.recs-board-words { min-width: 0; }
+.recs-board-pick { margin: 0; font-size: 19px; font-weight: 750; font-stretch: 87%; line-height: 1.2; color: var(--text); }
+.recs-board-chance { margin: 2px 0 0; font-size: 15px; color: var(--text2); }
+.recs-board-chance b { font-weight: 700; color: var(--text); }
 /* D125: the odds tile, one line in the lime marker. */
-.recs-board-chance:has(.recs-odds) { align-items: center; }
-.recs-odds { flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 9px; border-radius: 7px; background: var(--marker); color: #111316; line-height: 1; }
-.recs-odds-l { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
-.recs-odds .recs-fig { font-size: 18px; line-height: 1; }
-.recs-board-foot { background: var(--surface2); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
-.recs-board-teams {
-  margin: 0;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  font-size: 16px; font-weight: 700;
-}
-.recs-board-teams .match-card-emblem { width: 28px; height: 28px; }
-.recs-board-v { color: var(--text3); font-weight: 400; }
-.recs-board-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.recs-odds { flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 10px; background: var(--marker); color: #111316; line-height: 1.2; }
+.recs-odds-l { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.recs-odds .recs-fig { font-size: 19px; font-weight: 800; font-stretch: 85%; line-height: 1.2; }
+.recs-board-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 50px; margin-top: auto; }
+.recs-board-row .match-card-open { font-size: 15px; font-weight: 700; }
 .recs-board-count { color: var(--text2); font-size: 14px; }
 /* D123: the referee line. The name shortens first; the value picks always show in full. */
 .recs-board-count:has(.recs-ref) { flex: 1 1 auto; min-width: 0; }
@@ -1866,6 +1879,8 @@ spix-research { display: block; min-width: 0; }
   .app-main { padding-top: 16px; }
   .page-header { padding: 16px 0; }
   .match-read-fixture-card { padding: 14px; }
+  #viewFixtures .date-strip { margin: 20px calc(-1 * var(--gutter)) 0; padding-inline: var(--gutter); }
+  .league-filters { margin: 16px calc(-1 * var(--gutter)) 26px 0; }
   .match-card-team > span:not(.match-card-emblem) { font-size: 20px; }
   .match-read-summary { padding: 18px; }
   .match-read-thesis { font-size: 17px; }
@@ -1977,9 +1992,7 @@ spix-research { display: block; min-width: 0; }
   .topbar .nav { display: none; }
   .topbar-right { gap: 4px; }
   .btn-primary-sm { padding: 8px 12px; font-size: 13px; }
-  .league-filters { gap: 8px; }
-  .league-scroll-content { gap: 16px; }
-  .league-scroll-prev { display: none; }
+  .league-scroll-controls { display: none; }
   .topbar-right .slip-toggle { display: none; }
   .slip-mobile-bar { padding-bottom: env(safe-area-inset-bottom); height: calc(56px + env(safe-area-inset-bottom)); }
   .app-main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }

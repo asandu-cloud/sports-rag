@@ -58,7 +58,7 @@ const sectionOf = (html, label) => html.match(new RegExp(`<section class="pr-car
   const none = sectionOf(p.playedReport(withReads, 5, 'corners'), 'What Spix said before kickoff');
   assert.match(text(none), /No read from before kickoff was kept for this match, so there are no picks to show\./);
   const said = sectionOf(ven, 'What Spix said before kickoff');
-  assert.match(text(said), /^What Spix said before kickoff As the board showed it at kickoff · read at 11:02, 28 minutes before 5 of 5 picks came in Most likely/);
+  assert.match(text(said), /^What Spix said before kickoff As the board showed it at kickoff · read at 11:02, 28 minutes before 5 of 5 picks came in Spix's picks/);
   const rows = said.match(/<div class="pr-pick[^"]*">[\s\S]*?<\/div>/g).map(text);
   assert.deepEqual(rows, ['Como to win 75% Came in 1–0', 'Under 4.5 goals 72% Came in 1 goal', 'Venezia +2.5 69% Came in 1–0',
     'Venezia +2 79% Came in 1–0', 'Over 7.5 corners 84% Came in 9 corners']);
@@ -111,7 +111,7 @@ const sectionOf = (html, label) => html.match(new RegExp(`<section class="pr-car
   // research.js routes #research/played/teams/<id>/<scope>/<fixture_id>/<market> to the report, drawn in the match view.
   const research = fs.readFileSync(path.join(__dirname, '../web_app/static/research/research.js'), 'utf8');
   assert.match(research, /if \(parts\[0\] === 'played' && parts\[1\]\) return showPlayed\(/);
-  assert.match(research, /import \{playedReport, glanceCard, glanceSheet\} from '\.\/played\.js\?v=research-20261204a'/);
+  assert.match(research, /import \{playedReport, glanceCard, glanceSheet\} from '\.\/played\.js\?v=research-20261227a'/);
   assert.match(research, /\[data-played\]/);
   assert.match(research, /\[data-played-market\]/);
   assert.match(research, /strip\.scrollLeft = pill\.offsetLeft - \(strip\.clientWidth - pill\.offsetWidth\) \/ 2/, 'a phone shows the open match in the strip');
