@@ -467,8 +467,11 @@ on it. The Discord bot still runs the old engine until A7.
   release, then the owner adds `SPIX_MOST_LIKELY_PRICED=on` and restarts the website. Way back: `=off` and a restart.
   Merged 27 Dec (61dec0d), not released: the Fixtures tab, Research Area and Research Assistant cards take the same
   check (needed before the switch), and cards and half-time picks now settle in the Fixtures tab, the played-match
-  report and the owner dashboard (D158 fix, owner 27 Dec; the dashboard's own file gains 4 columns on start). Needs a
-  release and an owner dashboard restart.
+  report and the owner dashboard (D158 fix, owner 27 Dec; the dashboard's own file gains 4 columns on start), with the
+  Fixtures tab's "why" line for the new markets (frontend 5097abd) and the half-time score and cards in its match route
+  (backend 5bb9edc). **Released 27 Dec 03:08 EET at 58cad6b (tag `prod-2026-12-27-0108`, owner)**; landed in about a
+  minute, website and dashboard restarted, 0 failed units. Way back: release 49998ec (tag `prod-2026-12-24-1621`).
+  `SPIX_MOST_LIKELY_PRICED` stays off until the empty-list wording (mockup with the owner) is built and released.
 - **Next dates.**
   - Cards' first test weekend (27–29 Nov) was cut short by the block. Check that new reads record `pinnacle`, and
     ask the backend for checks 4–7 (tracker, 9 Nov).
