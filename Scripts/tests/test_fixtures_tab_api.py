@@ -201,6 +201,15 @@ def test_the_panel_grades_cards_and_half_picks(panel, monkeypatch, event_id):
     panel.state["answers"]["1557496"] = FINISHED_ANSWER
     body = panel.get(f"/api/fixtures-tab/match/{event_id}").json()
     assert [p["result"] for p in body["picks"]] == ["hit", "hit", "hit"]
+    assert body["half_time"] == {"home": 0, "away": 0} and body["cards"] == {"home": 1, "away": 1}
+
+
+def test_the_panel_leaves_the_half_time_score_and_cards_empty_until_they_are_known(panel):
+    """A match not finished, and a finished one whose events do not add up to its score."""
+    upcoming = panel.get("/api/fixtures-tab/match/1557496").json()
+    assert upcoming["half_time"] is None and upcoming["cards"] is None
+    finished = panel.get("/api/fixtures-tab/match/1557490").json()
+    assert finished["half_time"] is None and finished["cards"] == {"home": 0, "away": 0}
 
 
 def test_an_upcoming_match_panel_has_the_read_and_ungraded_picks(panel):

@@ -270,23 +270,25 @@ def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, An
         events, stats = event_items(base["events"], home_id, away_id), stats_from_rows(base["stats"])
     if item["status"] in NOT_STARTED:
         stats = None
+    facts = None
+    if item["status"] in FINAL:
+        corners = {side: (stats or {}).get(side, {}).get("corners") for side in ("home", "away")}
+        facts = {"status": item["status"], "home_goals": item["goals"]["home"], "away_goals": item["goals"]["away"],
+                 "corners_home": corners["home"], "corners_away": corners["away"],
+                 **(answer_half_time_and_cards(answer, home_id, away_id) if answer and not stored_final else
+                    half_time_and_cards(base["events"], home=home_id, away=away_id,
+                                        home_goals=item["goals"]["home"], away_goals=item["goals"]["away"]))}
+    half_time, cards = (dict(zip(("home", "away"), pair)) if pair else None
+                        for pair in ((facts or {}).get("ht"), (facts or {}).get("cards")))
     found = _match_read(reads, now, event_id)
     read, picks = None, []
     if found is not None:
         card, canonical, status = found
         read = read_summary(_read_block(card, canonical, status))
-        facts = None
-        if item["status"] in FINAL:
-            corners = {side: (stats or {}).get(side, {}).get("corners") for side in ("home", "away")}
-            facts = {"status": item["status"], "home_goals": item["goals"]["home"], "away_goals": item["goals"]["away"],
-                     "corners_home": corners["home"], "corners_away": corners["away"],
-                     **(answer_half_time_and_cards(answer, home_id, away_id) if answer and not stored_final else
-                        half_time_and_cards(base["events"], home=home_id, away=away_id,
-                                            home_goals=item["goals"]["home"], away_goals=item["goals"]["away"]))}
         picks = pick_items(list((card.get("recommendations") or {}).get("most_likely") or [])[:3], facts)
     prices = _match_prices(event_id, base["kickoff"], now) or {}
     return {"schema_version": VERSION, "generated_at": now.isoformat(), **item, "events": events, "stats": stats,
-            "picks": picks, "read": read,
+            "half_time": half_time, "cards": cards, "picks": picks, "read": read,
             "prices": {"result": item["prices"]["result"],
                        "markets": prices.get("markets") or {"result": None, "goals": None, "btts": None,
                                                             "corners": None},
