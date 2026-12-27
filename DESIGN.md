@@ -339,13 +339,13 @@ Plain, confident, cobalt-filled; no gradients, no lift.
 - **Disabled:** quiet fill with tertiary ink, not-allowed cursor.
 
 ### Chips
-- **Date and market tabs:** surface ground, 1px rule border, secondary ink; hover strengthens border; active is solid cobalt with on-cobalt text.
+- **Date and market tabs:** surface ground, 1px rule border, secondary ink; hover strengthens border; active is solid cobalt with on-cobalt text. On Matchday only (D165, an exception to the square look of D145), the dates and leagues are rounded pills; Best Bets, Fixtures, the Research Area and Tracked stay square.
 - **Status (fixture card footer):** 4px radius, 12px bold. Ready = cobalt wash, Preliminary = away-blue wash, Unavailable = amber wash, Pending = quiet fill, No bet = ink text in a 1px control-rule outline.
 - **Confidence:** High cobalt wash, Medium amber wash, Low quiet fill, No bet outlined; 87% width with slight tracking.
 - **Selection role:** outlined; "Core" uses a 1.5px ink outline and 800 weight.
 
 ### Cards / Containers
-- **Corner Style:** 10px (fixture cards, rows, market cards); 12px (Match Read panel, landing panels).
+- **Corner Style:** 10px (fixture cards, rows, market cards); 12px (Match Read panel, landing panels). Matchday's cards use 16px (D165).
 - **Background:** surface on canvas.
 - **Shadow Strategy:** none (see Elevation).
 - **Border:** 1px rule; hover strengthens to control rule; keyboard focus on the inner link draws a cobalt border plus 1px cobalt ring around the whole card.
@@ -358,10 +358,12 @@ Plain, confident, cobalt-filled; no gradients, no lift.
 
 ### Navigation
 - **Top bar:** fixed 60px, solid cobalt in both themes with a 1px deeper-cobalt bottom rule (`--tb-*` tokens; `?logo=old` brings back the old translucent bar). Logo is the "spix" wordmark in mint cream with a classic football as the dot on the i (D48). Nav links are 14px/500 in pale blue (`#D0DDF2`); hover adds a faint mint wash; active is mint cream text on a translucent mint ground at 600.
-- **League tabs:** text tabs with crest tiles, a cobalt underline that slides between tabs, a vertical divider after "All", and edge fades plus arrow buttons when the row overflows.
+- **League filters (Matchday, D165):** rounded pills with crests. The leagues playing on the chosen day come first, each with its number of matches; a short divider, then the rest, quieter and with no border. Active is solid cobalt. Edge fades and arrow buttons when the row overflows; no arrows on phones, where the row runs to the edges.
 - **Mobile:** bottom nav bar with equal-width 48px links; theme toggle is a 44px icon button showing moon in Chalk and sun in Floodlit.
 
 ### Fixture Card (signature)
+
+**Matchday card (D165).** The match sits on top, on white: two stacked rows, each a crest in a circle and the team in condensed capitals, with the kickoff time on the right. The bet sits below on a tint: "Spix's pick", the bet in bold, "66% chance", and the lime odds tile on the right. The foot has the referee on the left and "View match" on the right.
 Kickoff time and "Updated" meta on top; two rows of crest plus condensed uppercase team name; a soft-rule divider; a square-bulleted signals list where the projected total goals is the one marked figure; the Home/Draw/Away balance bar (8px, 2px gaps, cobalt / control rule / away blue, with a tabular legend); then status chip and a cobalt "View Match Read" link with an arrow. Scheduled fixtures without a read keep the card shape with soft-rule border and secondary-ink names, no hover.
 
 ### Match Read Panel (signature)

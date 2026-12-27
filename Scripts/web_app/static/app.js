@@ -964,25 +964,47 @@ function recsRefereeLine(referee, values) {
   return `<span class="recs-ref">${RECS_WHISTLE}<span class="sr-only">Referee </span>${name}${value}</span>`;
 }
 
-// The board card: the first of Spix's picks, then the match and how much there is to see.
+// D165: how many matches each league still has to come on the day, counted as its section heading counts them
+// (called-off matches are listed there too; started ones are under Live).
+function leagueDayCounts(rows, now = Date.now()) {
+  const counts = {};
+  rows.forEach(row => {
+    const status = String(row.status || '').toUpperCase();
+    const toCome = ['NS', 'TBD'].includes(status) && Date.parse(row.fixture?.kickoff) > now;
+    if (!toCome && !['PST', 'CANC', 'AWD', 'WO'].includes(status)) return;
+    counts[row.fixture.league] = (counts[row.fixture.league] || 0) + 1;
+  });
+  return counts;
+}
+// The leagues playing that day first, each part in Spix's usual order. No counts (null): the usual order.
+function leagueDayOrder(ids, counts) {
+  return { playing: ids.filter(id => counts?.[id]), rest: ids.filter(id => !counts?.[id]) };
+}
+// end league day
+
+// The board card (D165): the match on top, then the first of Spix's picks and how much there is to see.
 function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
   const block = f.recommendations;
   const first = block?.most_likely?.[0];
   const time = `<span class="match-card-time">${esc(f.time)}</span>`;
-  let top;
+  let bet;
   if (first) {
     // The odds tile (D125): the price on one line with its word, in the lime marker; no price, no tile.
     const price = recsPrice(first.typical_price);
     const odds = price ? `<span class="recs-odds"><span class="recs-odds-l">Odds</span><span class="recs-fig">${price}</span></span>` : '';
-    top = `
-      <div class="recs-board-topline"><span class="recs-label">Spix's pick</span>${time}</div>
-      <p class="recs-board-pick">${esc(first.label)}</p>
-      <p class="recs-board-chance"><span><b>${esc(recsChance(first))}</b></span>${odds}</p>`;
+    bet = `<span class="recs-label">Spix's pick</span>
+      <div class="recs-board-choice">
+        <div class="recs-board-words">
+          <p class="recs-board-pick">${esc(first.label)}</p>
+          <p class="recs-board-chance">${esc(recsChance(first)).replace(/\d+%/, '<b>$&</b>')}</p>
+        </div>
+        ${odds}
+      </div>`;
   } else if (recsPriced(block)) {
-    top = `<div class="recs-board-topline"><span class="recs-label">Explore the match</span>${time}</div>
+    bet = `<span class="recs-label">Explore the match</span>
       <p class="recs-note">${esc(recsGap(block)?.[1] || 'Nothing stands out here. Every option can still be added.')}</p>`;
   } else {
-    top = `<div class="recs-board-topline"><span class="recs-label">Not priced yet</span>${time}</div>
+    bet = `<span class="recs-label">Not priced yet</span>
       <p class="recs-note">Suggestions come once the bookmakers price this match.</p>`;
   }
   const values = block?.value?.length || 0;
@@ -992,9 +1014,12 @@ function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
     ? [pluralise(recsSuggestionCount(block), 'suggestion'), values ? pluralise(values, 'value pick') : ''].filter(Boolean).join(' · ')
     : '';
   return `
-    <div class="recs-board-body">${top}</div>
-    <div class="recs-board-foot">
-      <h3 class="recs-board-teams">${homeEmblem}${boardTeamName(f.home, f.homeId)} <span class="recs-board-v">v</span> ${awayEmblem}${boardTeamName(f.away, f.awayId)}</h3>
+    <div class="recs-board-match">
+      <h3 class="recs-board-teams"><span class="recs-board-team">${homeEmblem}${boardTeamName(f.home, f.homeId)}</span><span class="sr-only"> versus </span><span class="recs-board-team">${awayEmblem}${boardTeamName(f.away, f.awayId)}</span></h3>
+      ${time}
+    </div>
+    <div class="recs-board-bet">
+      ${bet}
       <div class="recs-board-row">
         <span class="recs-board-count">${counts}</span>
         <button class="match-card-open" type="button" aria-label="View match: ${esc(f.home)} versus ${esc(f.away)}">View match <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -2872,7 +2897,7 @@ const appModule = {
     if (!filters) return;
     this._leagueResizeObserver?.disconnect();
     filters.innerHTML = `
-      <button class="league-chip league-all" data-league="all" aria-label="All leagues">All</button>
+      <button class="league-chip league-all" data-league="all" aria-label="All leagues">All leagues</button>
       <button class="league-chip league-live hidden" data-league="live" aria-label="Matches that have started">Live</button>
       <div class="league-scroll-wrap">
         <div class="league-viewport" id="leagueViewport">
@@ -2939,6 +2964,40 @@ const appModule = {
     if (!chip) return;
     chip.classList.toggle('hidden', !count);
     chip.closest('#leagueFilters').classList.toggle('has-live', Boolean(count));
+    this._queueLeagueRailUpdate();
+  },
+
+  // D165: the leagues playing on the chosen day come first, with how many matches they have. Without counts
+  // (the schedule did not load, or nobody plays) every league keeps its usual place.
+  _syncLeagueDay(counts) {
+    const content = document.querySelector('#leagueFilters .league-scroll-content');
+    if (!content) return;
+    const chips = new Map([...content.querySelectorAll('.league-chip')].map(chip => [chip.dataset.league, chip]));
+    const { playing, rest } = leagueDayOrder(this.LEAGUES.map(league => league.id), counts);
+    const key = playing.map(id => `${id}:${counts[id]}`).join();
+    if (key === this._leagueDayKey && content.dataset.day === key) return;
+    const reordered = String(this._leagueDayKey || '').replace(/:\d+/g, '') !== playing.join();
+    this._leagueDayKey = content.dataset.day = key;
+    const focused = content.contains(document.activeElement) ? document.activeElement : null;
+    content.querySelectorAll('.league-day-count, .league-day-gap').forEach(node => node.remove());
+    content.classList.toggle('has-day', playing.length > 0);
+    const line = content.querySelector('.league-selected-line');
+    [...playing, ...rest].forEach(id => {
+      const chip = chips.get(id);
+      chip.classList.toggle('is-playing', playing.includes(id));
+      if (playing.includes(id)) {
+        chip.insertAdjacentHTML('beforeend', `<span class="league-day-count"><span aria-hidden="true">${counts[id]}</span><span class="sr-only">, ${pluralise(counts[id], 'match', 'matches')}</span></span>`);
+      } else if (playing.length && id === rest[0]) {
+        line.insertAdjacentHTML('beforebegin', '<span class="league-day-gap" aria-hidden="true"></span>');
+      }
+      content.insertBefore(chip, line);
+    });
+    focused?.focus({ preventScroll: true });
+    if (reordered) {
+      const active = content.querySelector('.league-chip.active');
+      if (active) this._revealLeague(active);
+      else document.getElementById('leagueViewport').scrollLeft = 0;
+    }
     this._queueLeagueRailUpdate();
   },
 
@@ -3320,8 +3379,8 @@ const appModule = {
       this._renderBestBets({ loading: true });
     }
 
-    const scheduleUrl = `/api/match-reads/schedule/${targetDate}`
-      + (everyLeague ? '' : `?league=${encodeURIComponent(this.activeLeague)}`);
+    // The whole day whichever league is chosen: the league filters show every league's number of matches (D165).
+    const scheduleUrl = `/api/match-reads/schedule/${targetDate}`;
     const responses = await Promise.allSettled([
       (async () => {
         const response = await fetch(scheduleUrl);
@@ -3343,6 +3402,10 @@ const appModule = {
 
     const [scheduleResponse, ...boardResponses] = responses;
     const scheduleLoaded = scheduleResponse.status === 'fulfilled';
+    const day = scheduleLoaded ? scheduleResponse.value : [];
+    this._syncLeagueDay(scheduleLoaded ? leagueDayCounts(day) : null);
+    const requestedIds = new Set(requestedLeagues.map(league => league.id));
+    const schedule = day.filter(row => requestedIds.has(row.fixture?.league));
     const successfulBoards = boardResponses.filter(result => result.status === 'fulfilled');
     const availableLeagues = new Set(successfulBoards.map(result => result.value.league.id));
     const persistedCards = successfulBoards.flatMap(result => result.value.payload.cards
@@ -3359,7 +3422,7 @@ const appModule = {
         if (picks) beforeKickoff.set(picks.id, picks);
       });
     });
-    const fixtures = this._mergeSchedule(scheduleLoaded ? scheduleResponse.value : [], persistedCards, availableLeagues, beforeKickoff, listedLeagues);
+    const fixtures = this._mergeSchedule(schedule, persistedCards, availableLeagues, beforeKickoff, listedLeagues);
     const notices = [];
     if (preview) notices.push(previewBoardNotice(preview, preview.previewMode));
     if (!scheduleLoaded) notices.push('The full fixture schedule could not be loaded. Showing published Match Reads only.');
@@ -3605,15 +3668,12 @@ const appModule = {
       card.classList.add('recs-board-card');
       card.innerHTML = renderRecsBoardCard(f, emblem(f.visuals?.homeTeamLogo, f.home, 'home'), emblem(f.visuals?.awayTeamLogo, f.away, 'away'));
     } else card.innerHTML = `
-      <div class="match-card-topline">
-        <span class="match-card-time mono">${esc(f.time)}</span>
-        ${updateLabel}
-      </div>
-      <h3 class="match-card-teams">
+      ${updateLabel ? `<div class="match-card-topline">${updateLabel}</div>` : ''}
+      <div class="match-card-match"><h3 class="match-card-teams">
         <span class="match-card-team home">${emblem(f.visuals?.homeTeamLogo, f.home, 'home')}<span>${boardProfileLink(esc(f.home), boardTeamRoute(f.homeId), f.home)}</span></span>
         <span class="sr-only"> versus </span>
         <span class="match-card-team away">${emblem(f.visuals?.awayTeamLogo, f.away, 'away')}<span>${boardProfileLink(esc(f.away), boardTeamRoute(f.awayId), f.away)}</span></span>
-      </h3>
+      </h3><span class="match-card-time">${esc(f.time)}</span></div>
       ${f.isScheduleOnly
         ? `<p class="match-card-schedule-note empty-state-hint">${esc(f.scheduleNote)}</p>`
         : briefingMarkup}

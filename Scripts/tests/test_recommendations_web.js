@@ -190,7 +190,18 @@ assert.match(board, /<span class="recs-label">Spix's pick<\/span>/);
 assert.doesNotMatch(board, /Most likely/);
 assert.match(text(board), /Under 11\.5 corners 72% chance Odds 1\.32/);
 // The odds tile (D125): one line, the word and the price; no price, no tile.
-assert.match(board, /<span class="recs-odds"><span class="recs-odds-l">Odds<\/span><span class="recs-fig">1\.32<\/span><\/span><\/p>/);
+assert.match(board, /<span class="recs-odds"><span class="recs-odds-l">Odds<\/span><span class="recs-fig">1\.32<\/span><\/span>/);
+// D165: the match first (each team on its own row, then the kickoff time), Spix's pick in the tinted half under it.
+{
+  const at = part => { const i = board.indexOf(part); assert.ok(i >= 0, part); return i; };
+  assert.ok(at('class="recs-board-match"') < at('class="recs-board-teams"'));
+  assert.ok(at('class="recs-board-teams"') < at('class="match-card-time"'));
+  assert.ok(at('class="match-card-time"') < at('class="recs-board-bet"'));
+  assert.ok(at('class="recs-board-bet"') < at('class="recs-board-pick"'));
+  assert.ok(at('class="recs-board-pick"') < at('class="recs-board-row"'));
+  assert.equal((board.match(/class="recs-board-team"/g) || []).length, 2);
+  assert.match(board, /<p class="recs-board-chance"><b>72%<\/b> chance<\/p>/, 'only the number is bold');
+}
 const noPriceCard = h.renderRecsBoardCard({ ...fixture, recommendations: { ...block, most_likely: [{ ...block.most_likely[0], typical_price: null }] } }, '', '');
 assert.doesNotMatch(noPriceCard, /recs-odds/);
 assert.match(text(board), /4 suggestions · 1 value pick/);

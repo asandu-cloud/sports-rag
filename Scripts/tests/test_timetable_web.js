@@ -84,8 +84,14 @@ const tabLook = (text, selector) => {
   assert.match(build, /aria-pressed="\$\{on\}"/);
   assert.match(build, /aria-label="\$\{cell\.label\}"/);
   assert.doesNotMatch(style.replace(/\/\*[^]*?\*\//g, ''), /\.date-chip\s*\{/);
-  tabLook(style, '.league-chip');
-  assert.match(rule(style, '.league-chip.active'), /color:\s*var\(--text\)/);
+  // D165 (owner, 27 Dec): Matchday alone goes back to rounded dates, leagues and cards. The shared strip and the
+  // other tabs stay square, so every rounded rule for the shared pieces names #viewFixtures.
+  assert.match(rule(style, '.league-chip'), /border-radius:\s*22px/);
+  assert.match(rule(style, '.league-chip.active'), /background:\s*#0246A4/i);
+  assert.match(rule(style, '#viewFixtures .tt-day'), /border-radius:\s*24px/);
+  assert.match(rule(style, '#viewFixtures .fx-search-box'), /border-radius:\s*14px/);
+  assert.match(rule(style, '.match-read-fixture-card'), /border-radius:\s*16px/);
+  for (const line of style.split('\n').filter(l => /^[^/*]*\.tt-/.test(l) && l.includes('{'))) assert.match(line, /^(#viewFixtures |\.date-strip \.tt-days )/, 'the shared strip is only restyled inside Matchday');
   tabLook(style, '.market-tab');
   assert.match(rule(style, '.market-tab.active::after'), /height:\s*var\(--tt-bar\)/);
   assert.match(rule(style, '.fx-search-box'), /border-radius:\s*2px/);

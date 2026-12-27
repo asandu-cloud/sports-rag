@@ -54,14 +54,14 @@ const narrow = {
 const narrowFixture = { id: '77', home: 'Bodo/Glimt', away: 'Lille', time: '22:00', recommendations: narrow };
 // sha256 of each output taken from main at 1f3fff8 (before D161) with this same fixture;
 // recommendations and board again at D163 (the list's new name), spreads and board at D164 (the listed handicap is
-// marked and opens on its line, and the board counts the listed bets).
+// marked and opens on its line, and the board counts the listed bets), board at D165 (the match above the bet; same words).
 const NARROW = {
   recommendations: '70d308f2ae2c3e0441db6f5f4da687f0f110a5a5ed118c71f584337f35165bb6',
   moneyline: '381ccde3a8606dda2ec30ee1d1cf4a3c8744bdb594200e6a187ddc3c9beed5bd',
   goals: '2e154ac88b2b02252b4a36c1a384cfa4fe5f237a94e505d401262e886f4739fd',
   goalsLine2: 'cf68f2a9988708f040c3b1de8287f0141d309966cd4fe57dc979988a5bb8c51f',
   spreads: '2ad6b295ad6bc1c231c78410308527d17447bcd7c165aedd42994ab728ce284b',
-  board: '0850591ccda6857233d4cf027c647e168c5cf474061e9f415aabd1be5c9d4d16',
+  board: 'fb19727bc32f281c787d8db2e7520b204f16c538160101ee5df5ea02e913829a',
 };
 const narrowOut = {
   recommendations: h.renderRecommendations(narrowFixture),

@@ -10,6 +10,7 @@ const row = (id, status = 'NS') => ({
   fixture: { event_id: id, league: 'EPL', home_team: '<Home>', away_team: 'Away', kickoff: '2026-10-10T17:00:00Z' },
   status, odds: 10, selections: [{ pick: 'unsafe' }], visuals: {},
 });
+const dayCode = source.slice(source.indexOf('function leagueDayCounts('), source.indexOf('// end league day'));
 function makeBoard(fetch) {
   const elements = new Map();
   const document = { getElementById(id) {
@@ -17,7 +18,7 @@ function makeBoard(fetch) {
     return elements.get(id);
   } };
   // The before-kickoff list (D71-D74) is off in these boards: no response sends the key.
-  const board = Function('document', 'fetch', 'ui', 'showToast', 'Date', 'beforeKickoffListOn', 'window', `return ({${source.slice(start, end)}})`)(
+  const board = Function('document', 'fetch', 'ui', 'showToast', 'Date', 'beforeKickoffListOn', 'window', `${dayCode} return ({${source.slice(start, end)}})`)(
     document, fetch, { enter() {} }, () => {}, DateStub, payload => Array.isArray(payload?.before_kickoff), { location: { search: '' } });
   Object.assign(board, {
     _requestId: 0, activeLeague: 'all', LEAGUES: [{ id: 'EPL', name: 'Premier League' }],
@@ -27,6 +28,7 @@ function makeBoard(fetch) {
     _indexFixtures(items) { items.forEach(f => { this.fixtureIndex[f.id] = f; }); },
     _renderFixtures(state) { this.boardState = state; },
     _renderBestBets(state) { this.bestState = state; },
+    _syncLeagueDay(counts) { this.leagueDay = counts; },
     _loadLegacyPreview() { throw Error('Never calculate predictions to fill a schedule'); },
   });
   return board;
@@ -60,6 +62,23 @@ function makeBoard(fetch) {
   assert.ok(requests.every(url => url.startsWith('/api/match-reads/')));
   assert.ok(!requests.some(url => url.includes('/best/')), 'Pending rows must not enter recommendation ranking');
 
+  // D165: the league filters count the whole day, so the schedule is asked for once, without a league, and a filtered
+  // board still shows only its own league.
+  {
+    const urls = [];
+    const other = { ...row('lib'), fixture: { ...row('lib').fixture, league: 'LaLiga' } };
+    const filtered = makeBoard(async url => {
+      urls.push(url);
+      return { ok: true, json: async () => url.includes('/schedule/') ? { fixtures: [row('a'), row('b'), other] } : { cards: [] } };
+    });
+    filtered.LEAGUES = [{ id: 'EPL', name: 'Premier League' }, { id: 'LaLiga', name: 'LaLiga' }];
+    filtered.activeLeague = 'LaLiga';
+    await filtered._loadMatchday();
+    assert.ok(urls.includes('/api/match-reads/schedule/2026-10-10'));
+    assert.deepEqual(filtered.fixtures.map(f => f.id), ['lib']);
+    assert.deepEqual(filtered.leagueDay, { EPL: 2, LaLiga: 1 });
+  }
+
   const unavailable = makeBoard(async url => ({ ok: url.includes('/schedule/'), json: async () => ({ fixtures: [row('pending')] }) }));
   await unavailable._loadMatchday();
   assert.equal(unavailable.fixtures[0].scheduleLabel, 'Analysis temporarily unavailable');
@@ -70,6 +89,17 @@ function makeBoard(fetch) {
   assert.deepEqual(publishedOnly.fixtures, [published]);
   assert.deepEqual(publishedOnly.bestBets, [published]);
   assert.match(publishedOnly.boardState.notice, /full fixture schedule could not be loaded/);
+
+  assert.equal(publishedOnly.leagueDay, null, 'no schedule, no counts');
+
+  // What a filter counts is what its section shows: matches to come and called-off ones, not started ones.
+  const { leagueDayCounts, leagueDayOrder } = Function(dayCode + 'return { leagueDayCounts, leagueDayOrder };')();
+  const at = (league, status, kickoff) => ({ status, fixture: { league, kickoff } });
+  const later = '2026-10-06T19:00:00Z', earlier = '2026-10-06T12:00:00Z';
+  assert.deepEqual(leagueDayCounts([at('UCL', 'NS', later), at('UCL', 'TBD', later), at('UCL', 'PST', later), at('UCL', '1H', earlier),
+    at('EPL', 'FT', earlier), at('EPL', 'NS', earlier)], now), { UCL: 3 });
+  assert.deepEqual(leagueDayOrder(['EPL', 'LaLiga', 'UCL', 'UEL'], { UCL: 3, LaLiga: 1 }), { playing: ['LaLiga', 'UCL'], rest: ['EPL', 'UEL'] });
+  assert.deepEqual(leagueDayOrder(['EPL', 'UCL'], null), { playing: [], rest: ['EPL', 'UCL'] });
 
   const down = makeBoard(async () => ({ ok: false }));
   await down._loadMatchday();

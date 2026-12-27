@@ -6627,6 +6627,15 @@ every other suggestion reads "More likely". The board's "N suggestions" counts t
 replaces the 23 and 24 Dec rules (D161). Display only: the data is untouched (`spix_leans` is no longer read). app.js
 `picks-20261227c`. 32 JS files pass.
 
+**D165 — Matchday redesign (27 Dec; owner picked the tinted version from the mockups; frontend, D-number from the
+orchestrator).** The card swaps its halves: the match on top (two stacked teams with crests, the time on the right), the
+bet below on a tint (Spix's pick, its chance and the odds tile), then the referee and "View match". Dates, league filters
+and cards are rounded, on Matchday only (owner): Best Bets, Fixtures, the Research Area and Tracked keep D145's square
+look. Leagues playing on the chosen day come first, each with its number of matches to come (started matches are counted
+under Live); the board now asks the schedule for the whole day to know this, and keeps the usual order when that fails.
+The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
+phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in

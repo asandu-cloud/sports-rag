@@ -43,7 +43,7 @@ assert.equal(full[0].href, '/app#research/teams/210');
 // Until the board's data carries the team ids, the names stay plain text and the referee still links.
 const noIds = h.renderRecsBoardCard({ ...fixture, homeId: undefined, awayId: undefined }, '', '');
 assert.deepEqual(links(noIds).map(link => link.route), ['referees/n-walsh-fb1b59d7']);
-assert.match(noIds, /<span>Sabah FA<\/span> <span class="recs-board-v">v<\/span> <span>Barcelona<\/span>/);
+assert.match(noIds, /<span class="recs-board-team"><span>Sabah FA<\/span><\/span><span class="sr-only"> versus <\/span><span class="recs-board-team"><span>Barcelona<\/span><\/span>/);
 // TBD, a referee with no key, and a board whose data has no referee field are never links.
 assert.deepEqual(links(h.renderRecsBoardCard({ ...fixture, homeId: null, awayId: null, referee: null }, '', '')), []);
 assert.deepEqual(links(h.renderRecsBoardCard({ ...fixture, homeId: null, awayId: null, referee: { name: 'Nick Walsh', key: null } }, '', '')), []);

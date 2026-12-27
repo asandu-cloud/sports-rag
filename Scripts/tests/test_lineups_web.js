@@ -160,7 +160,7 @@ const STATIC_FILE = file => fs.readFileSync(path.join(STATIC, file), 'utf8');
 const app = STATIC_FILE('app.js'), page = STATIC_FILE('index.html');
 assert.match(page, /<div id="matchReadSummary"><\/div>\n          <div id="matchLineups"><\/div>/);
 assert.match(page, /<link rel="stylesheet" href="\/static\/lineups\.css\?v=lineups-20261203a">/);
-assert.match(page, /<script src="\/static\/loaders\.js\?v=loaders-20261124a"><\/script>\n  <script src="\/static\/lineups\.js\?v=lineups-20261203a"><\/script>/);
+assert.match(page, /<script src="\/static\/loaders\.js\?v=loaders-20261227a"><\/script>\n  <script src="\/static\/lineups\.js\?v=lineups-20261203a"><\/script>/);
 assert.match(app, /    this\.switchTab\('match'\);\n    this\._loadLineups\(f\);\n  \},/);
 const from = app.indexOf('  async _loadLineups(f) {');
 const body = app.slice(from, app.indexOf('\n  },', from) + 4);
