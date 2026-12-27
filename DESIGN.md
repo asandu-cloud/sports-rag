@@ -370,10 +370,10 @@ A 12px surface panel: status label, the thesis at reading size with one marked f
 ### Pick Evidence (D83)
 From the owner's approved mockup ("Easier to read", 9 Nov), on the match page only, and only when the card carries
 `pick-evidence.v1` (`SPIX_PICK_EVIDENCE`); without it the page is as before.
-- **How Spix reads it:** a 10px quiet-fill panel above Most likely. A 13px tertiary caption, a bold 18px lead
+- **How Spix reads it:** a 10px quiet-fill panel above Spix's picks. A 13px tertiary caption, a bold 18px lead
   sentence, then a three-column list (one column under 600px) of the chance of each result, goals expected and
   corners expected, each figure once, the dots in tertiary ink. Cup cards get this panel only.
-- **On each Most likely card:** the "why" line gives way to a bold 16px verdict and a 15px secondary detail line,
+- **On each of Spix's picks:** the "why" line gives way to a bold 16px verdict and a 15px secondary detail line,
   then a soft rule and "Past matches at similar odds" with up to three rows (home team, away team, league). Each row
   is a full-width button: the group's name and price range on the left, "won of N" on the right with a chevron, and a
   4px bar (cobalt on the chart track) beneath. Hover is the surface-hover fill.

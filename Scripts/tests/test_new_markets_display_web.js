@@ -52,14 +52,15 @@ const narrow = {
   score_grid: { home: 2.09, away: 1.29 },
 };
 const narrowFixture = { id: '77', home: 'Bodo/Glimt', away: 'Lille', time: '22:00', recommendations: narrow };
-// sha256 of each output taken from main at 1f3fff8 (before D161) with this same fixture.
+// sha256 of each output taken from main at 1f3fff8 (before D161) with this same fixture;
+// recommendations and board again at D163, whose new list name is their only difference.
 const NARROW = {
-  recommendations: '9a8c30101eaf9b6b807e10a452a7186691a4de1603a32ac538974454a1548b9e',
+  recommendations: '70d308f2ae2c3e0441db6f5f4da687f0f110a5a5ed118c71f584337f35165bb6',
   moneyline: '381ccde3a8606dda2ec30ee1d1cf4a3c8744bdb594200e6a187ddc3c9beed5bd',
   goals: '2e154ac88b2b02252b4a36c1a384cfa4fe5f237a94e505d401262e886f4739fd',
   goalsLine2: 'cf68f2a9988708f040c3b1de8287f0141d309966cd4fe57dc979988a5bb8c51f',
   spreads: 'c71a0d4227b97a9ed9b665ea9fa956c3a735a14c43571aa15f2228f2a47439e1',
-  board: 'b87f9cba95ce27727083c24129eb0920e79187978fb18f23f1afed8e9835774f',
+  board: '871c63effe235221315ecdc0acb2293762c38c8584b7b9da3263d140db3f5d02',
 };
 const narrowOut = {
   recommendations: h.renderRecommendations(narrowFixture),

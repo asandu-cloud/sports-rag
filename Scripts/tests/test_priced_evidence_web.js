@@ -98,7 +98,7 @@ assert.match(html, /<i style="width:75\.0%"><\/i><span class="recs-ev-mark" styl
 assert.equal(count(html, 'Old why line.'), 0);
 // The legend under the heading, once.
 assert.equal(count(html, 'class="recs-legend"'), 1);
-assert.ok(page.includes('Most likely Prices as of'));
+assert.ok(page.includes("Spix's picks Prices as of"));
 for (const part of ['came in', 'what the price said', 'Backs it beat the price by more than luck', 'Against it fell short by more than luck']) {
   assert.ok(page.includes(part), part);
 }

@@ -1,6 +1,6 @@
 // The Fixtures tab's panel (D144): what opens when a match is tapped. Its tabs by the match's state; Summary after
 // kickoff (goals and cards by minute, Spix's picks graded with the reason in one line, the referee and line-ups);
-// Spix's read before kickoff (chances, figures, the Most likely picks with their verdict and Add); the called-off and
+// Spix's read before kickoff (chances, figures, Spix's picks with their verdict and Add); the called-off and
 // moved notes. Chelsea 2–1 Crystal Palace (2 Dec) and Tottenham v Fulham (3 Dec) are real, from the approved mockup.
 const assert = require('node:assert/strict');
 // The tab shows the reader's own time; these tests read it as a reader in London would.
@@ -133,6 +133,9 @@ assert.match(read, /Preliminary read, 08:53/);
 // The backend's read time has no zone and is UTC: a July read at 14:05 UTC is 15:05 in London.
 assert.match(text(fx.fxRead({ ...spurs, read: { ...spurs.read, read_at: '2026-07-03T14:05:00.123' } }, spursResearch, new Set())), /Preliminary read, 15:05/);
 assert.match(read, /Line-ups Not named yet/);
+// The list's name (D163), and the line when there is none.
+assert.match(readHtml, /<h5>Spix's picks<\/h5>/);
+assert.match(text(fx.fxRead({ ...spurs, picks: [] }, spursResearch, new Set())), /Spix's picks No Spix's picks for this match\./);
 const added = fx.fxRead(spurs, spursResearch, new Set([1]));
 assert.match(added, /data-fx-add="1"[^>]*>Added ✓/);
 assert.match(text(added), /1 in your slip\. Switch on "Follow these legs" there/);

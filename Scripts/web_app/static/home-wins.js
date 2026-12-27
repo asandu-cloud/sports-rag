@@ -5,7 +5,7 @@
 const HOME_WINS_SPEED = 28;   // pixels a second, on any screen
 const HOME_WINS_MIN = 6;      // fewer wins and the section stays hidden: a short list looped would look like more
 const HOME_WINS_FILL = 12;    // a set holds at least this many cards, so it is wider than any screen
-const HOME_WINS_LISTS = { value: 'Value', most_likely: 'Most likely' };
+const HOME_WINS_LISTS = { value: 'Value pick', most_likely: "Spix's pick" };
 
 // Each card's tilt (−5° to 5°, in half degrees) and height offset (±18 px) come from its match's id, so a card
 // looks the same on every visit.
@@ -40,16 +40,16 @@ function homeWinsRecord(data, h) {
   const list = name => (data.record || []).find(r => r.list === name && r.picks > 0);
   const ml = list('most_likely');
   const va = list('value');
-  const picks = (n, name) => `<b>${Number(n)} ${name} pick${n === 1 ? '' : 's'}</b>`;
+  const picks = (n, name) => `<b>${Number(n)}${name} pick${n === 1 ? '' : 's'}</b>`;
   const said = [];
   if (ml) {
     const expected = ml.expected_wins != null && Number.isFinite(Number(ml.expected_wins)) ? Number(ml.expected_wins) : Number(ml.said) * Number(ml.picks);
-    said.push(`made ${picks(ml.picks, 'Most likely')} and expected ${homeWinsAbout(expected)} to come in.`
+    said.push(`made ${picks(ml.picks, '')} and expected ${homeWinsAbout(expected)} to come in.`
       + ` <b>${Number(ml.won)} did</b>.`);
   }
   if (va) {
     const voided = va.void ? `, and ${Number(va.void)} ${va.void === 1 ? 'was' : 'were'} void (stake back)` : '';
-    said.push(`made ${picks(va.picks, 'Value')} and expected ${homeWinsAbout(va.expected_wins)} to win.`
+    said.push(`${ml ? 'also ' : ''}made ${picks(va.picks, ' Value')} and expected ${homeWinsAbout(va.expected_wins)} to win.`
       + ` <b>${Number(va.won)} did</b>${voided}.`);
   }
   if (!said.length) return '';
@@ -69,11 +69,11 @@ function homeWinsCard(w, h) {
   const marked = p.market === 'btts' ? (p.side === 'yes' ? 'Yes' : 'No') : String(p.label).replace(/ (goals|corners)$/, '');
   const day = new Date(f.kickoff).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }).replace(',', '');
   const crest = logo => `<span class="hw-crest">${logo ? `<img src="${h.esc(logo)}" alt="" decoding="async">` : ''}</span>`;
-  const label = `${list} pick, ${f.home_team} ${Number(w.score.home)}, ${f.away_team} ${Number(w.score.away)}: ${p.label}, `
+  const label = `${list}, ${f.home_team} ${Number(w.score.home)}, ${f.away_team} ${Number(w.score.away)}: ${p.label}, `
     + `${longShot ? 'a long shot, ' : ''}${chance} chance, typical price ${price}. It came in.`;
   return `<article class="hw-card${w.list === 'value' ? ' is-value' : ''}" role="img" aria-label="${h.esc(label)}">
     <div class="hw-body">
-      <p class="hw-read">${list} pick · ${h.esc(f.home_team)} v ${h.esc(f.away_team)}</p>
+      <p class="hw-read">${h.esc(list)} · ${h.esc(f.home_team)} v ${h.esc(f.away_team)}</p>
       <p class="hw-market"><span data-fit>${h.esc(h.markets[p.market] || p.market)}</span></p>
       <p class="hw-pick"><mark>${h.esc(marked)}</mark></p>
       <div class="hw-score">${crest(w.visuals?.home_team_logo)}<b>${score}</b>${crest(w.visuals?.away_team_logo)}</div>

@@ -99,7 +99,7 @@ function marketLabel(group) {
 // ----- Recommendation layer (recommendations.v1, design B "tiles", D63) -----
 // The block is built by the backend; these helpers only draw it. Chances are the
 // bookmakers' own view without their margin, so prices sit beside them as figures.
-// The wide list's markets (D158, D161) carry short names for Most likely and the slip; their headings are below.
+// The wide list's markets (D158, D161) carry short names for Spix's picks and the slip; their headings are below.
 const RECS_MARKETS = {
   moneyline: 'Result', goals: 'Goals', btts: 'Both teams to score', spreads: 'Handicap', corners: 'Corners',
   double_chance: 'Double chance', home_goals: 'Team goals', away_goals: 'Team goals', h1_goals: 'First-half goals',
@@ -325,7 +325,7 @@ function recsAddButton(ref, leg, added) {
 }
 
 // ----- Pick evidence (pick-evidence.v1 from the backend, D82; display D83 from the owner's "Easier to read" mockup) -----
-// "How Spix reads it" above the picks; under each Most likely pick a verdict, a detail line and past matches at
+// "How Spix reads it" above the picks; under each of Spix's picks a verdict, a detail line and past matches at
 // similar odds, each row opening those matches. Every key is optional: without usable evidence a card is as before.
 const EVIDENCE_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const EVIDENCE_SINCE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -485,7 +485,7 @@ function renderPricedNote(block, item, index, leagueName) {
       </div>`;
 }
 
-// What the bar and the tags mean, once under the Most likely heading.
+// What the bar and the tags mean, once under the Spix's picks heading.
 function renderPricedLegend() {
   return `<p class="recs-legend"><span><i class="recs-legend-bar"></i>came in</span><span><i class="recs-legend-mark"></i>what the price said</span><span>${recsPricedTag('agrees')} beat the price by more than luck</span><span>${recsPricedTag('leans_against')} fell short by more than luck</span></p>`;
 }
@@ -684,7 +684,7 @@ function recsGap(block) {
   return !block?.most_likely?.length && Object.hasOwn(RECS_GAPS, block?.most_likely_gap) ? RECS_GAPS[block.most_likely_gap] : null;
 }
 
-// Most likely and Value: the top of the match page.
+// Spix's picks and Value: the top of the match page (the data calls the first list most_likely, D163).
 function renderRecommendations(f, view = {}) {
   const block = f.recommendations;
   if (!block) return '';
@@ -708,7 +708,7 @@ function renderRecommendations(f, view = {}) {
   const mostLikely = `
     <section class="recs-section" aria-labelledby="recsMostLikely">
       <div class="recs-head">
-        <h2 class="recs-title" id="recsMostLikely">Most likely</h2>
+        <h2 class="recs-title" id="recsMostLikely">Spix's picks</h2>
         ${clock ? `<span class="recs-asof">Prices as of ${clock}</span>` : ''}
       </div>
       ${priced && gap ? `<p class="recs-note recs-gap">${esc(gap[0])}</p>` : priced
@@ -965,7 +965,7 @@ function recsRefereeLine(referee, values) {
   return `<span class="recs-ref">${RECS_WHISTLE}<span class="sr-only">Referee </span>${name}${value}</span>`;
 }
 
-// The board card: the first Most likely pick, then the match and how much there is to see.
+// The board card: the first of Spix's picks, then the match and how much there is to see.
 function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
   const block = f.recommendations;
   const first = block?.most_likely?.[0];
@@ -976,7 +976,7 @@ function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
     const price = recsPrice(first.typical_price);
     const odds = price ? `<span class="recs-odds"><span class="recs-odds-l">Odds</span><span class="recs-fig">${price}</span></span>` : '';
     top = `
-      <div class="recs-board-topline"><span class="recs-label">Most likely</span>${time}</div>
+      <div class="recs-board-topline"><span class="recs-label">Spix's pick</span>${time}</div>
       <p class="recs-board-pick">${esc(first.label)}</p>
       <p class="recs-board-chance"><span><b>${esc(recsChance(first))}</b></span>${odds}</p>`;
   } else if (recsPriced(block)) {
@@ -1044,7 +1044,7 @@ function renderBeforeKickoffCard(f, homeEmblem, awayEmblem, leagueName) {
     ? `<div class="bk-section"><span class="recs-label">${title}</span><ul class="bk-list">${items.map(row).join('')}</ul></div>` : '');
   const checked = block ? recsClock(block.readAt) : '';
   const body = block
-    ? `${list('Most likely, before kickoff', block.most_likely)}${list('Value, before kickoff', block.value)}
+    ? `${list("Spix's picks, before kickoff", block.most_likely)}${list('Value, before kickoff', block.value)}
     ${checked ? `<p class="bk-foot">Last checked at ${checked}, before kickoff.</p>` : ''}`
     : `<p class="bk-none">${esc(f.scheduleNote)}</p>`;
   return `
@@ -3850,7 +3850,7 @@ const appModule = {
       ${keyPoints.length ? `<ul class="match-read-key-points">${keyPoints.map(point => `<li>${esc(point)}</li>`).join('')}</ul>` : ''}`;
   },
 
-  // The recommendation layer's match page: Most likely, Value, Explore the match,
+  // The recommendation layer's match page: Spix's picks, Value, Explore the match,
   // then the Match Read's research. Its Value list replaces the old selection list.
   _renderRecommendationsPage(f, container) {
     container.innerHTML = `${f.isPreview ? renderPreviewNote(f, f.previewMode) : ''}

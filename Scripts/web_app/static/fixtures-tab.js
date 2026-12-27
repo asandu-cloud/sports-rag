@@ -341,7 +341,7 @@ function fxSummary(detail, research) {
     ${fxFacts(research, fxPhase(detail))}`;
 }
 
-// Spix's read before kickoff: the chances, the figures, and the Most likely picks with Add.
+// Spix's read before kickoff: the chances, the figures, and Spix's picks with Add.
 function fxRead(detail, research, added, { follow = true } = {}) {
   const r = detail.read;
   if (!r?.result) return `<p class="fx-quiet">Spix's read for this match is not out yet.</p>${fxFacts(research, fxPhase(detail))}`;
@@ -362,7 +362,7 @@ function fxRead(detail, research, added, { follow = true } = {}) {
       <div class="fx-chbar" aria-hidden="true"><i class="h" style="width:${(rp.home * 100).toFixed(1)}%"></i><i class="d" style="width:${(rp.draw * 100).toFixed(1)}%"></i><i class="a" style="width:${(rp.away * 100).toFixed(1)}%"></i></div>
       <div class="fx-chk"><span>${fxEsc(home)} <b>${fxPct(rp.home)}</b></span><span>Draw <b>${fxPct(rp.draw)}</b></span><span>${fxEsc(away)} <b>${fxPct(rp.away)}</b></span></div></div>
     ${facts.length ? `<div class="fx-facts">${facts.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('')}</div>` : ''}
-    <div class="fx-blk"><h5>Spix's most likely</h5>${picks || '<p class="fx-quiet">No Most likely picks for this match.</p>'}${note}</div>
+    <div class="fx-blk"><h5>Spix's picks</h5>${picks || '<p class="fx-quiet">No Spix\'s picks for this match.</p>'}${note}</div>
     ${fxFacts(research, fxPhase(detail))}
     <button type="button" class="fx-btn" data-fx-matchread>Open the Match Read</button>`;
 }

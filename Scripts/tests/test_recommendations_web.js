@@ -54,12 +54,13 @@ const block = {
 const fixture = { id: '77', home: 'Bodo/Glimt', away: 'Lille', time: '22:00', recommendations: block };
 const page = h.renderRecommendations(fixture);
 
-// Most likely: label, chance in words with the percentage beside it, the typical price, the why, Add.
-assert.match(page, /Most likely/);
+// Spix's picks (D163; the data still calls the list most_likely): label, chance in words with the percentage beside it, the typical price, the why, Add.
+assert.match(page, /<h2 class="recs-title" id="recsMostLikely">Spix's picks<\/h2>/);
+assert.doesNotMatch(page, /Most likely/);
 assert.match(page, /Prices as of \d\d:\d\d/);
 assert.match(text(page), /Under 11\.5 corners 72% chance/);
 assert.doesNotMatch(page, /about \d+ in \d+|recs-pct/);
-// The "i" (D157): on each Most likely and Value card, a button that opens one line on where the chance comes from.
+// The "i" (D157): on each of Spix's picks and each Value card, a button that opens one line on where the chance comes from.
 assert.match(page, /<button type="button" class="recs-info" data-recs-info="recsInfo-ml-0" aria-expanded="false" aria-controls="recsInfo-ml-0" aria-label="What this chance means">i<\/button>/);
 assert.match(page, /<p class="recs-info-text" id="recsInfo-ml-1" hidden>This is the bookmakers' view, with their margin taken out\. Out of 100 matches like this one, about 67 would go this way\.<\/p>/);
 assert.match(page, /id="recsInfo-value-0" hidden>[^<]*about 48 would go this way/);
@@ -171,9 +172,10 @@ assert.equal(count(added, 'recs-add added'), 1);
 const hostile = { ...fixture, recommendations: { ...block, most_likely: [{ ...block.most_likely[0], why: '<script>x</script>' }] } };
 assert.doesNotMatch(h.renderRecommendations(hostile), /<script>/);
 
-// The board card: the first Most likely pick, and the count of suggestions (markets with one, plus value picks).
+// The board card: the first of Spix's picks, and the count of suggestions (markets with one, plus value picks).
 const board = h.renderRecsBoardCard(fixture, '', '');
-assert.match(board, /Most likely/);
+assert.match(board, /<span class="recs-label">Spix's pick<\/span>/);
+assert.doesNotMatch(board, /Most likely/);
 assert.match(text(board), /Under 11\.5 corners 72% chance Odds 1\.32/);
 // The odds tile (D125): one line, the word and the price; no price, no tile.
 assert.match(board, /<span class="recs-odds"><span class="recs-odds-l">Odds<\/span><span class="recs-fig">1\.32<\/span><\/span><\/p>/);

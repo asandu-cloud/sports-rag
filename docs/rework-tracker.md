@@ -6611,6 +6611,14 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
   "Explore the match" stay. Without the key nothing changes, so it is safe with the switch off. app.js
   `picks-20261227a`. 32 JS files pass.
 
+**D163 — Most likely is called Spix's picks (27 Dec; owner: "lets swap the most likely branding into spix's picks";
+frontend, D-number from the orchestrator).** The name changes wherever the site shows it: the match page, the board
+card ("Spix's pick", one bet), a started match's kept picks, the Fixtures panel (its empty line reads "No Spix's picks
+for this match."), the played-match report and the home page's reel and record ("Spix made 353 picks … It also made 10
+Value picks"). Value keeps its name, and the data still calls the list `most_likely`. The owner dashboard and the
+landing-page preview keep the old name. Display only. app.js `picks-20261227b`, fixtures-tab.js `picks-20261227a`,
+home-wins.js `wins-20261227a`, the research files `research-20261227a`. 32 JS files pass.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in
