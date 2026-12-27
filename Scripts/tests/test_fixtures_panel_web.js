@@ -66,6 +66,30 @@ assert.equal(fx.fxWhy({ label: 'Chelsea -1.5', market: 'spreads', side: 'home', 
 assert.equal(fx.fxWhy({ label: 'Both teams to score', market: 'btts', side: 'yes' }, chelsea), 'Both scored');
 assert.equal(fx.fxWhy({ label: 'Chelsea', market: 'moneyline', side: 'home' }, chelsea), 'Chelsea won 2–1');
 assert.equal(fx.fxWhy(chelsea.picks[0], { ...chelsea, stats: null }), '', 'no corners figure, no line');
+assert.equal(fx.fxWhy(chelsea.picks[1], { ...chelsea, goals: { home: 1, away: 0 } }), '1 goal');
+// The new markets (D158): the same facts the pick was graded on. The half-time score and the cards come from the
+// payload's own fields, since the panel's events leave out reds cancelled by VAR; without them, no line.
+const facts = { ...chelsea, half_time: { home: 0, away: 0 }, cards: { home: 1, away: 4 } };
+const why = (market, detail = facts) => fx.fxWhy({ market, side: 'home', line: 0.5 }, detail);
+assert.equal(why('double_chance'), 'Chelsea won 2–1');
+assert.equal(why('home_goals'), 'Chelsea scored 2');
+assert.equal(why('away_goals', { ...facts, goals: { home: 2, away: 0 } }), "Palace didn't score");
+assert.equal(why('home_corners'), 'Chelsea had 12 corners');
+assert.equal(why('away_corners'), 'Palace had 1 corner');
+assert.equal(why('corners_spreads'), 'Corners: Chelsea 12, Palace 1');
+assert.equal(why('h1_goals'), 'No first-half goals');
+assert.equal(why('h2_goals'), '3 second-half goals');
+assert.equal(why('h1_goals', { ...facts, half_time: { home: 1, away: 0 } }), '1 first-half goal');
+assert.equal(why('h1_moneyline'), 'First half drawn 0–0');
+assert.equal(why('h2_moneyline'), 'Chelsea won the second half 2–1');
+assert.equal(why('h1_moneyline', { ...facts, half_time: { home: 0, away: 1 } }), 'Palace won the first half 0–1', 'home goals first, as at full time');
+assert.equal(why('cards'), "5 cards on Spix's count");
+assert.equal(why('home_cards'), "Chelsea had 1 card on Spix's count");
+assert.equal(why('away_cards'), "Palace had 4 cards on Spix's count");
+assert.equal(why('cards_spreads'), "Cards on Spix's count: Chelsea 1, Palace 4");
+for (const market of ['h1_goals', 'h2_goals', 'h1_moneyline', 'h2_moneyline', 'cards', 'home_cards', 'away_cards', 'cards_spreads'])
+  assert.equal(why(market, chelsea), '', `${market}: no figure in the payload, no line`);
+for (const market of ['home_corners', 'away_corners', 'corners_spreads']) assert.equal(why(market, { ...facts, stats: null }), '');
 assert.equal(fx.fxShort('Manchester United'), 'Man United');
 
 // Summary after full time: newest first, the picks graded with their reason, the referee and line-ups.

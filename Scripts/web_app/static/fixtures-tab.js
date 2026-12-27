@@ -245,24 +245,48 @@ function fxTabs(detail) {
   return ['Summary', 'Stats', 'Prices', 'Form', 'Line-ups'];
 }
 
-// Why a pick won or lost, in one line, from the score and the corners.
+const fxCount = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+// Why a pick won or lost, in one line, from the facts it was graded on: the score, the corners, the half-time score
+// and the cards on Spix's count (yellow 1, red 2, at most 3 a player). A missing fact gives no line.
 function fxWhy(pick, detail) {
-  const g = detail.goals || {}, h = g.home, a = g.away;
-  const scored = fxNum(h) && fxNum(a);
-  if (pick.market === 'corners') {
-    const c = [detail.stats?.home?.corners, detail.stats?.away?.corners];
-    return c.every(fxNum) ? `${c[0] + c[1]} corners` : '';
-  }
-  if (!scored) return '';
-  if (pick.market === 'goals') return `${h + a} goals`;
-  if (pick.market === 'btts') return h && a ? 'Both scored' : 'Not both scored';
+  const pair = p => [p?.home, p?.away].every(fxNum) ? [p.home, p.away] : null;
   const home = fxShort(detail.home?.name), away = fxShort(detail.away?.name);
-  if (pick.market === 'spreads') {
-    const mine = pick.side === 'home' ? h - a : a - h, team = pick.side === 'home' ? home : away;
-    return mine > 0 ? `${team} won by ${mine}` : mine === 0 ? `${team} drew` : `${team} lost by ${-mine}`;
+  const won = ([h, a], part) => h === a ? `${part ? `${part} drawn` : 'Drawn'} ${h}–${a}`
+    : `${h > a ? home : away} won ${part ? `the ${part.toLowerCase()} ` : ''}${h}–${a}`;
+  const market = pick.market || '', team = market.startsWith('home_') ? 0 : market.startsWith('away_') ? 1 : null;
+  const name = team === 1 ? away : home;
+  if (market.includes('corners')) {
+    const c = pair({ home: detail.stats?.home?.corners, away: detail.stats?.away?.corners });
+    if (!c) return '';
+    if (market === 'corners_spreads') return `Corners: ${home} ${c[0]}, ${away} ${c[1]}`;
+    return team === null ? fxCount(c[0] + c[1], 'corner') : `${name} had ${fxCount(c[team], 'corner')}`;
   }
-  if (pick.market === 'moneyline') return h === a ? `Drawn ${h}–${a}` : `${h > a ? home : away} won ${h}–${a}`;
-  return '';
+  if (market.includes('cards')) {
+    const c = pair(detail.cards);
+    if (!c) return '';
+    if (market === 'cards_spreads') return `Cards on Spix's count: ${home} ${c[0]}, ${away} ${c[1]}`;
+    return `${team === null ? fxCount(c[0] + c[1], 'card') : `${name} had ${fxCount(c[team], 'card')}`} on Spix's count`;
+  }
+  const g = pair(detail.goals);
+  if (!g) return '';
+  if (market.startsWith('h1_') || market.startsWith('h2_')) {
+    const first = pair(detail.half_time);
+    if (!first) return '';
+    const half = market.startsWith('h1_') ? first : [g[0] - first[0], g[1] - first[1]];
+    const part = market.startsWith('h1_') ? 'First half' : 'Second half';
+    if (market.endsWith('_moneyline')) return won(half, part);
+    const total = half[0] + half[1], noun = `${part.toLowerCase().replace(' ', '-')} goal`;
+    return total ? fxCount(total, noun) : `No ${noun}s`;
+  }
+  if (market === 'goals') return fxCount(g[0] + g[1], 'goal');
+  if (team !== null) return g[team] ? `${name} scored ${g[team]}` : `${name} didn't score`;
+  if (market === 'btts') return g[0] && g[1] ? 'Both scored' : 'Not both scored';
+  if (market === 'spreads') {
+    const mine = pick.side === 'home' ? g[0] - g[1] : g[1] - g[0], side = pick.side === 'home' ? home : away;
+    return mine > 0 ? `${side} won by ${mine}` : mine === 0 ? `${side} drew` : `${side} lost by ${-mine}`;
+  }
+  return market === 'moneyline' || market === 'double_chance' ? won(g) : '';
 }
 
 function fxMinute(e) {
