@@ -42,13 +42,28 @@ def statistic(answer: Mapping[str, Any], team_id: Any, name: str) -> Any:
     return None
 
 
+def answer_half_time_and_cards(answer: Mapping[str, Any], home_id: Any, away_id: Any) -> Dict[str, Any]:
+    """The half-time score and the cards from the poller's answer, for the picks that grade on them; the half-time
+    score as API-Football gives it, else from the goals."""
+    from .market_results import half_time_and_cards
+
+    goals = answer.get("goals") or {}
+    found = half_time_and_cards(answer.get("events"), home=home_id, away=away_id, home_goals=goals.get("home"),
+                                away_goals=goals.get("away"))
+    half = (answer.get("score") or {}).get("halftime") or {}
+    if None not in (half.get("home"), half.get("away")):
+        found["ht"] = (half["home"], half["away"])
+    return found
+
+
 def live_fields(stored: Mapping[str, Any], answer: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     """Status, minute, score, red cards and line-ups: the poller's answer unless the stored row is already final."""
     stored_status = str(stored.get("status") or "NS").upper()
     fields = {"status": stored_status, "elapsed": stored.get("elapsed"), "extra": None,
               "goals": {"home": stored.get("home_goals"), "away": stored.get("away_goals")},
               "red_cards": stored.get("red_cards") or {"home": None, "away": None},
-              "lineups_confirmed": None, "corners": stored.get("corners") or {"home": None, "away": None}}
+              "lineups_confirmed": None, "corners": stored.get("corners") or {"home": None, "away": None},
+              "ht": stored.get("ht"), "cards": stored.get("cards")}
     if not answer:
         return fields
     fields["lineups_confirmed"] = bool(answer.get("lineups_confirmed"))
@@ -62,7 +77,8 @@ def live_fields(stored: Mapping[str, Any], answer: Optional[Mapping[str, Any]]) 
                    "extra": status.get("extra"), "goals": {"home": goals.get("home"), "away": goals.get("away")},
                    "red_cards": red_cards_from_events(answer.get("events"), home_id, away_id),
                    "corners": {"home": statistic(answer, home_id, "Corner Kicks"),
-                               "away": statistic(answer, away_id, "Corner Kicks")}})
+                               "away": statistic(answer, away_id, "Corner Kicks")},
+                   **answer_half_time_and_cards(answer, home_id, away_id)})
     return fields
 
 
@@ -100,8 +116,8 @@ def live_only(item: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def stored_day(target_date, leagues, *, session_factory=None) -> List[Dict[str, Any]]:
-    """The day's stored matches in ``leagues`` (UTC date) with score, minute, red cards and corners. The caller holds
-    the refresh gate."""
+    """The day's stored matches in ``leagues`` (UTC date) with score, minute, red cards and corners, and for a finished
+    one the half-time score and the cards its picks grade on. The caller holds the refresh gate."""
     from datetime import time, timezone
 
     from sqlalchemy import select
@@ -109,6 +125,7 @@ def stored_day(target_date, leagues, *, session_factory=None) -> List[Dict[str, 
 
     from ..db import session_scope
     from ..models import Competition, Fixture, FixtureTeamStats, Team
+    from .market_results import stored_half_time_and_cards
 
     start = datetime.combine(target_date, time.min, tzinfo=timezone.utc)
     home, away = aliased(Team), aliased(Team)
@@ -136,6 +153,9 @@ def stored_day(target_date, leagues, *, session_factory=None) -> List[Dict[str, 
                            FixtureTeamStats.corners).where(FixtureTeamStats.fixture_id.in_(list(rows)))):
                 side = "home" if is_home else "away"
                 rows[internal]["red_cards"][side], rows[internal]["corners"][side] = red, corners
+            finished = [internal for internal, row in rows.items() if str(row["status"] or "").upper() == "FT"]
+            for internal, facts in stored_half_time_and_cards(session, finished).items():
+                rows[internal].update(facts)
     return list(rows.values())
 
 

@@ -966,6 +966,30 @@ def test_match_log_carries_what_spix_showed_before_kickoff_graded(research, sess
     assert all("spix_before_kickoff" not in m for m in player["match_log"])
 
 
+def test_match_log_grades_cards_and_half_picks_from_the_events(research, session_factory):
+    """Owner, 27 Dec: these stayed ungraded, because the grader got the score and the corners only."""
+    from data_platform.models import FixtureEvent
+    service, ids = research
+    with session_factory() as s:
+        f = s.scalar(select(Fixture).where(Fixture.api_football_id == 1002))  # FT 2-0
+        home, away = (s.get(Team, t).api_football_id for t in (f.home_team_id, f.away_team_id))
+        for index, (kind, detail, team, minute) in enumerate([
+                ("Goal", "Normal Goal", home, 20), ("Card", "Yellow Card", away, 30),
+                ("Card", "Yellow Card", home, 50), ("Goal", "Normal Goal", home, 75)]):
+            s.add(FixtureEvent(fixture_id=f.id, event_index=index, team_api_id=team, elapsed=minute, event_type=kind,
+                               detail=detail, fetched_at=datetime(2025, 8, 4, tzinfo=timezone.utc),
+                               raw_json={"type": kind, "detail": detail, "time": {"elapsed": minute},
+                                         "team": {"id": team}, "player": {"id": 100 + index}}))
+        s.commit()
+    picks = [_pick("cards", "over", 1.5, 0.6), _pick("h1_goals", "over", 1.5, 0.5)]
+    service.kickoff_picks = lambda event_ids: {e: {"read_at": None, "most_likely": picks, "value": []}
+                                               for e in ("1002", "1003")}
+    log = {m["date"][:10]: m for m in service.profile("team", ids["team"], competition="EPL", season=2025)["match_log"]}
+    outcomes = lambda day: [p["outcome"] for p in log[day]["spix_before_kickoff"]["most_likely"]]  # noqa: E731
+    assert outcomes("2025-08-03") == ["won", "lost"]
+    assert outcomes("2025-08-04") == [None, None]  # no events stored: they wait
+
+
 def test_team_route_reads_the_picks_the_board_showed_at_kickoff(research, session_factory, monkeypatch):
     from contextlib import nullcontext
 

@@ -354,6 +354,40 @@ def from_events(events: Sequence[Mapping[str, Any]], *, home: int, away: int, ho
 PLAYER_FIELDS = ("goals", "assists", "shots_total", "shots_on", "fouls_committed")
 
 
+def half_time_and_cards(events: Any, *, home: Any, away: Any, home_goals: Any, away_goals: Any) -> Dict[str, Any]:
+    """The two facts the half and cards markets grade on, ``ht`` and ``cards`` as (home, away): None when the events
+    do not give one, so its picks wait."""
+    if not events or None in (home, away, home_goals, away_goals):
+        return {"ht": None, "cards": None}
+    found = from_events(events, home=home, away=away, home_goals=home_goals, away_goals=away_goals)
+    return {"ht": found.get("ht"), "cards": found.get("cards")}
+
+
+def stored_half_time_and_cards(session: Any, fixture_ids: Iterable[int]) -> Dict[int, Dict[str, Any]]:
+    """``half_time_and_cards`` of each stored match (internal ids) from its saved events. The caller holds the gate."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import aliased
+
+    from ..models import Fixture, FixtureEvent, Team
+
+    ids = list(fixture_ids)
+    if not ids:
+        return {}
+    events: Dict[int, List[Any]] = {}
+    for fixture_id, raw in session.execute(select(FixtureEvent.fixture_id, FixtureEvent.raw_json)
+                                           .where(FixtureEvent.fixture_id.in_(ids))
+                                           .order_by(FixtureEvent.fixture_id, FixtureEvent.event_index)):
+        events.setdefault(fixture_id, []).append(raw or {})
+    home, away = aliased(Team), aliased(Team)
+    rows = session.execute(select(Fixture.id, home.api_football_id, away.api_football_id, Fixture.home_goals,
+                                  Fixture.away_goals)
+                           .join(home, home.id == Fixture.home_team_id).join(away, away.id == Fixture.away_team_id)
+                           .where(Fixture.id.in_(ids)))
+    return {fixture_id: half_time_and_cards(events.get(fixture_id), home=home_id, away=away_id,
+                                            home_goals=home_goals, away_goals=away_goals)
+            for fixture_id, home_id, away_id, home_goals, away_goals in rows}
+
+
 def stored_matches(fixture_ids: Iterable[int], *, session_factory=None, gate=None) -> Dict[int, Dict[str, Any]]:
     """``grade``'s facts for each match by its API-Football id, from the platform database in one short read inside
     the gate: status and score, both teams' corners, halves, scorers and cards from the events, and the players

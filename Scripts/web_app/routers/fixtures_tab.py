@@ -153,7 +153,8 @@ def _tally(row: Mapping[str, Any], live: Mapping[str, Any]) -> Optional[Dict[str
     if not picks or live["status"] not in FINAL:
         return None
     facts = {"status": live["status"], "home_goals": live["goals"]["home"], "away_goals": live["goals"]["away"],
-             "corners_home": live["corners"]["home"], "corners_away": live["corners"]["away"]}
+             "corners_home": live["corners"]["home"], "corners_away": live["corners"]["away"],
+             "ht": live.get("ht"), "cards": live.get("cards")}
     found = tally([grade(pick, facts) for pick in picks])
     if found is not None and str(row.get("status") or "").upper() in FINAL:
         with _LOCK:
@@ -240,8 +241,10 @@ def _match_prices(event_id: str, kickoff: str, now: datetime):
 @router.get("/match/{event_id}")
 def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, Any]:
     """One match's panel: the day's entry, its events and statistics, Spix's picks and read, and the prices."""
-    from data_platform.services.fixtures_tab import (FINAL, NOT_STARTED, VERSION, event_items, pick_items,
-                                                     read_summary, stats_from_answer, stats_from_rows)
+    from data_platform.services.fixtures_tab import (FINAL, NOT_STARTED, VERSION, answer_half_time_and_cards,
+                                                     event_items, pick_items, read_summary, stats_from_answer,
+                                                     stats_from_rows)
+    from data_platform.services.market_results import half_time_and_cards
     from data_platform.services.refresh_coordination import RefreshBusy
 
     now = _now()
@@ -276,7 +279,10 @@ def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, An
         if item["status"] in FINAL:
             corners = {side: (stats or {}).get(side, {}).get("corners") for side in ("home", "away")}
             facts = {"status": item["status"], "home_goals": item["goals"]["home"], "away_goals": item["goals"]["away"],
-                     "corners_home": corners["home"], "corners_away": corners["away"]}
+                     "corners_home": corners["home"], "corners_away": corners["away"],
+                     **(answer_half_time_and_cards(answer, home_id, away_id) if answer and not stored_final else
+                        half_time_and_cards(base["events"], home=home_id, away=away_id,
+                                            home_goals=item["goals"]["home"], away_goals=item["goals"]["away"]))}
         picks = pick_items(list((card.get("recommendations") or {}).get("most_likely") or [])[:3], facts)
     prices = _match_prices(event_id, base["kickoff"], now) or {}
     return {"schema_version": VERSION, "generated_at": now.isoformat(), **item, "events": events, "stats": stats,

@@ -7,6 +7,7 @@ the gate between batches; a busy gate ends the update and keeps what it wrote.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
@@ -16,7 +17,11 @@ from typing import Dict, Iterable, List
 
 from Scripts.data_platform import fair_prices as fp, new_markets, read_json_codec, recommendations, scorecard
 from Scripts.data_platform.calibration_data import _time
+from Scripts.data_platform.services import home_wins
+from Scripts.data_platform.services.market_results import half_time_and_cards
 from Scripts.data_platform.services.refresh_coordination import RefreshBusy, data_access
+
+from . import store
 
 FINISHED = ("FT", "AET", "PEN")
 SCAN = 500   # match_reads metadata rows per statement
@@ -97,12 +102,13 @@ def _store_read(conn, fixture_api_id: str, match: dict, read: dict, now: datetim
 
 
 FACT_COLUMNS = ("status", "home_goals", "away_goals", "corners_home", "corners_away", "yellow_home", "yellow_away",
-                "red_home", "red_away", "sot_home", "sot_away")
+                "red_home", "red_away", "sot_home", "sot_away", *store.EVENT_COLUMNS)
 
 
 def _facts(db, ids: List[str]) -> Dict[str, dict]:
-    """Score, status and both teams' corners, cards and shots on target per match (API-Football id)."""
-    found, internal = {}, {}
+    """Score, status and both teams' corners, cards and shots on target per match (API-Football id), with the
+    half-time score and the cards on Spix's count when the match's events give them."""
+    found, internal, events = {}, {}, {}
     for api_id, fixture_id, kickoff, status, home_goals, away_goals in db.execute(
             f"SELECT api_football_id, id, kickoff_utc, status, home_goals, away_goals FROM fixtures "
             f"WHERE api_football_id IN ({_marks(len(ids))})", [int(i) for i in ids]):
@@ -116,6 +122,19 @@ def _facts(db, ids: List[str]) -> Dict[str, dict]:
             end = "home" if is_home else "away"
             found[internal[fixture_id]].update({f"corners_{end}": corners, f"sot_{end}": shots_on,
                                                 f"yellow_{end}": yellow, f"red_{end}": red})
+        for fixture_id, raw in db.execute(
+                f"SELECT fixture_id, raw_json FROM fixture_match_events "
+                f"WHERE fixture_id IN ({_marks(len(internal))}) ORDER BY fixture_id, event_index", list(internal)):
+            events.setdefault(fixture_id, []).append(json.loads(raw) if raw else {})
+        for fixture_id, home, away in db.execute(
+                f"SELECT f.id, h.api_football_id, a.api_football_id FROM fixtures f "
+                f"JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id "
+                f"WHERE f.id IN ({_marks(len(internal))})", list(internal)):
+            match = found[internal[fixture_id]]
+            extra = half_time_and_cards(events.get(fixture_id), home=home, away=away,
+                                        home_goals=match["home_goals"], away_goals=match["away_goals"])
+            match["ht_home"], match["ht_away"] = extra["ht"] or (None, None)
+            match["cards_home"], match["cards_away"] = extra["cards"] or (None, None)
     return found
 
 
@@ -135,17 +154,29 @@ def _store_facts(conn, fixture_api_id: str, facts: dict) -> None:
                      + values)
 
 
-FULL_TIME_NEW = frozenset({"double_chance", "home_goals", "away_goals"})  # D158: settled on the full-time score
+def _new_market_outcome(pick, match):
+    """A new market's pick (D158), graded as the home page's reel grades it, else which fact it waits for."""
+    pick, facts = dict(pick), dict(match)
+    for key in ("ht", "cards"):
+        pair = facts.get(f"{key}_home"), facts.get(f"{key}_away")
+        facts[key] = None if None in pair else pair
+    outcome = home_wins.grade(pick, facts)
+    if outcome is not None:
+        return outcome, None
+    if facts.get("home_goals") is None or facts.get("away_goals") is None:
+        return None, "score not in yet"
+    waits = next((name for name in ("corners", "cards") if name in pick["market"]), "half-time score")
+    return None, f"{waits} not in yet"
 
 
 def _outcome(pick, match):
-    """("hit" | "miss", None) for a graded Most likely pick, else (None, why it waits)."""
+    """(outcome, None) for a graded Most likely pick, else (None, why it waits)."""
     if match["status"] in ("AET", "PEN"):
         return None, "extra time"  # the stored score includes extra time; these markets settle on 90 minutes
     if match["status"] != "FT":
         return None, "not final"
-    if pick["market"] in {**new_markets.MARKETS, **new_markets.RETIRED} and pick["market"] not in FULL_TIME_NEW:
-        return None, "needs the half-time score or the cards, which the dashboard does not keep yet"
+    if pick["market"] in {**new_markets.MARKETS, **new_markets.RETIRED}:
+        return _new_market_outcome(pick, match)
     if pick["market"] == "corners":
         if match["corners_home"] is None or match["corners_away"] is None:
             return None, "corners not in yet"
@@ -179,7 +210,8 @@ def grade(conn, platform_path, *, now: datetime, gate=data_access) -> dict:
     graded_at = _iso(now.isoformat())
     with conn:
         for pick in conn.execute("SELECT p.rowid, p.*, m.status, m.home_goals, m.away_goals, m.corners_home, "
-                                 "m.corners_away FROM most_likely p JOIN matches m USING (fixture_api_id) "
+                                 "m.corners_away, m.ht_home, m.ht_away, m.cards_home, m.cards_away "
+                                 "FROM most_likely p JOIN matches m USING (fixture_api_id) "
                                  "WHERE p.outcome IS NULL").fetchall():
             outcome, reason = _outcome(pick, pick)
             conn.execute("UPDATE most_likely SET outcome = ?, pending_reason = ?, graded_at = ? WHERE rowid = ?",

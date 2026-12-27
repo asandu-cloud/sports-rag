@@ -343,6 +343,12 @@ def test_stored_facts_add_half_time_and_cards_from_events(session_factory):
     assert facts["ht"] == (1, 0) and facts["cards"] == (2, 1)
     assert home_wins.grade({"market": "h2_moneyline", "side": "away", "line": None}, facts) == "hit"
 
+    from datetime import date
+
+    from data_platform.services.fixtures_tab import stored_day
+    [row] = stored_day(date(2026, 12, 13), ["EPL"], session_factory=session_factory)  # the Fixtures tab's day too
+    assert row["ht"] == (1, 0) and row["cards"] == (2, 1)
+
 
 def test_card_handicap_team_cards_and_retired_picks_grade():
     """The owner's list of 21 Dec (D158): 81–83 grade on the events' card count; a pick shown before in a market that

@@ -77,6 +77,40 @@ def test_yesterday_has_the_score_the_frozen_prices_and_the_picks_tally(site):
     assert row["read"]["status"] == "out"
 
 
+NEW_PICKS = [{"market": "cards", "side": "over", "line": 1.5, "label": "Over 1.5 cards", "chance": 0.7},
+             {"market": "h1_goals", "side": "under", "line": 0.5, "label": "Under 0.5 first-half goals", "chance": 0.5},
+             {"market": "home_corners", "side": "over", "line": 4.5, "label": "Chelsea over 4.5 corners", "chance": 0.6}]
+
+
+def test_cards_and_half_picks_count_in_a_stored_matchs_tally(site, monkeypatch):
+    """Owner, 27 Dec: they stayed Open, because the grader got the score and the corners only."""
+    monkeypatch.setitem(CHELSEA, "ht", (0, 0))
+    monkeypatch.setitem(CHELSEA, "cards", (1, 2))
+    monkeypatch.setattr(fixtures_tab, "_read_states", lambda reads, now: (set(), {"1557490": NEW_PICKS}))
+    [row] = site.get("/api/fixtures-tab/day/2026-12-02").json()["matches"]
+    assert row["picks"] == {"won": 3, "half": 0, "total": 3}
+    assert "ht" not in row and "cards" not in row
+
+
+FINISHED_ANSWER = {
+    "fixture": {"id": 1557496, "status": {"short": "FT", "elapsed": 90, "extra": None}},
+    "teams": {"home": {"id": 49}, "away": {"id": 52}}, "goals": {"home": 1, "away": 0},
+    "score": {"halftime": {"home": 0, "away": 0}},
+    "events": [{"time": {"elapsed": 30}, "team": {"id": 49}, "player": {"id": 1}, "type": "Card", "detail": "Yellow Card"},
+               {"time": {"elapsed": 60}, "team": {"id": 52}, "player": {"id": 2}, "type": "Card", "detail": "Yellow Card"},
+               {"time": {"elapsed": 70}, "team": {"id": 49}, "player": {"id": 3}, "type": "Goal", "detail": "Normal Goal"}],
+    "statistics": [{"team": {"id": 49}, "statistics": [{"type": "Corner Kicks", "value": 6}]},
+                   {"team": {"id": 52}, "statistics": [{"type": "Corner Kicks", "value": 2}]}],
+    "lineups_confirmed": True}
+
+
+def test_cards_and_half_picks_count_from_the_live_answer_before_the_refresh(site, monkeypatch):
+    site.state["answers"]["1557496"] = FINISHED_ANSWER
+    monkeypatch.setattr(fixtures_tab, "_read_states", lambda reads, now: (set(), {"1557496": NEW_PICKS}))
+    [row] = site.get("/api/fixtures-tab/day/2026-12-03").json()["matches"]
+    assert row["status"] == "FT" and row["picks"] == {"won": 3, "half": 0, "total": 3}
+
+
 def test_today_is_live_from_the_poller(site):
     site.state["answers"]["1557496"] = {
         "fixture": {"id": 1557496, "status": {"short": "1H", "elapsed": 23, "extra": None}},
@@ -153,6 +187,20 @@ def test_a_finished_match_panel(panel):
     assert body["read"]["status"] == "before_kickoff" and "lines" not in body["read"]
     assert body["prices"]["result"]["home"]["middle"] == 1.6 and body["prices"]["history"][0]["home"] == 1.6
     assert body["prices"]["markets"]["btts"] is None and body["prices"]["frozen"] is True
+
+
+@pytest.mark.parametrize("event_id", ["1557490", "1557496"])
+def test_the_panel_grades_cards_and_half_picks(panel, monkeypatch, event_id):
+    """From the stored events (1557490) and, before the refresh stores the match, from the live answer (1557496)."""
+    card = lambda team, player: {"time": {"elapsed": 20}, "team": {"id": team}, "player": {"id": player},  # noqa: E731
+                                 "type": "Card", "detail": "Yellow Card"}
+    goal = lambda team, minute: {"time": {"elapsed": minute}, "team": {"id": team}, "player": {"id": 9},  # noqa: E731
+                                 "type": "Goal", "detail": "Normal Goal"}
+    monkeypatch.setitem(STORED_MATCH, "events", [card(49, 1), card(52, 2), goal(52, 49), goal(49, 60), goal(49, 80)])
+    monkeypatch.setitem(CARD, "recommendations", {"most_likely": NEW_PICKS})
+    panel.state["answers"]["1557496"] = FINISHED_ANSWER
+    body = panel.get(f"/api/fixtures-tab/match/{event_id}").json()
+    assert [p["result"] for p in body["picks"]] == ["hit", "hit", "hit"]
 
 
 def test_an_upcoming_match_panel_has_the_read_and_ungraded_picks(panel):
