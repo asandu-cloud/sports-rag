@@ -43,8 +43,8 @@ in the tracker before touching an older piece of work.
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
   `SPIX_RECOMMENDATIONS`, `SPIX_BEFORE_KICKOFF`, `SPIX_LIVE_STATUS` and `SPIX_LINEUPS` on, `SPIX_STATS_QUESTIONS` and
-  `SPIX_STATS_STORE` on, `SPIX_READ_JSON_STORE=zlib`, `SPIX_FIXTURES_LIVE_DAILY_CAP=1500`. Off: `SPIX_PICK_NOTES`,
-  `SPIX_MOST_LIKELY_PRICED`. Check with `engine_switches.snapshot()` on the server, never by reading `.env`.
+  `SPIX_STATS_STORE` on, `SPIX_READ_JSON_STORE=zlib`, `SPIX_FIXTURES_LIVE_DAILY_CAP=1500`,
+  `SPIX_MOST_LIKELY_PRICED=on` (since 27 Dec 13:02 EET). Off: `SPIX_PICK_NOTES`. Check with `engine_switches.snapshot()` on the server, never by reading `.env`.
 - **What members see.** Every match gets a Match Read with Most likely (up to 3, the likeliest bets at 50% or more and
   priced 1.30 or more, drawn from all 19 markets on a wide read, one per family; D158), Value (up to 2) and Explore the
   match (19 markets in families; D161). Most likely picks carry "Priced like this" rows (D156, D160). Also live: the
@@ -57,12 +57,11 @@ in the tracker before touching an older piece of work.
   the bookmakers on any new market (22 Dec), and none on the result (D77, game-read engine parked).
 - **In progress.**
   - D162 (owner, 26 Dec): `SPIX_MOST_LIKELY_PRICED=on` keeps Most likely to bets Priced like this can back, no Most
-    likely in the European cups. Merged and released, off. **Keep it off** until the frontend's empty-list wording
-    (merged) is released.
+    likely in the European cups. **Switched on 27 Dec 13:02 EET (owner)**, after the wording's release; reads made
+    before keep their list. Way back: `SPIX_MOST_LIKELY_PRICED=off` and a website restart.
   - Frontend, approved by the owner 27 Dec, released 27 Dec 12:53 EET at 68a37b9: D162's empty-list wording, D163
     "Most likely" renamed "Spix's picks" in what members see (the data key stays `most_likely`), D164 only the listed
     bets marked "Spix's pick" in Explore (the board counts those), D165 the Matchday redesign (checkpoint eee93be).
-    Once released, `SPIX_MOST_LIKELY_PRICED=on` may go on with the owner's OK.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
