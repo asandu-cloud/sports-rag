@@ -251,19 +251,16 @@ function recsPriced(block) {
   return Boolean(block?.most_likely?.length) || (block?.markets || []).some(m => m.options?.length);
 }
 
-// A wide read's new market (spix_leans false): its option that is one of Most likely's picks, matched on side and
-// line, reads as Spix's pick (owner, 24 Dec, D161). Null for today's five and for a market Most likely left out.
+// The market's option that is one of the bets listed under Spix's picks, matched on side and line. Only it reads
+// "Spix's pick" in Explore the match (owner, 27 Dec, D164). Null for a market with no listed bet.
 function recsMostLikelyOption(block, market) {
-  if (market?.spix_leans !== false) return null;
-  const picks = (block?.most_likely || []).filter(p => p.market === market.market);
-  return (market.options || []).find(o => picks.some(p => p.side === o.side && (p.line ?? null) === (o.line ?? null))) || null;
+  const picks = (block?.most_likely || []).filter(p => p.market === market?.market);
+  return (market?.options || []).find(o => picks.some(p => p.side === o.side && (p.line ?? null) === (o.line ?? null))) || null;
 }
 
-// Markets with a suggestion, plus value picks. Only Spix's picks count: a wide read's new market carries a
-// "More likely" mark, not a suggestion (owner, 23 Dec), unless its option is in Most likely (owner, 24 Dec, D161).
+// What the top of the match page lists: Spix's picks and value picks (D164).
 function recsSuggestionCount(block) {
-  return (block?.markets || []).filter(m => (m.suggestion && m.spix_leans !== false) || recsMostLikelyOption(block, m)).length
-    + (block?.value?.length || 0);
+  return (block?.most_likely?.length || 0) + (block?.value?.length || 0);
 }
 
 // A value item names its side, line and label (D65). Older blocks, and a handicap that
@@ -311,12 +308,25 @@ function recsIsSuggestion(market, option) {
   return Boolean(s) && option.side === s.side && option.line === s.line;
 }
 
-// The line shown: the one asked for, else the suggestion's, else the middle one.
-function recsLineIndex(market, asked) {
+// An option's mark in Explore the match: the listed bet, the market's likelier side, or none (D164).
+function recsMark(market, option, listed) {
+  if (listed && option === listed) return "Spix's pick";
+  return recsIsSuggestion(market, option) ? 'More likely' : '';
+}
+
+function recsSummary(market, listed) {
+  const s = market.suggestion;
+  const best = listed || (s ? market.options.find(o => recsIsSuggestion(market, o)) || s : null);
+  if (!best) return 'Nothing stands out here. Every option can still be added.';
+  return `${listed ? "Spix's pick here" : 'More likely'}: ${best.label}, ${chanceText(best.chance)}.`;
+}
+
+// The line shown: the one asked for, else the listed bet's, else the suggestion's, else the middle one.
+function recsLineIndex(market, asked, listed = null) {
   const pairs = recsStepperPairs(market);
   if (!pairs.length) return 0;
   if (Number.isInteger(asked)) return Math.min(Math.max(asked, 0), pairs.length - 1);
-  const at = pairs.findIndex(pair => pair.options.some(o => recsIsSuggestion(market, o)));
+  const at = pairs.findIndex(pair => pair.options.some(o => (listed ? o === listed : recsIsSuggestion(market, o))));
   return at >= 0 ? at : Math.floor(pairs.length / 2);
 }
 
@@ -749,9 +759,7 @@ function recsWideOpen(block, home, away, view = {}) {
   return { families, family, market: (block.markets || []).find(m => m.market === key) };
 }
 
-// Explore the match on a wide read (D161, option A): families, then the family's markets, then the market. Today's
-// five (spix_leans) read "Spix's pick"; a new market reads "More likely", except its option in Most likely, which
-// reads "Spix's pick" and opens the stepper on its line (owner, 24 Dec).
+// Explore the match on a wide read (D161, option A): families, then the family's markets, then the market.
 function renderWideExplorer(f, view = {}) {
   const block = f.recommendations;
   const opened = recsWideOpen(block, f.home, f.away, view);
@@ -762,22 +770,17 @@ function renderWideExplorer(f, view = {}) {
   const tray = family.markets.length > 1
     ? `<div class="recs-mkts" role="group" aria-label="Markets">${family.markets.map(m => `<button type="button" class="recs-mkt${m.key === open.market ? ' is-on' : ''}" data-recs-tab="${esc(m.key)}" aria-pressed="${m.key === open.market}">${esc(m.choice)}</button>`).join('')}</div>`
     : '';
-  const leans = open.spix_leans === true;
   const listed = recsMostLikelyOption(block, open);
   let body;
   if (!open.options?.length) {
     body = '<p class="recs-note recs-summary"><b>Nothing stands out here.</b> No bookmaker prices this market yet.</p>';
   } else {
-    const suggested = listed || (open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null);
-    const summary = suggested
-      ? `${leans || listed ? "Spix's pick here" : 'More likely'}: ${suggested.label}, ${chanceText(suggested.chance)}.`
-      : 'Nothing stands out here. Every option can still be added.';
     const pairs = RECS_TILE_MARKETS.has(open.market) ? [] : recsStepperPairs(open);
     let shown = open.options;
     let stepper = '';
     let note = recsExplainNote(open.market, null, f.home, f.away);
     if (pairs.length) {
-      const index = recsLineIndex(listed ? { ...open, suggestion: listed } : open, view.line?.[open.market]);
+      const index = recsLineIndex(open, view.line?.[open.market], listed);
       shown = pairs[index]?.options || [];
       if (RECS_HANDICAPS.has(open.market)) note = recsExplainNote(open.market, shown.find(o => o.side === 'home') || null, f.home, f.away);
       stepper = `
@@ -788,12 +791,11 @@ function renderWideExplorer(f, view = {}) {
         </div>`;
     }
     const tiles = shown.map(o => {
-      const spix = listed ? o === listed : leans && recsIsSuggestion(open, o);
-      const pick = spix || recsIsSuggestion(open, o);
+      const mark = recsMark(open, o, listed);
       const width = Math.min(99, Math.max(1, Math.round(Number(o.chance) * 100)));
       return `
-        <div class="recs-tile${pick ? ' is-pick' : ''}">
-          ${pick ? `<span class="recs-pickmark">${spix ? 'Spix\'s pick' : 'More likely'}</span>` : ''}
+        <div class="recs-tile${mark ? ' is-pick' : ''}">
+          ${mark ? `<span class="recs-pickmark">${mark}</span>` : ''}
           <span class="recs-option-label">${esc(o.label)}</span>
           <span class="recs-fig">${recsPrice(o.typical_price)}</span>
           <span class="recs-option-chance">${esc(recsChance(o))}</span>
@@ -801,7 +803,7 @@ function renderWideExplorer(f, view = {}) {
           ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
         </div>`;
     }).join('');
-    body = `<p class="recs-note recs-summary">${esc(summary)}</p>
+    body = `<p class="recs-note recs-summary">${esc(recsSummary(open, listed))}</p>
       ${note ? `<p class="recs-explain">${esc(note)}</p>` : ''}
       <div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid${shown.length > 2 ? ' recs-rows' : ''}">${tiles}</div></div>`;
   }
@@ -817,7 +819,7 @@ function renderWideExplorer(f, view = {}) {
     </section>`;
 }
 
-// "Explore the match": every market, Spix's suggestion marked, Add on any option.
+// "Explore the match": every market, the listed bet or the likelier side marked, Add on any option.
 function renderMarketExplorer(f, view = {}) {
   const block = f.recommendations;
   if (block?.options_list === 'wide.v1') return renderWideExplorer(f, view);
@@ -825,20 +827,17 @@ function renderMarketExplorer(f, view = {}) {
   const open = markets.find(m => m.market === view.open) || markets[0];
   if (!open) return '';
   const added = view.added || (() => false);
+  const listed = recsMostLikelyOption(block, open);
   const tabs = markets.map(m => `<button type="button" class="recs-tab${m === open ? ' is-on' : ''}" data-recs-tab="${esc(m.market)}" aria-pressed="${m === open}">${esc(recsMarketName(m.market))}</button>`).join('');
   let body;
   if (!open.options?.length) {
     body = '<p class="recs-note"><b>Nothing stands out here.</b> No bookmaker prices this market yet.</p>';
   } else {
-    const suggested = open.suggestion ? open.options.find(o => recsIsSuggestion(open, o)) || open.suggestion : null;
-    const summary = suggested
-      ? `Spix's pick here: ${suggested.label}, ${chanceText(suggested.chance)}.`
-      : 'Nothing stands out here. Every option can still be added.';
     let shown = open.options;
     let stepper = '';
     if (!RECS_TILE_MARKETS.has(open.market)) {
       const pairs = recsStepperPairs(open);
-      const index = recsLineIndex(open, view.line?.[open.market]);
+      const index = recsLineIndex(open, view.line?.[open.market], listed);
       shown = pairs[index]?.options || [];
       stepper = `
         <div class="recs-stepper">
@@ -848,17 +847,17 @@ function renderMarketExplorer(f, view = {}) {
         </div>`;
     }
     const tiles = shown.map(o => {
-      const pick = recsIsSuggestion(open, o);
+      const mark = recsMark(open, o, listed);
       return `
-        <div class="recs-tile${pick ? ' is-pick' : ''}">
-          ${pick ? '<span class="recs-pickmark">Spix\'s pick</span>' : ''}
+        <div class="recs-tile${mark ? ' is-pick' : ''}">
+          ${mark ? `<span class="recs-pickmark">${mark}</span>` : ''}
           <span class="recs-option-label">${esc(o.label)}</span>
           <span class="recs-fig">${recsPrice(o.typical_price)}</span>
           <span class="recs-option-chance">${esc(recsChance(o))}</span>
           ${recsAddButton(`opt:${open.market}:${open.options.indexOf(o)}`, o, added(o))}
         </div>`;
     }).join('');
-    body = `<p class="recs-note recs-summary">${esc(summary)}</p><div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid">${tiles}</div></div>`;
+    body = `<p class="recs-note recs-summary">${esc(recsSummary(open, listed))}</p><div class="recs-swipe" data-recs-swipe>${stepper}<div class="recs-grid">${tiles}</div></div>`;
   }
   return `
     <section class="recs-section recs-explore" aria-labelledby="recsExplore">
@@ -3948,7 +3947,7 @@ const appModule = {
     if (!market || RECS_TILE_MARKETS.has(market.market)) return;
     const last = recsStepperPairs(market).length - 1;
     if (last < 0) return; // double chance and the half results have no lines
-    view.line[market.market] = Math.min(Math.max(recsLineIndex(market, view.line[market.market]) + delta, 0), last);
+    view.line[market.market] = Math.min(Math.max(recsLineIndex(market, view.line[market.market], recsMostLikelyOption(f.recommendations, market)) + delta, 0), last);
     this._paintRecommendations(f);
   },
 

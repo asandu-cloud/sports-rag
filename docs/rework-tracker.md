@@ -6619,6 +6619,14 @@ Value picks"). Value keeps its name, and the data still calls the list `most_lik
 landing-page preview keep the old name. Display only. app.js `picks-20261227b`, fixtures-tab.js `picks-20261227a`,
 home-wins.js `wins-20261227a`, the research files `research-20261227a`. 32 JS files pass.
 
+**D164 — "Spix's pick" in Explore the match only on the bets listed at the top (27 Dec; owner: "lets go with your
+recommendation"; frontend, D-number from the orchestrator).** A market's suggestion used to read "Spix's pick" for
+today's five markets even when the list above did not hold it, so one match page could show five picks for a list of
+three. Now only a bet under Spix's picks carries the mark, in any market, and its market opens on that bet's line;
+every other suggestion reads "More likely". The board's "N suggestions" counts the listed picks and value picks. This
+replaces the 23 and 24 Dec rules (D161). Display only: the data is untouched (`spix_leans` is no longer read). app.js
+`picks-20261227c`. 32 JS files pass.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in
