@@ -6556,6 +6556,13 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   saved hashes hold a clock time), so it fails on a Mac set to Bucharest; the frontend's to fix. With
   `TZ=Europe/Paris` all 32 JS files pass. The Fixtures tab's "why" line (`fxWhy`) has no wording for the new markets;
   also the frontend's.
+- 27 Dec, frontend: both findings above fixed. `test_new_markets_display_web.js` pins its own time zone (checked on
+  Bucharest, Paris, UTC and New York). The Fixtures tab's "why" line now words the 14 new markets, e.g. "Palace had 1
+  corner", "Chelsea won the second half 2–1", "5 cards on Spix's count"; a total of 1 reads "1 goal". Double chance,
+  team goals and the corners markets show it now. **Half-time and cards lines stay empty until the match route sends
+  two fields:** `half_time: {home, away}` and `cards: {home, away}` (Spix's count), the facts the picks were graded on;
+  the frontend does not recount them, because the panel's events leave out reds cancelled by VAR. For the backend.
+  fixtures-tab.js `why-20261227a`. 32 JS files pass; Python 4,044 passed, 5 skipped.
 
 ### D162: Most likely only with Priced like this (owner, 26 Dec 2026)
 

@@ -2,6 +2,8 @@
 // real sample block (Everton v Chelsea, 17 Oct) and the cards sample (Fulham v Brentford, 12 Dec). No browser,
 // network or database.
 const assert = require('node:assert/strict');
+// The saved hashes hold a clock time ("Prices as of"), taken in Paris; the page shows the reader's own.
+process.env.TZ = 'Europe/Paris';
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
