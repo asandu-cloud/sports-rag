@@ -6605,6 +6605,11 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
 - 27 Dec, fixed before the switch: the Fixtures tab's tally, the Research Area and the Research Assistant built their
   cards without the Priced like this check, so with the switch on they would have shown no Most likely (it fails
   closed). All three now use the match page's (`match_reads.priced_check`). Nothing changes while the switch is off.
+- 27 Dec, frontend: an empty list says why (owner approved the words on 27 Dec, mockup
+  https://claude.ai/artifact/9DSbiqtPEK99H84UVne7n3). With `most_likely_gap` on a priced match, the match page's section
+  and the board card each carry their own sentence for `not_domestic`, `no_priced_rows` and `unavailable`; Value and
+  "Explore the match" stay. Without the key nothing changes, so it is safe with the switch off. app.js
+  `picks-20261227a`. 32 JS files pass.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

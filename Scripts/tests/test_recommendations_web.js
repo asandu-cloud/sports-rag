@@ -137,6 +137,32 @@ assert.match(unpriced, /The bookmakers haven't priced this match yet, so there a
 assert.doesNotMatch(unpriced, />Value</);
 assert.doesNotMatch(unpriced, /data-recs-add=/);
 
+// D162: a priced match whose list is empty because of Priced like this says why, on the match page and the card; the
+// Value section and the explorer stay. Without the key (or with one we do not know) nothing extra is said.
+const gapFixture = gap => ({ ...fixture, recommendations: { ...block, most_likely: [], most_likely_gap: gap } });
+const GAP_WORDS = {
+  not_domestic: ["There are no Spix's picks in the European cups. Each one is checked against past matches at a similar price, and Spix only has those for the domestic leagues. You can still explore every market below.",
+    "No Spix's picks in the European cups. You can still explore every market."],
+  no_priced_rows: ["No Spix's picks on this match. None of the likely bets has enough past matches at a similar price to check it against. You can still explore every market below.",
+    'No pick here: too few past matches at a similar price. You can still explore every market.'],
+  unavailable: ["Spix can't check its picks right now, so none are shown. Please look again later. You can still explore every market below.",
+    "Spix can't check its picks right now. Please look again later."],
+};
+for (const [gap, [onPage, onCard]] of Object.entries(GAP_WORDS)) {
+  const html = h.renderRecommendations(gapFixture(gap));
+  assert.ok(text(html).includes(onPage), gap);
+  assert.match(html, />Value</);
+  assert.doesNotMatch(html, /recs-strip/);
+  const card = text(h.renderRecsBoardCard(gapFixture(gap), '', ''));
+  assert.ok(card.includes(onCard), gap);
+  assert.match(card, /Explore the match/);
+  assert.doesNotMatch(card, /Nothing stands out here/);
+}
+for (const gap of [undefined, 'something_new', 'constructor']) {
+  assert.match(text(h.renderRecsBoardCard(gapFixture(gap), '', '')), /Nothing stands out here\. Every option can still be added\./);
+  assert.doesNotMatch(h.renderRecommendations(gapFixture(gap)), /recs-gap|undefined/);
+}
+
 // Added state comes from the caller.
 const added = h.renderRecommendations(fixture, { added: leg => leg.label === 'Lille +1.5' });
 assert.equal(count(added, 'recs-add added'), 1);

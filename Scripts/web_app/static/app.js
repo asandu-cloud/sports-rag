@@ -671,6 +671,19 @@ function renderPreviewNote(f, mode = 'evidence') {
   return `<p class="preview-note"><b>Preview.</b> ${esc(f.home)} v ${esc(f.away)} was played on ${about.played}. It is shown here as a sample match so ${about.shows} can be seen while no club matches are on. It is not a real fixture today.</p>`;
 }
 
+// Why a priced match's list is empty (D162, the block's most_likely_gap): the match page's words, then the card's.
+const RECS_GAPS = {
+  not_domestic: ["There are no Spix's picks in the European cups. Each one is checked against past matches at a similar price, and Spix only has those for the domestic leagues. You can still explore every market below.",
+    "No Spix's picks in the European cups. You can still explore every market."],
+  no_priced_rows: ["No Spix's picks on this match. None of the likely bets has enough past matches at a similar price to check it against. You can still explore every market below.",
+    'No pick here: too few past matches at a similar price. You can still explore every market.'],
+  unavailable: ["Spix can't check its picks right now, so none are shown. Please look again later. You can still explore every market below.",
+    "Spix can't check its picks right now. Please look again later."],
+};
+function recsGap(block) {
+  return !block?.most_likely?.length && Object.hasOwn(RECS_GAPS, block?.most_likely_gap) ? RECS_GAPS[block.most_likely_gap] : null;
+}
+
 // Most likely and Value: the top of the match page.
 function renderRecommendations(f, view = {}) {
   const block = f.recommendations;
@@ -691,13 +704,14 @@ function renderRecommendations(f, view = {}) {
       <div class="recs-card-foot"><span class="recs-fig">${recsPrice(o.typical_price)}</span>${recsAddButton(`ml:${i}`, o, added(o))}</div>
     </article>`;
   }).join('');
+  const gap = recsGap(block);
   const mostLikely = `
     <section class="recs-section" aria-labelledby="recsMostLikely">
       <div class="recs-head">
         <h2 class="recs-title" id="recsMostLikely">Most likely</h2>
         ${clock ? `<span class="recs-asof">Prices as of ${clock}</span>` : ''}
       </div>
-      ${priced
+      ${priced && gap ? `<p class="recs-note recs-gap">${esc(gap[0])}</p>` : priced
         ? `${(block.most_likely || []).some(o => recsPricedEvidence(block, o)) ? renderPricedLegend() : ''}<div class="recs-strip">${cards}</div>`
         : '<p class="recs-note">The bookmakers haven\'t priced this match yet, so there are no suggestions. They usually appear a day or two before kick-off.</p>'}
     </section>`;
@@ -967,7 +981,7 @@ function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
       <p class="recs-board-chance"><span><b>${esc(recsChance(first))}</b></span>${odds}</p>`;
   } else if (recsPriced(block)) {
     top = `<div class="recs-board-topline"><span class="recs-label">Explore the match</span>${time}</div>
-      <p class="recs-note">Nothing stands out here. Every option can still be added.</p>`;
+      <p class="recs-note">${esc(recsGap(block)?.[1] || 'Nothing stands out here. Every option can still be added.')}</p>`;
   } else {
     top = `<div class="recs-board-topline"><span class="recs-label">Not priced yet</span>${time}</div>
       <p class="recs-note">Suggestions come once the bookmakers price this match.</p>`;
