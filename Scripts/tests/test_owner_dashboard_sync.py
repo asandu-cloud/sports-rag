@@ -274,6 +274,59 @@ def test_new_market_picks_grade_or_wait():
     assert report.MARKETS["h1_goals"] == "Goals in the first half"
 
 
+def add_events(path, api_id, events, home=(1, 41), away=(2, 42)):
+    """Events as API-Football gives them, and both teams with their API ids."""
+    with sqlite3.connect(path) as db:
+        for team_id, api_team in (home, away):
+            db.execute("INSERT OR IGNORE INTO teams (id, api_football_id, name, created_at, updated_at) "
+                       "VALUES (?, ?, ?, '2026-11-01', '2026-11-01')", (team_id, api_team, f"Team {team_id}"))
+        fixture_id = db.execute("SELECT id FROM fixtures WHERE api_football_id = ?", (api_id,)).fetchone()[0]
+    from sqlalchemy.orm import Session
+    from Scripts.data_platform.models import FixtureEvent
+    with Session(create_engine(f"sqlite:///{path}")) as session:
+        for index, event in enumerate(events):
+            session.add(FixtureEvent(fixture_id=fixture_id, event_index=index,
+                                     raw_json=event, fetched_at=NOW))
+        session.commit()
+
+
+def event(minute, kind, detail, team, player):
+    return {"time": {"elapsed": minute, "extra": None}, "type": kind, "detail": detail, "team": {"id": team},
+            "player": {"id": player}, "assist": {"id": None}}
+
+
+def test_cards_half_and_team_corner_picks_grade_once_the_events_are_stored(platform, conn):
+    """27 Dec: the half-time score and the cards come from the match's events."""
+    add_fixture(platform, 310, "2026-11-03 20:00:00.000000", home_goals=2, away_goals=0)
+    add_team_stats(platform, 310, is_home=True, corners=6)
+    add_team_stats(platform, 310, is_home=False, corners=4)
+    for position, pick in enumerate([("cards", "over", 2.5), ("h1_goals", "under", 0.5), ("home_corners", "over", 6.5),
+                                     ("home_cards", "over", 1.0)]):
+        log_pick(conn, 310, *pick, position)
+    sync.grade(conn, platform, now=NOW, gate=nullcontext)
+    assert outcomes(conn, 310) == {("cards", "over", 2.5): (None, "cards not in yet"),
+                                   ("h1_goals", "under", 0.5): (None, "half-time score not in yet"),
+                                   ("home_corners", "over", 6.5): ("miss", None),
+                                   ("home_cards", "over", 1.0): (None, "cards not in yet")}
+    add_events(platform, 310, [event(20, "Card", "Yellow Card", 41, 1), event(30, "Goal", "Normal Goal", 41, 2),
+                               event(60, "Card", "Red Card", 42, 3), event(70, "Goal", "Normal Goal", 41, 2)])
+    assert sync.grade(conn, platform, now=NOW, gate=nullcontext)["graded"] == 3
+    assert outcomes(conn, 310) == {("cards", "over", 2.5): ("hit", None), ("h1_goals", "under", 0.5): ("miss", None),
+                                   ("home_corners", "over", 6.5): ("miss", None),
+                                   ("home_cards", "over", 1.0): ("push", None)}
+
+
+def test_an_older_dashboard_file_gains_the_new_columns(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE matches (fixture_api_id TEXT PRIMARY KEY, status TEXT)")
+        db.execute("INSERT INTO matches VALUES ('1', 'FT')")
+    for _ in range(2):
+        row = store.connect(path).execute("SELECT * FROM matches").fetchone()
+        assert (row["status"], row["ht_home"], row["ht_away"], row["cards_home"], row["cards_away"]) == (
+            "FT", None, None, None, None)
+
+
 # ---- Most likely only with Priced like this (D162) -------------------------------------------------------------------
 
 def switched(read, **switches):

@@ -85,7 +85,8 @@ def _load_read(event_id):
         if exc.status_code in (404, 410):
             return None
         raise
-    return build_match_read_card(read), (read.get("data") or {}).get("canonical_results")
+    return (build_match_read_card(read, priced_check=match_reads.priced_check),
+            (read.get("data") or {}).get("canonical_results"))
 
 
 def _get_upcoming_service():

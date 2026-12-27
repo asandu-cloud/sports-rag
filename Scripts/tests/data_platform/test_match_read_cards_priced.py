@@ -53,3 +53,29 @@ def test_the_websites_card_uses_the_priced_service(monkeypatch):
     card = match_reads._card_from_read(read(with_switches(all_markets_results(), SPIX_MOST_LIKELY_PRICED="on")))
     assert card["recommendations"]["most_likely"] == []
     assert card["recommendations"]["most_likely_gap"] == "not_domestic"
+
+
+def test_every_page_that_builds_a_card_hands_it_the_priced_check(monkeypatch):
+    """The Fixtures tab's tally, the Research Area and the Research Assistant show the match page's Most likely."""
+    from datetime import datetime, timezone
+
+    from web_app.routers import fixtures_tab, match_reads, research, research_assistant
+
+    monkeypatch.setenv("SPIX_RECOMMENDATIONS", "on")
+    monkeypatch.setenv("SPIX_PICK_EVIDENCE", "off")
+
+    class Service:
+        def check_for(self, fixture, *, now):
+            return lambda option, options: option["market"] != "goals"
+
+    kept = read(with_switches(all_markets_results(), SPIX_MOST_LIKELY_PRICED="on"))
+    monkeypatch.setattr(match_reads, "_get_priced_pick_evidence", lambda: Service())
+    monkeypatch.setattr(match_reads, "_actionable_reads", lambda event_id: (None, kept, None))
+    monkeypatch.setattr(match_reads, "_current_reads", lambda reads, now: [])
+    monkeypatch.setattr(match_reads, "_shown_at_kickoff", lambda reads, now: [(kept, None)])
+    page = match_reads._card_from_read(kept)["recommendations"]["most_likely"]
+    assert page
+    _, shown = fixtures_tab._read_states([kept], datetime(2026, 11, 21, 18, tzinfo=timezone.utc))
+    assert shown["1557465"] == page[:3]
+    assert research._load_read("1557465")[0]["recommendations"]["most_likely"] == page
+    assert research_assistant.next_read("1557465")[0]["recommendations"]["most_likely"] == page

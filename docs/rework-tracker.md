@@ -6542,6 +6542,21 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   priced only from 6 Oct; +1.5 works, lines like +3.5 or +6.5 rarely repeat. Of the 19 without rows, 15 had 1 of the
   3 rows, 4 none. Fills in by itself week by week. Nothing changed; no requests.
 
+- 27 Dec, backend (owner: "some like cards, goals in a half, are not being tracked"): cards and half-time picks now
+  settle everywhere. **Cause:** those markets are graded on the match's cards and half-time score, which come from its
+  events. The Fixtures tab and the Research Area's played-match report handed the grader only the score and corners, so
+  the picks waited for ever, and one waiting pick hid the match's whole tally. The owner dashboard left every new
+  market that needs them waiting on purpose. The home page's reel and tracked bets already had both. **Fix:** one
+  helper (`market_results.half_time_and_cards`) reads both from the stored events, or from the live answer before the
+  refresh; the dashboard file gains four columns by itself. A match whose events do not add up to its score still
+  waits. On the server all 79 finished matches of 19-22 Dec have both, so past picks settle after the release with no
+  backfill, API request, migration or `.env` line. To go live: a release, a website restart and an owner dashboard
+  restart. Python 4,044 passed, 5 skipped; golden no changes across 54 fixtures.
+- 27 Dec, found on the way: `test_new_markets_display_web.js` passes only with the clock in the Paris time zone (its
+  saved hashes hold a clock time), so it fails on a Mac set to Bucharest; the frontend's to fix. With
+  `TZ=Europe/Paris` all 32 JS files pass. The Fixtures tab's "why" line (`fxWhy`) has no wording for the new markets;
+  also the frontend's.
+
 ### D162: Most likely only with Priced like this (owner, 26 Dec 2026)
 
 "lets keep gathering and saving data for each market that we are currently using, but do not recommend picks that
@@ -6576,6 +6591,9 @@ Design `docs/superpowers/specs/2026-12-26-most-likely-priced-only-design.md` (ow
   Most likely can change after a daily refresh, as a bet gains or loses rows. Only matches dated before kickoff day
   count, so after the kickoff-day refresh it holds (unless the match kicks off before that refresh finishes). The
   design said the list "stays put"; fixed there.
+- 27 Dec, fixed before the switch: the Fixtures tab's tally, the Research Area and the Research Assistant built their
+  cards without the Priced like this check, so with the switch on they would have shown no Most likely (it fails
+  closed). All three now use the match page's (`match_reads.priced_check`). Nothing changes while the switch is off.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

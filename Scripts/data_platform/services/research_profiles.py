@@ -20,6 +20,7 @@ except ModuleNotFoundError:  # python -m Scripts.data_platform from the repo roo
     from Scripts.referee_names import _dedup_referee_names, _normalize_ref_name
 from ..repositories.research import COMPETITION_PHASE, ResearchRepository
 from . import home_wins
+from .market_results import stored_half_time_and_cards
 from .refresh_coordination import RefreshBusy
 from ..research_stats import COUNT_NULL_POLICY, MIN_RANKED_PEERS, RANK_BUILD_PREFIX, normalize_research_row
 
@@ -417,10 +418,11 @@ OUTCOMES = {"hit": "won", "half_hit": "half_won", "push": "push", "half_miss": "
 PICK_KEYS = ("label", "market", "side", "line", "chance")
 
 
-def before_kickoff(row, shown):
+def before_kickoff(row, shown, events=None):
     """What Spix showed before kickoff for one of a team's finished matches (D122), or None when no read was kept.
     Each pick is graded as the home page's reel grades it (``home_wins.grade``: full time only, quarter lines in
-    halves); its outcome stays None while it waits, as after extra time or with a team's corners unknown."""
+    halves); its outcome stays None while it waits, as after extra time or with a team's corners unknown.
+    ``events``: the half-time score and the cards from the match's events."""
     if not shown:
         return None
     filled = row.get("_zero_filled_counts") or {}
@@ -428,7 +430,8 @@ def before_kickoff(row, shown):
                    for side, key in (("subject", "corners"), ("opponent", "opponent_corners")))
     home = row["team_id"] == row["home_team_id"]
     facts = {"status": row.get("status"), "home_goals": row.get("home_goals"), "away_goals": row.get("away_goals"),
-             "corners_home": own if home else theirs, "corners_away": theirs if home else own}
+             "corners_home": own if home else theirs, "corners_away": theirs if home else own,
+             **(events or {})}
     graded = lambda picks: [{**{key: pick.get(key) for key in PICK_KEYS},
                              "outcome": OUTCOMES.get(home_wins.grade(pick, facts))} for pick in picks or ()]
     return {"read_at": shown.get("read_at"), "most_likely": graded(shown.get("most_likely")),
@@ -598,8 +601,11 @@ class ResearchProfileService:
             result["match_log"] = [self._match(kind, row, teams, full=True) for row in rows]
             shown = self._kickoff_shown(rows) if kind == "team" and self.kickoff_picks else None
             if shown is not None:
+                kept = [row["fixture_id"] for row in rows if shown.get(str(row.get("api_football_id")))]
+                events = stored_half_time_and_cards(session, kept)
                 for match, row in zip(result["match_log"], rows):
-                    match["spix_before_kickoff"] = before_kickoff(row, shown.get(str(row.get("api_football_id"))))
+                    match["spix_before_kickoff"] = before_kickoff(row, shown.get(str(row.get("api_football_id"))),
+                                                                  events.get(row["fixture_id"]))
         if include_context:
             result["available_scopes"] = []
             for item in self.repo.available_scopes(session, kind, key, subject.get("aliases", ()),

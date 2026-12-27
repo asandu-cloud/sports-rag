@@ -223,40 +223,29 @@ def stored_facts(event_ids: Iterable[str], *, session_factory=None, gate=None) -
     from sqlalchemy import select
 
     from ..db import get_sessionmaker
-    from ..models import Fixture, FixtureEvent, FixtureTeamStats, Team
-    from .market_results import from_events
+    from ..models import Fixture, FixtureTeamStats
+    from .market_results import stored_half_time_and_cards
     from .refresh_coordination import data_access
     ids = sorted({int(i) for i in map(provider_id, event_ids) if i})
     if not ids:
         return {}
     found: Dict[str, dict] = {}
     with (gate or data_access)(), (session_factory or get_sessionmaker())() as session:
-        internal, teams, events = {}, {}, {}
+        internal = {}
         for row in session.execute(select(Fixture.id, Fixture.api_football_id, Fixture.status, Fixture.home_goals,
-                                          Fixture.away_goals, Fixture.home_team_id, Fixture.away_team_id)
+                                          Fixture.away_goals)
                                    .where(Fixture.api_football_id.in_(ids))):
             found[str(row.api_football_id)] = {"status": row.status, "home_goals": row.home_goals,
                                                "away_goals": row.away_goals, "corners_home": None,
                                                "corners_away": None}
-            internal[row.id] = (str(row.api_football_id), row.home_team_id, row.away_team_id)
+            internal[row.id] = str(row.api_football_id)
         if internal:
             for row in session.execute(select(FixtureTeamStats.fixture_id, FixtureTeamStats.is_home,
                                               FixtureTeamStats.corners)
                                        .where(FixtureTeamStats.fixture_id.in_(list(internal)))):
-                found[internal[row.fixture_id][0]]["corners_home" if row.is_home else "corners_away"] = row.corners
-            team_ids = {t for _, home, away in internal.values() for t in (home, away)}
-            teams = dict(session.execute(select(Team.id, Team.api_football_id).where(Team.id.in_(list(team_ids)))).all())
-            for row in session.execute(select(FixtureEvent.fixture_id, FixtureEvent.raw_json)
-                                       .where(FixtureEvent.fixture_id.in_(list(internal)))
-                                       .order_by(FixtureEvent.fixture_id, FixtureEvent.event_index)):
-                events.setdefault(row.fixture_id, []).append(row.raw_json or {})
-    for fixture_id, (api_id, home, away) in internal.items():
-        facts = found[api_id]
-        if facts["home_goals"] is None or facts["away_goals"] is None or not events.get(fixture_id):
-            continue
-        extra = from_events(events[fixture_id], home=teams.get(home), away=teams.get(away),
-                            home_goals=facts["home_goals"], away_goals=facts["away_goals"])
-        facts.update({key: extra[key] for key in ("ht", "cards") if key in extra})
+                found[internal[row.fixture_id]]["corners_home" if row.is_home else "corners_away"] = row.corners
+            for fixture_id, extra in stored_half_time_and_cards(session, internal).items():
+                found[internal[fixture_id]].update({key: value for key, value in extra.items() if value is not None})
     return found
 
 

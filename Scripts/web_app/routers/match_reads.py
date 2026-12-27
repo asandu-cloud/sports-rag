@@ -119,6 +119,11 @@ def _get_priced_pick_evidence():
     return _PRICED_PICK_EVIDENCE
 
 
+def priced_check(fixture):
+    """The Priced like this check every page's cards use (D162), so they all show the match page's Most likely."""
+    return _get_priced_pick_evidence().check_for(fixture, now=_utc_now())
+
+
 def _get_pick_evidence():
     """One pick-evidence service per website process (D82), so the history is loaded once an hour."""
     global _PICK_EVIDENCE
@@ -262,8 +267,7 @@ def _card_from_read(read: Mapping[str, Any]) -> Dict[str, Any]:
 
     try:
         # Most likely keeps only bets Priced like this can back on a read that recorded the switch (D162)
-        card = build_match_read_card(
-            read, priced_check=lambda fixture: _get_priced_pick_evidence().check_for(fixture, now=_utc_now()))
+        card = build_match_read_card(read, priced_check=priced_check)
     except MatchReadCardError as exc:
         raise ValueError(f"Stored Match Read {read.get('id')} is not deliverable: {exc}") from exc
     card["update"] = _update_metadata(read)

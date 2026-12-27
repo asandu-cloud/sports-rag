@@ -286,6 +286,7 @@ def report_page(conn, *, kind: str = "most_likely", market: Optional[str] = None
 RESULTS = {"hit": ("Hit", "hit"), "half_hit": ("Half hit", "hit"), "miss": ("Miss", "miss"),
            "half_miss": ("Half miss", "miss"), "push": ("Push", "void"), "void": ("Void", "void")}
 WAITING = {"corners not in yet": "waiting for the corners", "score not in yet": "waiting for the score",
+           "cards not in yet": "waiting for the cards", "half-time score not in yet": "waiting for the half-time score",
            "not final": "waiting for the final result"}
 COUNTS = {"goals": ("goal", "goals"), "corners": ("corner", "corners"), "cards": ("card", "cards"),
           "sot": ("shot on target", "shots on target")}
