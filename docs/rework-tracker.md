@@ -6563,6 +6563,10 @@ point written first (D159): main a396c95, release fe89520 (`prod-2026-12-17-0100
   two fields:** `half_time: {home, away}` and `cards: {home, away}` (Spix's count), the facts the picks were graded on;
   the frontend does not recount them, because the panel's events leave out reds cancelled by VAR. For the backend.
   fixtures-tab.js `why-20261227a`. 32 JS files pass; Python 4,044 passed, 5 skipped.
+- 27 Dec, backend: `/api/fixtures-tab/match/{event_id}` now sends `half_time` and `cards`, the same facts its picks are
+  graded on. Each is null until the match is finished, or when its events do not give it, so the frontend's half-time
+  and cards lines fill in. Goes live with the same release. Python 4,045 passed, 5 skipped; golden no changes; 32 JS
+  files pass.
 
 ### D162: Most likely only with Priced like this (owner, 26 Dec 2026)
 
