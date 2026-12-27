@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 58cad6b, tag `prod-2026-12-27-0108` (27 Dec 03:08 EET). Way back: 49998ec,
-  tag `prod-2026-12-24-1621`.
+- **Latest release:** 68a37b9, tag `prod-2026-12-27-1054` (27 Dec 12:53 EET; D162–D165 display). Way back: 58cad6b,
+  tag `prod-2026-12-27-0108`.
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -59,7 +59,7 @@ in the tracker before touching an older piece of work.
   - D162 (owner, 26 Dec): `SPIX_MOST_LIKELY_PRICED=on` keeps Most likely to bets Priced like this can back, no Most
     likely in the European cups. Merged and released, off. **Keep it off** until the frontend's empty-list wording
     (merged) is released.
-  - Frontend, approved by the owner 27 Dec, merged 27 Dec (d09bfaf), not released: D162's empty-list wording, D163
+  - Frontend, approved by the owner 27 Dec, released 27 Dec 12:53 EET at 68a37b9: D162's empty-list wording, D163
     "Most likely" renamed "Spix's picks" in what members see (the data key stays `most_likely`), D164 only the listed
     bets marked "Spix's pick" in Explore (the board counts those), D165 the Matchday redesign (checkpoint eee93be).
     Once released, `SPIX_MOST_LIKELY_PRICED=on` may go on with the owner's OK.
