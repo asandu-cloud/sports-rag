@@ -111,7 +111,7 @@ const sectionOf = (html, label) => html.match(new RegExp(`<section class="pr-car
   // research.js routes #research/played/teams/<id>/<scope>/<fixture_id>/<market> to the report, drawn in the match view.
   const research = fs.readFileSync(path.join(__dirname, '../web_app/static/research/research.js'), 'utf8');
   assert.match(research, /if \(parts\[0\] === 'played' && parts\[1\]\) return showPlayed\(/);
-  assert.match(research, /import \{playedReport, glanceCard, glanceSheet\} from '\.\/played\.js\?v=research-20261228d'/);
+  assert.match(research, /import \{playedReport\} from '\.\/played\.js\?v=research-20261229a'/);
   assert.match(research, /\[data-played\]/);
   assert.match(research, /\[data-played-market\]/);
   assert.match(research, /strip\.scrollLeft = pill\.offsetLeft - \(strip\.clientWidth - pill\.offsetWidth\) \/ 2/, 'a phone shows the open match in the strip');
@@ -153,15 +153,9 @@ const sectionOf = (html, label) => html.match(new RegExp(`<section class="pr-car
   assert.match(p.glanceSheet(como, 0, 'corners'), /data-glance-step="-1" aria-label="Earlier match" disabled/);
   assert.equal((p.glanceSheet(como, 8, 'corners').match(/class="gs-tile"/g) || []).length, 1, 'no Spix tile without the field');
 
-  // research.js: the team page's glance opens; pointing shows the card; a click opens the report on a screen that can
-  // hover, else the sheet; the profile already loaded serves the report without a second fetch.
-  assert.match(research, /glance\(name, rows, m, \{open: true\}\)/);
-  assert.match(research, /function wireGlance\(/);
-  assert.match(research, /matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)\.matches/);
-  assert.match(research, /openSheet\(square, glanceSheet\(state\.profile, Number\(square\.dataset\.glance\), state\.teamMarket\)\)/);
-  assert.match(research, /if \(!cache\.has\(url\)\) cache\.set\(url, Promise\.resolve\(state\.profile\)\)/);
-  assert.match(css, /\.profile \.strip button\{/);
-  assert.match(css, /\.profile \.strip button\.col::after\{/);
+  // The team page's tapped match opens the report (D168); the glance squares and their sheet are no longer placed.
+  assert.match(research, /report: id => \{[^\n]*navigate\(playedRoute\('teams', state\.id, m\.scope, id, state\.teamMarket\)\)/);
+  assert.doesNotMatch(research, /glanceCard|glanceSheet|wireGlance|gtip|nextSheet/);
 
   console.log('test_research_played_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });

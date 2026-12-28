@@ -6636,6 +6636,24 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+### D168
+
+**D168 — Research Area: the team and referee pages (29 Dec; owner approved the mockup: "looks good. go ahead"; frontend).**
+Spec and progress `docs/superpowers/specs/2026-12-29-research-team-referee-design.md`; the data is D169's.
+Task 1, the team page: the next three matches with Spix's picks, one bet at a time on a dragged line (goals, both score,
+win, corners, cards, on target; the match, the team or the opponent), Spix's chance and price for the line, the next
+opponent on the same bet, two bets together, season so far; squad leaders and expected goals fold at the bottom. League
+ranks, the lead sentence, the glance squares and the phone's next-match bar are gone from it; a tapped match still opens
+its report (D121). It covers every competition of the season. Lines stop at what has happened. `line.js` holds the line
+for this page and the player's. Card lines carry no Add unless the read lists cards as a market (D61). The old page's
+pure helpers in insight.js, played.js and upcoming.js stay for now, unused.
+Task 2, the referee page: the next match with Spix's card lines, one bet at a time on a chart of the cards shown (cards,
+home team, away team, red card, fouls; last 5, 10 or 20 over this season and last; by competition), the players booked
+most often in the next match, the two teams' cards, and season by season. Ranks are gone from it. Both pages checked on
+real data of 7 Dec with the backend's D169 (ee6016c): desktop, phone, dark, drag, Add, the match report, an older season.
+Without D169 the team page shows what Spix expects in place of its picks, and the booked list and opponent's fouls hide.
+Display only. Research files `research-20261229a`. 34 JS files pass.
+
 ### D166
 
 **D166 — Research Area redesign: the next bet first (28 Dec; owner approved the mockup: "looks good, lets implement
