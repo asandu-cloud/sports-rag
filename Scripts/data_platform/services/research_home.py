@@ -4,8 +4,11 @@ Read-only and built from the canonical database. Season figures follow the
 profile rules (finished, comparable-round matches; played player count nulls
 are zero; team statistics need both sides observed). Referee card rates reuse
 the ranked peer stats, so the landing page and profiles always agree.
+The last-10 counts (D167, ``research_runs``) are read inside the refresh gate
+and stay null while the refresh writes.
 """
 from collections import defaultdict
+from contextlib import nullcontext
 from datetime import timedelta
 import time
 
@@ -17,11 +20,17 @@ from ..models import (Competition, Fixture, FixturePlayerStats, Player, Research
                       ResearchProfileBuild, ResearchRefereeAlias, Season, Team)
 from ..repositories.research import FINISHED, ResearchRepository, comparable_rounds
 from ..research_stats import MIN_RANKED_PEERS, RANK_BUILD_PREFIX, normalize_research_row
+from . import research_runs
+from .refresh_coordination import RefreshBusy
+from .research_match import card_total
 from .research_profiles import REFEREE_MATCHES, add_known, iso, utcnow
+from .research_upcoming import kickoff_utc
 
 TOP_FIVE = ("EPL", "LaLiga", "SerieA", "Bundesliga", "Ligue1")
 EUROPE = ("UCL", "UEL", "UECL")
-LEAGUE_GROUPS = {"top5": ("Top five leagues", TOP_FIVE), "europe": ("European cups", EUROPE)}
+LEAGUE_GROUPS = {"top5": ("Top five leagues", TOP_FIVE),
+                 "top": ("Top five leagues and Champions League", TOP_FIVE + ("UCL",)),
+                 "europe": ("European cups", EUROPE)}
 UPCOMING = ("NS", "TBD")
 WEEKEND_DAYS = 7
 WEEKEND_LIMIT = 12
@@ -29,6 +38,8 @@ LEADER_LIMIT = 10
 TEAM_MIN_MATCHES = 3
 REFEREE_MIN_RANKED = 10
 CACHE_SECONDS = 600
+BUSY_CACHE_SECONDS = 60  # a page without its last-10 counts is kept only this long
+REFEREE_LAST = 10
 
 PLAYER_LEADERS = {
     "goals": ("Goals", lambda p: func.coalesce(p.goals, 0)),
@@ -118,10 +129,11 @@ def team_leader_rows(rows, limit=LEADER_LIMIT):
 class ResearchHomeService:
     _cache = {}
 
-    def __init__(self, repo=None, clock=utcnow, cache_seconds=CACHE_SECONDS):
+    def __init__(self, repo=None, clock=utcnow, cache_seconds=CACHE_SECONDS, gate=nullcontext):
         self.repo = repo or ResearchRepository()
         self.clock = clock
         self.cache_seconds = cache_seconds
+        self.gate = gate  # the last-10 counts' refresh gate (D167)
 
     def home(self, kind, *, league=None):
         if kind not in ("players", "teams", "referees"):
@@ -129,14 +141,62 @@ class ResearchHomeService:
         now = self.clock()
         key = (kind, league or "top5", now.strftime("%Y-%m-%d %H"))
         cached = self._cache.get(key) if self.cache_seconds else None
-        if cached and time.monotonic() - cached[0] < self.cache_seconds:
+        if cached and time.monotonic() < cached[0]:
             return cached[1]
         with self.repo.session_factory() as session:
             scope = resolve_league(session, league)
             result = self._build(session, kind, scope, now)
+        seconds = self.cache_seconds
+        try:
+            with self.gate(), self.repo.session_factory() as session:
+                self._add_last_10(session, kind, scope, now, result)
+        except RefreshBusy:
+            seconds = min(seconds, BUSY_CACHE_SECONDS)
         if self.cache_seconds:
-            self._cache[key] = (time.monotonic(), result)
+            self._cache[key] = (time.monotonic() + seconds, result)
         return result
+
+    # ----- the last 10 matches (D167) -----
+    def _add_last_10(self, session, kind, scope, now, result):
+        """Fill ``runs`` and each upcoming match's last-10 counts."""
+        weekend = result["weekend"]["fixtures"]
+        if kind == "referees":
+            raw_names = self.repo.referees_by_event(session, [int(f["event_id"]) for f in weekend])
+            for f in weekend:
+                f["referee"] = {**f["referee"], "last": self._referee_last(
+                    session, f["referee"]["referee_key"], raw_names[int(f["event_id"])], now)}
+            return
+        comps = self._competitions(session, scope["codes"])
+        scheduled = self.repo.scheduled(session, list(comps), start=now, end=now + timedelta(days=WEEKEND_DAYS))
+        upcoming = research_runs.next_matches(scheduled)
+        year = max((f["season_year"] for f in scheduled), default=None)
+        if kind == "players":
+            pool = self._player_pool(session, upcoming, now, year) if upcoming else []
+            checks, shown = research_runs.PLAYER_RUNS, research_runs.on_target_by_team(pool)
+        else:
+            rows = self.repo.season_team_rows(session, upcoming, year=year) if upcoming else []
+            pool = research_runs.team_pool(rows, upcoming, year=year)
+            checks, shown = research_runs.TEAM_RUNS, {s["id"]: research_runs.over_2_5(s) for s in pool}
+        for f in weekend:
+            for side in ("home", "away"):
+                f[side]["on_target" if kind == "players" else "over_2_5"] = shown.get(f[side]["id"])
+        result["runs"] = {kind: research_runs.runs(pool, checks, upcoming)}
+
+    def _player_pool(self, session, upcoming, now, year):
+        matches = self.repo.club_matches(session, upcoming, year=year)
+        since = research_runs.active_since(matches, upcoming, now)
+        if not since:
+            return []
+        recent = [m["id"] for m in matches if kickoff_utc(m) >= min(since.values())]
+        ids = self.repo.players_in(session, recent, upcoming)
+        rows = self.repo.season_player_rows(session, ids, year=year)
+        return research_runs.player_pool(rows, since, upcoming, year=year, photo=photo)
+
+    def _referee_last(self, session, key, raw, now):
+        """The named referee's last 10 card totals, oldest first."""
+        names = {raw} | ({r["raw_name"] for r in self.repo.alias_rows(session, keys=[key])} if key else set())
+        totals = [card_total(r) for r in self.repo.referee_recent(session, names, before=now, limit=REFEREE_LAST)]
+        return [t for t in totals if t is not None]
 
     # ----- shared lookups -----
     def _competitions(self, session, codes):
@@ -192,8 +252,8 @@ class ResearchHomeService:
     # ----- weekend -----
     def _weekend(self, session, kind, comps, now):
         end = now + timedelta(days=WEEKEND_DAYS)
-        q = (select(Fixture.id, Fixture.kickoff_utc, Fixture.round, Fixture.referee, Fixture.competition_id,
-                    Fixture.season_id, Season.year, Fixture.home_team_id, Fixture.away_team_id)
+        q = (select(Fixture.id, Fixture.api_football_id, Fixture.kickoff_utc, Fixture.round, Fixture.referee,
+                    Fixture.competition_id, Fixture.season_id, Season.year, Fixture.home_team_id, Fixture.away_team_id)
              .join(Season, Season.id == Fixture.season_id)
              .where(Fixture.competition_id.in_(list(comps)), Fixture.status.in_(UPCOMING),
                     Fixture.kickoff_utc >= now, Fixture.kickoff_utc < end))
@@ -222,7 +282,7 @@ class ResearchHomeService:
                     entry["top_scorer"] = scorers.get((team_id, f["year"]))
                 sides[side] = entry
             referee = referees.get(f["referee"]) if f["referee"] else None
-            out.append({"fixture_id": f["id"], "kickoff": iso(f["kickoff_utc"]), "round": f["round"],
+            out.append({"event_id": str(f["api_football_id"]), "fixture_id": f["id"], "kickoff": iso(f["kickoff_utc"]), "round": f["round"],
                         "competition": {"code": comp["code"], "name": comp["name"]}, "season": season_label(f["year"]),
                         "scope": f"{comp['code']}-{f['year']}",
                         **sides, "referee": referee if referee else ({"referee_key": None, "name": f["referee"], "cards": None}
@@ -354,6 +414,7 @@ class ResearchHomeService:
         return {"schema_version": "research-home.v1", "type": kind,
                 "league": scope,
                 "weekend": {"from": iso(now), "to": iso(now + timedelta(days=WEEKEND_DAYS)), "fixtures": weekend},
+                "runs": None,
                 "leaders": {"season": {"year": year, "label": season_label(year)} if year is not None else None,
                             "boards": leaders},
                 "data_basis": {"source": "canonical_database", "latest_finished_kickoff": iso(latest),

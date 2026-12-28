@@ -6636,6 +6636,21 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+**D167 — Data for the Research Area redesign (28 Dec; owner approved the redesign, D166 is the frontend's part;
+backend, D-number from the orchestrator).** Contract: the "Data" section of the frontend's
+`2026-12-28-research-area-redesign-design.md`. Additive and read-only: no pick, schema or `.env` change.
+- New `GET /api/research/players/{id}/next` (`research_next.py`), 503 while the refresh writes: the club's next match,
+  the read's own Spix's picks (same Priced like this check), same-position starts of 45 minutes or more against the
+  opponent this season, the referee's last 10 card totals. A player last seen two or more seasons ago has no club, so no
+  match.
+- `GET /api/research/home`: `league=top` (top five and the Champions League), `event_id`, `on_target`, `over_2_5`,
+  `referee.last` and `runs` (`research_runs.py`). The new counts read inside the refresh gate; while it is shut the page
+  still answers, `runs` is null and that answer is kept 1 minute, not 10.
+- Runs count comparable rounds only, as the profile pages do. "Played in the last 10 days" also accepts the club's latest
+  match, or a winter or international break would empty every list.
+- Mac copy, 7 Dec: the players page takes 1 to 2 seconds uncached (0.2 to 0.3 before), teams and referees 0.1 to 0.2, the
+  next match 0.02 without its read. The first version took 6 seconds: two queries walked each club's whole player history.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in
