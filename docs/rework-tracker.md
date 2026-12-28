@@ -6646,8 +6646,13 @@ opponent on the same bet, two bets together, season so far; squad leaders and ex
 ranks, the lead sentence, the glance squares and the phone's next-match bar are gone from it; a tapped match still opens
 its report (D121). It covers every competition of the season. Lines stop at what has happened. `line.js` holds the line
 for this page and the player's. Card lines carry no Add unless the read lists cards as a market (D61). The old page's
-pure helpers in insight.js, played.js and upcoming.js stay for now, unused. Display only. Research files
-`research-20261229a`. 34 JS files pass.
+pure helpers in insight.js, played.js and upcoming.js stay for now, unused.
+Task 2, the referee page: the next match with Spix's card lines, one bet at a time on a chart of the cards shown (cards,
+home team, away team, red card, fouls; last 5, 10 or 20 over this season and last; by competition), the players booked
+most often in the next match, the two teams' cards, and season by season. Ranks are gone from it. Both pages checked on
+real data of 7 Dec with the backend's D169 (ee6016c): desktop, phone, dark, drag, Add, the match report, an older season.
+Without D169 the team page shows what Spix expects in place of its picks, and the booked list and opponent's fouls hide.
+Display only. Research files `research-20261229a`. 34 JS files pass.
 
 ### D166
 

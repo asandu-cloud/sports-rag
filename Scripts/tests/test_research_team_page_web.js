@@ -72,8 +72,32 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
   assert.doesNotMatch(bare, /pp-next|pp-price|same bet/); assert.match(text(t.teamPage({...data, matches: {}}, t.freshTeamView('goals'))), /Loading Spix's chances/);
   assert.equal(t.teamPage({...data, log: [], upcoming: null}, view), '');
   assert.match(text(t.teamSeason(log, '2026/27')), /La Liga 16 15 .*Champions League 5 4 .*At home 11 10 .*Away 10 9 .*All matches 21 19 3\.8 1\.2/);
+  // ----- The referee page: the cards shown, over this season and last. -----
+  const r = await load('referee.js'), refs = r.mergeReferee([fx.referee_last, fx.referee, fx.referee]), rv = r.freshRefView();
+  assert.equal(refs.length, 36); assert.deepEqual(refs.map(m => m.date), refs.map(m => m.date).toSorted());
+  assert.equal(r.refInView(refs, 'cards', {period: '20'}).length, 20); assert.ok(r.refInView(refs, 'cards', {comp: 'UCL'}).every(m => m.competition === 'UCL'));
+  for (const bet of ['cards', 'home', 'away', 'fouls']) for (const dir of ['over', 'under']) for (const asked of [-5, 71]) {
+    const step = r.refStep(refs, {...rv, bet, dir, lines: {[bet]: asked}});
+    assert.ok(step >= 1 && refs.some(m => m.values.cards != null && r.refHappened(m, bet, step, dir)), `${dir} ${step} ${bet} has happened`);
+  }
+  assert.equal(r.refStep(refs, {...rv, bet: 'red'}), null); assert.equal(r.cardsAMatch(r.mergeReferee([fx.referee])), '3.2');
+  const blank = structuredClone(refs.at(-1)); blank.values = {yellows: null, reds: null, cards: null};
+  assert.equal(r.refInView([blank], 'cards').length, 0, 'a match without statistics is left out');
+  const rd = {log: refs, next: fx.referee_next.matches[0], match: structuredClone(fx.match)}, ref = r.refereePage(rd, rv);
+  assert.match(text(ref), /Next match: Tue 8 Dec, 22:00 .*Spix on cards in this match Spix expects about 4 cards\. Over 2\.5 cards 68% chance 1\.41 Over 3\.5 cards 50% chance 1\.84 Over 4\.5 cards 30% chance 2\.95/);
+  assert.match(text(ref), /2 of 10 matches with over 3\.5 cards .*Spix gives it 50% in Barcelona v Manchester City\./); assert.match(text(ref), /The two teams .*Barcelona 5 of 10 .*Manchester City 3 of 10/);
+  assert.doesNotMatch(ref, /Booked most often|pp-add/, 'no list without D169, and no Add on card lines (D61)');
+  const player = (name, hits, fouls) => ({player_id: 1, name, photo_url: null, scope: 'EPL-2026', values: Array.from({length: 10}, (_, i) => i < hits ? 1 : 0), hits, of: 10, fouls});
+  rd.match.teams.home.booked_lately = [player('Fermín López', 3, 22), player('Pedri', 1, 3)]; rd.match.teams.away.booked_lately = [player('Marc Guéhi', 4, 11)];
+  assert.match(text(r.refereePage(rd, r.freshRefView())), /Booked most often .*Marc Guéhi Manchester City, 11 fouls 4 of 10 .*Fermín López Barcelona, 22 fouls 3 of 10 .*Pedri/);
+  assert.match(text(r.refereePage(rd, {...r.freshRefView(), bet: 'fouls'})), /Spix has no chance for this bet in this match\./);
+  assert.doesNotMatch(r.refereePage(rd, {...r.freshRefView(), bet: 'red'}), /role="slider"|pp-ladder/);
+  assert.doesNotMatch(r.refereePage({log: refs, next: null}, r.freshRefView()), /pp-next|pp-price|The two teams/);
+  assert.equal(r.refereePage({log: [], next: null}, rv), ''); assert.equal(r.refSeasons([]), '');
+  assert.match(text(r.refSeasons(refs)), /Ligue 1 2026\/27 6 2\.8 .*Champions League 2026\/27 3 .*Ligue 1 2025\/26 .*All matches 36/);
+
   const js = fs.readFileSync(path.join(__dirname, '../web_app/static/research/research.js'), 'utf8');
-  assert.doesNotMatch(js.slice(js.indexOf('function teamFolds'), js.indexOf('// The referee page')), /rankCard/, 'league ranks are gone (owner)');
+  assert.doesNotMatch(js, /rankCard|refereeFolds/, 'league ranks are gone from both pages (owner)');
   assert.match(js, /fold\('Squad leaders'/); assert.match(js, /fold\('Expected goals'/);
   console.log('test_research_team_page_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });

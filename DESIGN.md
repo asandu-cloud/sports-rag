@@ -372,6 +372,9 @@ One bet at a time. Round bet buttons carry their count ("5/10"); the card opens 
 ### Research Area team page (D168)
 The player page's parts, for a team's season in every competition. The next three matches are 48px buttons with crest and date; the chosen one's box carries Spix's picks. Each column stacks the team's blocks (cobalt) under the opponent's (#4D97DE); grey when the bet did not happen, dashed for the side a one-team bet leaves out; tall counts draw one bar a side. Under the count, a quiet strip gives the chosen line's chance and typical price for that match, with Add when the slip takes it, or a link to the nearest line that has one. It always says the chance is for that match and the count is past matches. Over lines run from the season's lowest total to its highest; Under lines the same, one step up. On phones the filters scroll sideways in one row.
 
+### Research Area referee page (D168)
+The chart is made of the cards shown: yellow and red card blocks (reds #D4463C), faded to 34% where the bet did not happen; fouls draw plain cobalt bars. Two crests, the short codes and the date name each match (crests and date only on phones). Players booked most often are rows with a face, ten small card marks and the count; each opens the player's page.
+
 ### Research Area next matches, teams (D166)
 One 320px card a match (300px on a phone). The top line has the kickoff and what is counted ("Over 2.5 goals lately"); then one row a team: crest, condensed name, a 5px accent bar for its last ten, and the count ("7 of 10"). A team's name appears once per card.
 

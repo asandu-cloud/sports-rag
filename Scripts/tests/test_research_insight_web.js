@@ -91,8 +91,6 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   assert.equal(h.columnHeadroom([{top: 50, dots: 1}, {top: 90, dots: 0}], 170), 0, 'short columns fit as they are');
   assert.equal(h.columnHeadroom([{top: 170, dots: 9}], 170), h.columnHeadroom([{top: 170, dots: 4}], 170), 'at most 4 dots are drawn');
   assert.equal(h.columnHeadroom([], 170), 0);
-  const research = fs.readFileSync(path.join(__dirname, '../web_app/static/research/research.js'), 'utf8');
-  assert.match(research, /<div class="plot" style="padding-top:\$\{room\}px" role="img"/, 'the shots and cards charts reserve it');
 
   console.log('test_research_insight_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });
