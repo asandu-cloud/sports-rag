@@ -98,6 +98,13 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
   const block = h.nextMatches(data, 'players', now);
   assert.match(text(block), /Next matches .*Tomorrow Tue 8 Dec .*22:00 .*Raphinha 21 goals in 15 .*E\. Haaland On target in 10 of last 10/);
   assert.match(block, /data-go="players\/52\/EPL-2026"/);
+  // The teams' card names each team once, with its count beside it.
+  f.home.over_2_5 = {hits: 7, of: 10}; f.away.over_2_5 = {hits: 6, of: 10}; f.home.standing = {played: 15, goals_for: 50, goals_against: 12};
+  const teams = h.matchCard(f, 'teams');
+  assert.match(text(teams), /22:00 Over 2\.5 goals lately .*Barcelona 7 of 10 .*Manchester City 6 of 10/);
+  assert.equal(text(teams).split('Barcelona').length - 1, 1); assert.match(teams, /data-go="teams\/21\/UCL-2026"/);
+  assert.match(text(h.matchCard({...f, home: {...f.home, over_2_5: null}, away: {...f.away, over_2_5: null}}, 'teams')), /Barcelona 50–12 goals from 15/);
+  assert.doesNotMatch(h.matchCard(fx('2026-12-08T20:00:00Z'), 'players'), /rh-side/, 'no player to show: no second list of teams');
   assert.equal(h.nextMatches(data, 'referees', now), '', 'no referee named yet');
   assert.match(text(h.nextMatches({...data, weekend: {fixtures: [fx('2026-12-08T20:00:00Z', {referee: {name: 'C. Turpin', referee_key: 'c', last: [3, 7, 4, 1, 2]}})]}}, 'referees', now)), /Referees for the next matches .*4\+ cards in 2 of last 5/);
   assert.doesNotMatch(js + static_('home.js') + static_('content.html'), /this weekend/i);

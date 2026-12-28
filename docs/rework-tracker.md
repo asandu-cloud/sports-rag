@@ -6657,7 +6657,10 @@ page: the whole line drags, not only its handle; it follows the pointer and sett
 picks the match beneath. Lines stop at the player's best this season (at least 2+), for the drag, the keys and the line
 buttons (up to four, moving one along at the ends). Display only. The team and referee pages are still a mockup
 (version 2: same line, lines within what the team or referee has reached, squad leaders and expected goals folded at the
-bottom, league ranks gone); they wait for the owner. Research files `research-20261228c`. 33 JS files pass.
+bottom, league ranks gone); they wait for the owner. 33 JS files pass.
+Main page, Teams: the next-match card named each team twice (owner: "a bad look"); now one row a team with its over 2.5
+goals count and a bar beside the name. In Players, a team with no player to show is left out of the lower part for the
+same reason. Research files `research-20261228d`. 33 JS files pass.
 
 **D167 — Data for the Research Area redesign (28 Dec; owner approved the redesign, D166 is the frontend's part;
 backend, D-number from the orchestrator).** Contract: the "Data" section of the frontend's

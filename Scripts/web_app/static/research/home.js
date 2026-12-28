@@ -1,7 +1,7 @@
 // The Research Area's main page (D166): the next matches by day and what players and teams keep doing before them.
 // Pure functions returning HTML; research.js places them and wires the clicks.
-import {escape} from './insight.js?v=research-20261228c';
-import {crest} from './upcoming.js?v=research-20261228c';
+import {escape} from './insight.js?v=research-20261228d';
+import {crest} from './upcoming.js?v=research-20261228d';
 
 const local = (iso, options) => new Date(iso).toLocaleString('en-GB', options);
 const dayKey = date => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -34,12 +34,15 @@ function playerSide(f, team) {
   if (p) return who(route('players', p.player_id, p.scope), picture(p.photo_url, p.name), p.name, `On target in ${p.hits} of last ${p.of}`);
   const s = team.top_scorer;
   if (s) return who(route('players', s.player_id, s.scope), picture(s.photo_url, s.name), s.name, `${s.goals} ${s.goals === 1 ? 'goal' : 'goals'} in ${s.appearances}`);
-  return who(route('teams', team.id, f.scope), picture(team.logo_url, team.name, true), team.name, 'No goals yet this season');
+  return '';
 }
-function teamSide(f, team) {
-  const o = team.over_2_5, st = team.standing;
-  return who(route('teams', team.id, st ? f.scope : null), picture(team.logo_url, team.name, true), team.name,
-    o ? `Over 2.5 goals in ${o.hits} of last ${o.of}` : st ? `${st.goals_for}–${st.goals_against} goals from ${st.played}` : f.competition.name);
+// A team's name is said once: its row carries the count, and the card's top line says what is counted.
+function teamRow(f, team) {
+  const o = team.over_2_5, st = team.standing, sub = o ? '' : st ? `${st.goals_for}–${st.goals_against} goals from ${st.played}` : '';
+  return `<button type="button" class="rh-team" data-go="${escape(route('teams', team.id, st ? f.scope : null))}">${crest(team)}<span class="rh-name"><strong class="cond">${escape(team.name)}</strong>${sub ? `<small>${escape(sub)}</small>` : ''}${o ? `<span class="rh-bar" aria-hidden="true"><i style="width:${o.of ? o.hits / o.of * 100 : 0}%"></i></span>` : ''}</span>${o ? `<span class="rh-count"><b>${o.hits}</b> of ${o.of}</span>` : ''}</button>`;
+}
+function teamCard(f) {
+  return `<article class="rh-match rh-duo"><div class="rh-line"><time datetime="${escape(f.kickoff)}">${clock(f.kickoff)}</time>${f.home.over_2_5 || f.away.over_2_5 ? '<span>Over 2.5 goals lately</span>' : ''}</div>${teamRow(f, f.home)}${teamRow(f, f.away)}</article>`;
 }
 function refereeSide(f) {
   const r = f.referee, last = r.last?.length >= 5 ? r.last : [], c = r.cards; // fewer than five say too little
@@ -47,9 +50,10 @@ function refereeSide(f) {
   return who(r.referee_key && route('referees', r.referee_key), '', r.name, sub) + (last.length ? cells(last, v => v >= 4) : '');
 }
 export function matchCard(f, area) {
-  const side = area === 'players' ? playerSide : teamSide;
+  if (area === 'teams') return teamCard(f);
+  const side = area === 'referees' ? refereeSide(f) : playerSide(f, f.home) + playerSide(f, f.away);
   return `<article class="rh-match"><div class="rh-top"><div class="rh-teams">${[f.home, f.away].map(t => `<div class="cond">${crest(t)}<span>${escape(t.name)}</span></div>`).join('')}</div><time datetime="${escape(f.kickoff)}">${clock(f.kickoff)}</time></div>
-    <div class="rh-side">${area === 'referees' ? refereeSide(f) : side(f, f.home) + side(f, f.away)}</div></article>`;
+    ${side ? `<div class="rh-side">${side}</div>` : ''}</article>`;
 }
 export function nextMatches(data, area, now = new Date()) {
   const list = (data.weekend?.fixtures || []).filter(f => area !== 'referees' || f.referee);
