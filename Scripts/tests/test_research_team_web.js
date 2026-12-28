@@ -83,13 +83,5 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(
   assert.match(research, /chart = upDown\(\{name, items: last\.map\(m => \(\{up: m\.values\[forKey\], down: m\.values\[againstKey\]/, 'the chances chart is drawn the same way');
   assert.match(research, /where: venueWord\(m\), who: m\.opponent\?\.abbreviation \|\| short\(m\.opponent\), sub: score\(m\)/);
 
-  // Home and away (owner, 17 Nov): the bar joining each home and away dot is a 4px line on the track. It was named
-  // "link", which the text-button rule (.link, min-height 44px) also matched, so it drew as a 44px block.
-  const js = research;
-  assert.match(js, /<span class="dumb-track" role="img" aria-label="\$\{escape\(text\)\}"><span class="dumb-link" style="left:/);
-  assert.doesNotMatch(js, /class="link"/);
-  assert.match(css, /\.profile \.dumb-track \.dumb-link\{position:absolute;top:9px;height:4px;/);
-  assert.doesNotMatch(css, /\.dumb-track \.link\b/);
-
   console.log('test_research_team_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });

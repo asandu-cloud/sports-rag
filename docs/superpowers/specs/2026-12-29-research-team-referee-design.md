@@ -41,7 +41,7 @@ From the backend (D169), additive; each part hides, or falls back, while its fie
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The shared line and the team page | In progress | | |
+| 1. The shared line and the team page | Done | c80342e, this one | 34 JS files, 48 static Python |
 | 2. The referee page | To do | | |
 
 ## Checks

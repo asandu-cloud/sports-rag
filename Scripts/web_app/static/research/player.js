@@ -1,8 +1,10 @@
 // The player page (Research Area redesign, owner 28 Dec): the next match, then one bet at a time on a chart whose line
 // the bettor drags. Everything here comes from finished matches; Spix has no odds for player bets. The functions that
 // count are pure and tested; mountPlayer draws them and answers the clicks.
-import {escape} from './insight.js?v=research-20261228d';
-import {crest, whenText, opensDay} from './upcoming.js?v=research-20261228d';
+import {escape} from './insight.js?v=research-20261229a';
+import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229a';
+import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229a';
+export {rungs};
 
 const cards = v => v.cards ?? (v.yellow_cards == null && v.red_cards == null ? null : (v.yellow_cards || 0) + (v.red_cards || 0));
 export const BETS = {
@@ -47,21 +49,10 @@ export function openingLine(log, bet) {
 }
 // The highest line on offer: the player's best this season, and at least 2+, so the line never runs past what they do.
 export const bestLine = (log, bet) => BETS[bet].yesNo ? 1 : Math.max(2, ...log.map(m => amount(m.values, bet) || 0));
-// Up to four lines as buttons. `from` is where the row starts now: it moves one along when an end is chosen.
-export function rungs(best, line, from = line - 1) {
-  const size = Math.min(4, best);
-  if (line <= from) from = line - 1;
-  if (line >= from + size - 1) from = line - size + 2;
-  from = Math.max(1, Math.min(best - size + 1, from));
-  return Array.from({length: size}, (_, i) => from + i);
-}
 // How tall the chart is, in things counted, with room for the highest line. On target draws every shot, and a booking draws the fouls under the card.
 export const chartTop = (list, bet, best = 1) => Math.max(3, best, ...list.map(m => bet === 'sot' ? Math.max(m.values.shots || 0, m.values.shots_on_target || 0) : bet === 'booked' ? (m.values.fouls_committed || 0) + 1 : amount(m.values, bet)));
 export const phrase = (bet, line) => bet === 'booked' ? 'with a card' : bet === 'fouled' ? (line === 1 ? 'where they were fouled' : `where they were fouled ${line}+ times`) : `with ${line}+ ${BETS[bet].nouns[1]}`;
 
-const TALL = 214;
-const height = (line, unit) => line === 1 ? 3 : (line - 1) * unit - 1.5;
-const GRIP = d => `<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="${d}"/></svg>`;
 const BALL = '<svg class="pp-ball" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="m8 5 2.8 2-1 3.2H6.2l-1-3.2z"/></svg>';
 const dayOf = iso => new Date(iso).toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
 const plural = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;
@@ -70,6 +61,11 @@ const face = (src, name) => `<span class="pp-face" aria-hidden="true">${src ? `<
 const pct = x => `${Math.round(x * 100)}%`;
 
 // ----- The next match: Spix's picks when the read is out, otherwise what it expects or when it comes. -----
+export function nextBox(m, right) {
+  return `<section class="pp-next" aria-label="Next match"><div class="pp-next-l"><p class="pp-when">Next match: ${escape(whenText(m.kickoff, ', '))}<span>${escape((m.competition?.name || '').replace(/^UEFA /, ''))}. ${m.referee?.name ? `Referee: ${escape(m.referee.name)}` : 'Referee not named yet'}</span></p>
+    <div class="pp-teams">${[m.home, m.away].map(t => `<div class="cond">${crest(t)}<span>${escape(t.name)}</span></div>`).join('')}</div>
+    <button type="button" class="pp-link" data-open-match="${escape(m.event_id)}">View match</button></div><div class="pp-next-r">${right}</div></section>`;
+}
 export function nextMatch(next) {
   const m = next?.match;
   if (!m) return '';
@@ -78,9 +74,7 @@ export function nextMatch(next) {
   const right = picks.length ? `<h3>Spix's picks in this match</h3>${picks.map((p, i) => `<div class="pp-pick"><div><b>${escape(p.label)}</b><small><b>${pct(p.chance)}</b> chance</small></div>${p.typical_price == null ? '' : `<span class="pp-odds">${Number(p.typical_price).toFixed(2)}</span>`}<button type="button" class="pp-add" data-pick="${i}" aria-label="Add ${escape(p.label)} to the slip">Add</button></div>`).join('')}`
     : figures ? `<h3>Spix expects</h3><p class="pp-figs">${figures}</p><p>Open the match for its lines and Spix's chances.</p>`
     : `<h3>Spix's picks</h3><p>They come out ${read.opens_at ? opensDay(read.opens_at) : 'nearer the match'}. The numbers below are ready now.</p>`;
-  return `<section class="pp-next" aria-label="Next match"><div class="pp-next-l"><p class="pp-when">Next match: ${escape(whenText(m.kickoff, ', '))}<span>${escape((m.competition?.name || '').replace(/^UEFA /, ''))}. ${m.referee?.name ? `Referee: ${escape(m.referee.name)}` : 'Referee not named yet'}</span></p>
-    <div class="pp-teams">${[m.home, m.away].map(t => `<div class="cond">${crest(t)}<span>${escape(t.name)}</span></div>`).join('')}</div>
-    <button type="button" class="pp-link" data-open-match="${escape(m.event_id)}">View match</button></div><div class="pp-next-r">${right}</div></section>`;
+  return nextBox(m, right);
 }
 
 // ----- One match's column: a block for each shot, foul or tackle. -----
@@ -102,18 +96,17 @@ const KEYS = {
   any: '<span><i class="hit"></i>Reached the line</span><span><i></i>Fell short</span>'
 };
 const code = t => t?.abbreviation || t?.short_code || t?.name?.slice(0, 3).toUpperCase() || '?';
-const segment = (attr, label, now, options) => `<div class="pp-seg" role="group" aria-label="${label}">${options.map(([v, text]) => `<button type="button" data-${attr}="${v}" aria-pressed="${v === now}">${text}</button>`).join('')}</div>`;
 
 export function chartCard(log, view) {
   const {bet} = view, list = inView(log, bet, view), n = list.length, best = bestLine(log, bet), unit = TALL / chartTop(list, bet, best);
   const ladder = BETS[bet].yesNo ? '' : `<div class="pp-ladder" role="group" aria-label="Line">${rungs(best, view.line).map(at => `<button type="button" data-rung="${at}"><b>${at}+</b><small></small></button>`).join('')}</div>`;
   const cuts = segment('period', 'How many matches', view.period, [['5', 'Last 5'], ['10', 'Last 10'], ['season', 'Season']]) + segment('venue', 'Where', view.venue, [['all', 'All'], ['home', 'Home'], ['away', 'Away']]);
   const plot = n ? `<div class="pp-chart${n > 12 ? ' many' : ''}" style="--n:${n}"><div class="pp-plot">${list.map((m, i) => `<button type="button" class="pp-col" data-match="${i}" aria-label="${escape(`${m.venue === 'home' ? 'v' : 'at'} ${m.opponent?.name || 'Opponent'}, ${dayOf(m.date)}: ${bet === 'booked' ? (amount(m.values, bet) ? 'booked' : 'not booked') : plural(amount(m.values, bet), BETS[bet].nouns)}`)}">${column(m, bet, unit)}</button>`).join('')}
-      ${BETS[bet].yesNo ? '' : `<div class="pp-line"><span role="slider" tabindex="0" aria-label="Line" aria-orientation="vertical" aria-valuemin="1" aria-valuemax="${best}">${GRIP('m2 6 4-4 4 4')}<b></b>${GRIP('m2 2 4 4 4-4')}</span></div>`}</div>
+      ${BETS[bet].yesNo ? '' : lineMark([1, best])}</div>
       <div class="pp-axis" aria-hidden="true">${list.map((m, i) => `<span data-match="${i}">${crest(m.opponent)}<b>${escape(code(m.opponent))}</b><small>${m.venue === 'home' ? 'H' : 'A'}</small></span>`).join('')}</div></div>`
     : `<p class="pp-none">No ${view.venue === 'all' ? '' : view.venue + ' '}matches with this number yet.</p>`;
   return `<section class="pp-card pp-play"><div class="pp-in"><div class="pp-top"><p class="pp-big" aria-live="polite"><b data-out="count"></b> <span data-out="phrase"></span></p>${ladder}</div>
-    <div class="pp-cuts"><div>${cuts}</div><div class="pp-key">${KEYS[bet] || KEYS.any}${n && !BETS[bet].yesNo ? '<span class="pp-tip">Drag the line to change the bet</span>' : ''}</div></div>${plot}</div>${n ? '<div class="pp-match" data-out="match"></div>' : ''}</section>`;
+    <div class="pp-cuts"><div>${cuts}</div><div class="pp-key">${KEYS[bet] || KEYS.any}${n && !BETS[bet].yesNo ? DRAG_TIP : ''}</div></div>${plot}</div>${n ? '<div class="pp-match" data-out="match"></div>' : ''}</section>`;
 }
 
 const ROWS = [['Minutes', 'minutes'], ['Shots', 'shots'], ['On target', 'shots_on_target'], ['Goals', 'goals'], ['Assists', 'assists'], ['Fouls', 'fouls_committed'], ['Fouled', 'fouls_drawn'], ['Tackles', 'tackles']];
@@ -236,34 +229,11 @@ export function mountPlayer(host, {log, next, position, view, onImages = () => {
     if (second) view.second = second;
     paint();
   };
-  // The line is grabbed anywhere along its length and follows the pointer; a tap on it still picks the match beneath.
   host.onpointerdown = event => {
-    const rule = event.target.closest('.pp-line');
-    if (!rule || event.button) return;
-    event.preventDefault();
-    rule.firstElementChild.focus({preventScroll: true}); rule.setPointerCapture(event.pointerId);
-    const floor = host.querySelector('.pp-plot').getBoundingClientRect().bottom, best = bestLine(log, view.bet), start = event.clientY;
-    const unit = TALL / chartTop(inView(log, view.bet, view), view.bet, best), grab = floor - start - height(view.line, unit), high = height(best, unit), onKnob = event.target.closest('span');
-    rule.onpointermove = move => {
-      if (!rule.classList.contains('live') && Math.abs(move.clientY - start) < 4) return;
-      rule.classList.add('live');
-      const at = Math.max(3, Math.min(high, floor - move.clientY - grab)), to = Math.round((at + 1.5) / unit + 1);
-      rule.style.bottom = `${at}px`;
-      if (to !== view.line) setLine(to);
-    };
-    rule.onpointerup = rule.onpointercancel = end => {
-      rule.onpointermove = rule.onpointerup = rule.onpointercancel = null;
-      const moved = rule.classList.contains('live');
-      rule.classList.remove('live');
-      rule.style.bottom = `${height(view.line, unit)}px`;
-      if (!moved && !onKnob && end.type === 'pointerup') host.getRootNode().elementsFromPoint(end.clientX, end.clientY).find(el => el.matches('.pp-col'))?.click();
-    };
+    const best = bestLine(log, view.bet);
+    grabLine(host, event, {step: view.line, limits: [1, best], unit: TALL / chartTop(inView(log, view.bet, view), view.bet, best), setStep: setLine});
   };
-  host.onkeydown = event => {
-    if (!event.target.closest('.pp-line span')) return;
-    const to = {ArrowUp: view.line + 1, ArrowRight: view.line + 1, ArrowDown: view.line - 1, ArrowLeft: view.line - 1, Home: 1, End: bestLine(log, view.bet)}[event.key];
-    if (to != null) { event.preventDefault(); setLine(to); }
-  };
+  host.onkeydown = event => { const to = keyStep(event, view.line, [1, bestLine(log, view.bet)]); if (to != null) setLine(to); };
   draw();
 }
 export const freshView = () => ({bet: null, line: 1, lines: {}, from: {}, period: '10', venue: 'all', match: null, face: null, second: null});

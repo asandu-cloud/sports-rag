@@ -80,7 +80,7 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
   for (const position of ['F', 'M', 'D', 'G', undefined]) assert.ok(p.betsFor(position).every(b => p.BETS[b]));
 
   // The comparison with players in the same position is gone from the player page.
-  const js = static_('research.js'), page = js.slice(js.indexOf('  function renderProfile(d) {'), js.indexOf('  // The team page answers first'));
+  const js = static_('research.js'), page = js.slice(js.indexOf('  function renderProfile(d) {'), js.indexOf('  // The market the bettor last chose'));
   assert.match(page, /'<div id="playerBets"><\/div>'/);
   assert.doesNotMatch(page.split("if (kind === 'referees')")[1], /rankCard|seasonLine|howOftenCard/);
 
