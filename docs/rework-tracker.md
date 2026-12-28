@@ -6649,7 +6649,8 @@ totals at the bottom. It covers every competition of the season, one profile req
 the same position are gone from it. Old links to a player's statistic still open the previous chart. Each part that needs
 D167 hides without it, and "Top leagues" falls back to the top five. Display only. Checked on real data of 7 Dec
 (D167's fields filled by a local stand-in, not the backend's code): desktop, phone, dark, pointer, keyboard, Add to the
-slip. Research files `research-20261228a`. 33 JS files pass.
+slip. Research files `research-20261228b` (28 Dec, after checking against D167 91b8ba3: the booking marks, long face
+rows cut at 24, and the lists asked for again after a refresh). 33 JS files pass.
 
 **D167 — Data for the Research Area redesign (28 Dec; owner approved the redesign, D166 is the frontend's part;
 backend, D-number from the orchestrator).** Contract: the "Data" section of the frontend's
