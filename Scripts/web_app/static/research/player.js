@@ -1,8 +1,8 @@
 // The player page (Research Area redesign, owner 28 Dec): the next match, then one bet at a time on a chart whose line
 // the bettor drags. Everything here comes from finished matches; Spix has no odds for player bets. The functions that
 // count are pure and tested; mountPlayer draws them and answers the clicks.
-import {escape} from './insight.js?v=research-20261228a';
-import {crest, whenText, opensDay} from './upcoming.js?v=research-20261228a';
+import {escape} from './insight.js?v=research-20261228b';
+import {crest, whenText, opensDay} from './upcoming.js?v=research-20261228b';
 
 const cards = v => v.cards ?? (v.yellow_cards == null && v.red_cards == null ? null : (v.yellow_cards || 0) + (v.red_cards || 0));
 export const BETS = {
@@ -77,7 +77,7 @@ function column(m, bet, unit) {
   let html = '';
   if (bet === 'booked') {
     for (let i = 0; i < (v.fouls_committed || 0); i++) html += block(i, ' foul');
-    if (n) html += `<span class="pp-b card" style="--i:0;height:${Math.min(46, unit - 3)}px"></span>`;
+    if (n) html += `<span class="pp-b booked" style="--i:0;height:${Math.min(46, unit - 3)}px"></span>`;
   } else {
     for (let i = 0; i < n; i++) html += block(i, '', (bet === 'sot' || bet === 'goals') && i < (v.goals || 0) && unit > 18 ? BALL : '');
     if (bet === 'sot') for (let i = n; i < (v.shots || 0); i++) html += block(i, ' other');
@@ -86,7 +86,7 @@ function column(m, bet, unit) {
 }
 const KEYS = {
   sot: `<span><i class="hit"></i>On target</span><span><i class="other"></i>Other shots</span><span>${BALL}Goal</span>`,
-  booked: '<span><i class="card"></i>Booked</span><span><i></i>Foul</span>',
+  booked: '<span><i class="booked"></i>Booked</span><span><i></i>Foul</span>',
   any: '<span><i class="hit"></i>Reached the line</span><span><i></i>Fell short</span>'
 };
 const code = t => t?.abbreviation || t?.short_code || t?.name?.slice(0, 3).toUpperCase() || '?';
@@ -113,14 +113,15 @@ export function matchLine(m) {
     <dl>${ROWS.map(([label, key]) => `<div><dt>${label}</dt><dd>${m.values[key] ?? '–'}</dd></div>`).join('')}</dl>`;
 }
 
-// ----- Starts against the next opponent, as faces: 3+ on top, 0 at the bottom. -----
+// ----- Starts against the next opponent, as faces: 3+ on top, 0 at the bottom. A long row shows its newest starts. -----
+const FACES = 24;
 export function facesCard(opponent, bet) {
   const starts = (opponent?.starts || []).map((s, i) => [s, i]).filter(([s]) => amount(s, bet) != null);
   if (!starts.length) return '';
   const rows = [3, 2, 1, 0].map(v => [v, starts.filter(([s]) => Math.min(3, amount(s, bet)) === v)]).filter(([, list]) => list.length);
   const label = v => BETS[bet].yesNo ? (v ? 'Yes' : 'No') : v === 3 ? '3+' : v;
   return `<section class="pp-card pp-pan"><h2 class="cond">${PLURAL[opponent.position] || 'Players'} against ${escape(opponent.name)}</h2><p data-out="faces"></p>
-    <div>${rows.map(([v, list]) => `<div class="pp-row" data-value="${v}"><b>${label(v)}</b><div>${list.map(([s, i]) => `<button type="button" data-face="${i}" aria-label="${escape(`${s.name}, ${s.team}`)}">${face(s.photo_url, s.name)}</button>`).join('')}</div><small>${list.length}</small></div>`).join('')}</div>
+    <div>${rows.map(([v, list]) => `<div class="pp-row" data-value="${v}"><b>${label(v)}</b><div>${list.slice(0, FACES).map(([s, i]) => `<button type="button" data-face="${i}" aria-label="${escape(`${s.name}, ${s.team}`)}">${face(s.photo_url, s.name)}</button>`).join('')}${list.length > FACES ? `<span class="pp-more">and ${list.length - FACES} more</span>` : ''}</div><small>${list.length}</small></div>`).join('')}</div>
     <p class="pp-fine" data-out="face" aria-live="polite"></p></section>`;
 }
 export function faceLine(s) {

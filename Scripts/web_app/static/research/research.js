@@ -1,10 +1,10 @@
-import {catalogues, rankMetrics, rankGroups, frequencyLabels} from './data.js?v=research-20261228a';
-import {one, fromProfileRow, teamLead, teamLeadSub, glance, stackedColumns, passes, hitCount, linesFor, defaultLine, statAnswer, rankCard as rankCardFor, refereeAnswer, LINES, headlineLead, columnHeadroom, upDown} from './insight.js?v=research-20261228a';
-import {railHTML, barHTML, sheetHTML, headNext} from './upcoming.js?v=research-20261228a';
-import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261228a';
-import {playedReport, glanceCard, glanceSheet} from './played.js?v=research-20261228a';
-import {nextMatches, runsBlock} from './home.js?v=research-20261228a';
-import {nextMatch, seasonTable, seasonScopes, mergeLogs, mountPlayer, freshView} from './player.js?v=research-20261228a';
+import {catalogues, rankMetrics, rankGroups, frequencyLabels} from './data.js?v=research-20261228b';
+import {one, fromProfileRow, teamLead, teamLeadSub, glance, stackedColumns, passes, hitCount, linesFor, defaultLine, statAnswer, rankCard as rankCardFor, refereeAnswer, LINES, headlineLead, columnHeadroom, upDown} from './insight.js?v=research-20261228b';
+import {railHTML, barHTML, sheetHTML, headNext} from './upcoming.js?v=research-20261228b';
+import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261228b';
+import {playedReport, glanceCard, glanceSheet} from './played.js?v=research-20261228b';
+import {nextMatches, runsBlock} from './home.js?v=research-20261228b';
+import {nextMatch, seasonTable, seasonScopes, mergeLogs, mountPlayer, freshView} from './player.js?v=research-20261228b';
 
 const API = '/api/research';
 // The site's loaders (loaders.js, D112), with the old line if the kit or its styles are missing.
@@ -231,7 +231,8 @@ function mountResearch(root, navigate, back = () => {}) {
     try {
       // "Top leagues" adds the Champions League (D167); a server that does not know it yet gives the top five.
       const data = await load(url).catch(error => { if (state.league === 'top') return load(url.replace('league=top', 'league=top5')); throw error; });
-      homeData.set(url, data);
+      // While the daily refresh writes, the lists come back null (D167): show the page, but ask again next time.
+      if (data.runs === null && !isReferee()) cache.clear(); else homeData.set(url, data);
       if (token === homeToken && area === state.area) drawHome(data, focus);
     } catch (error) {
       if (token !== homeToken) return;
@@ -1119,8 +1120,8 @@ class SpixResearch extends HTMLElement {
     kitAdopted = Boolean(kit);
     root.innerHTML = loading('roll', 'Loading the Research Area');
     this.ready = Promise.all([
-      fetch(new URL('./content.html?v=research-20261228a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
-      fetch(new URL('./research.css?v=research-20261228a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
+      fetch(new URL('./content.html?v=research-20261228b', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
+      fetch(new URL('./research.css?v=research-20261228b', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
     ]).then(([html, css]) => {
       root.innerHTML = `<style>${css}</style>${html}`;
       this.controller = mountResearch(root, route => this.dispatchEvent(new CustomEvent('research-navigate', {bubbles: true, composed: true, detail: {route}})),

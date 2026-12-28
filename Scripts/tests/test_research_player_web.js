@@ -60,6 +60,9 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
   const faces = p.facesCard(next.opponent, 'sot');
   assert.match(faces, /Forwards against Barcelona/);
   assert.equal((faces.match(/data-face=/g) || []).length, next.opponent.starts.length);
+  const crowd = p.facesCard({...next.opponent, starts: Array.from({length: 57}, () => ({...next.opponent.starts[0], cards: 0}))}, 'booked');
+  assert.equal((crowd.match(/data-face=/g) || []).length, 24); assert.match(text(crowd), /and 33 more 57/);
+  assert.doesNotMatch(chart + booked, /class="(?:[^"]* )?card[" ]/, 'the profile page already styles .card');
   assert.equal(p.facesCard(undefined, 'sot'), ''); assert.equal(p.facesCard({name: 'X', starts: []}, 'sot'), '');
   assert.equal(p.refereeCard(next.referee, 'sot'), '');
   assert.match(text(p.refereeCard(next.referee, 'booked')), /Clement Turpin showed 4\+ cards in \d of the last \d+ matches/);
@@ -94,6 +97,8 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
   assert.equal(h.runsBlock(data, 'players'), ''); assert.equal(h.runsBlock({...data, runs: null}, 'referees'), '');
   const run = {id: 52, name: 'E. Haaland', image_url: null, scope: 'EPL-2026', team: 'Manchester City', hits: 2, of: 3, line: 1, values: [2, 0, 1], next: {kickoff: '2026-12-08T20:00:00Z', opponent: 'Barcelona', venue: 'away'}};
   assert.match(text(h.runsBlock({runs: {players: {on_target: [run], goals: []}}}, 'players')), /1\+ on target EH E\. Haaland Manchester City at Barcelona Tue 8 Dec, 22:00 2 0 1 2 of 3/);
+
+  assert.match(js, /if \(data\.runs === null && !isReferee\(\)\) cache\.clear\(\); else homeData\.set\(url, data\);/, 'a page opened during the refresh asks again');
 
   // Matchday's search box, and a server without "Top leagues" still answers.
   const css = static_('research.css');
