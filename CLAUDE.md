@@ -62,9 +62,10 @@ in the tracker before touching an older piece of work.
   - Frontend, approved by the owner 27 Dec, released 27 Dec 12:53 EET at 68a37b9: D162's empty-list wording, D163
     "Most likely" renamed "Spix's picks" in what members see (the data key stays `most_likely`), D164 only the listed
     bets marked "Spix's pick" in Explore (the board counts those), D165 the Matchday redesign (checkpoint eee93be).
-  - D166 Research Area redesign (owner approved the mockup 28 Dec): frontend merged 28 Dec at b78829f, not released.
-    Its faces, referee panel and "Most often lately" stay hidden until the backend's D167 data (in progress) is
-    merged; release the two together, then the frontend re-checks on the real response.
+  - D166 Research Area redesign (owner approved the mockup 28 Dec) and its data D167: both merged 28 Dec (frontend
+    8523aad, backend 4b2f760; main fc567af), not released. Display and read-only data only: no pick, schema or `.env`
+    change. The frontend checked its pages on D167's real code. Watch after release: the first uncached players call
+    on the Research main page took about 3 s on the Mac (then kept 10 minutes).
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
@@ -72,7 +73,7 @@ in the tracker before touching an older piece of work.
 - **Next dates.** API-Football: renew before about 2 Jan 2027, or the daily refresh fails on the free plan (as on
   30 Oct and 1 Dec). OpenAI shuts down `gpt-4o-mini` on 14 Jan 2027 (fallback model for Whale chat and the Discord
   commands). The Monday scorecard reports each week.
-- **Cache tags.** Cache tags are `matchday-20261227a` (style.css, app.js; D165), `picks-20261227a` (fixtures-tab.js; D163), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261228a` (the research files; D166), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
+- **Cache tags.** Cache tags are `matchday-20261227a` (style.css, app.js; D165), `picks-20261227a` (fixtures-tab.js; D163), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261228b` (the research files; D166), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
 - **Update this block** in the same commit as the tracker whenever a stage goes live or the current project
   changes. Keep it short: move finished detail to `docs/status-history.md`.
 
