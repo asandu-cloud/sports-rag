@@ -168,6 +168,17 @@ def _played(row: Mapping[str, Any]) -> Dict[str, Any]:
             "goals": add_known(row.get("home_goals"), row.get("away_goals"))}
 
 
+def card_total(row: Mapping[str, Any]) -> Optional[int]:
+    """Both sides' cards in one ``_match_stats_query`` row, or None without both sides' statistics."""
+    return _played(row)["cards"]
+
+
+def referee_spellings(repo, session, key: str, *, raw: str, year: int) -> List[str]:
+    """Every raw name of the referee: the alias table's, this match's, and any the table has not seen this season."""
+    known = {r["raw_name"] for r in repo.alias_rows(session, keys=[key])} | {raw}
+    return sorted(known | {n for n in repo.season_referee_names(session, year=year) if raw_referee_key(n) == key})
+
+
 def meeting(row: Mapping[str, Any]) -> dict:
     return {"event_id": str(row["api_football_id"]), "date": iso(row["kickoff_utc"]),
             "competition": {"code": row["competition"], "name": row["competition_name"]},
@@ -275,10 +286,8 @@ class ResearchMatchService:
         if ref is None:
             return None
         before, year, key = kickoff_utc(row), row["season_year"], ref["referee_key"]
-        names = self.repo.season_referee_names(session, year=year)
-        aliases = {r["raw_name"] for r in self.repo.alias_rows(session, keys=[key])} | {row["referee"]}
-        aliases |= {name for name in names if raw_referee_key(name) == key}
-        season = [r for r in self.repo.referee_rows(session, year, sorted(aliases))
+        aliases = referee_spellings(self.repo, session, key, raw=row["referee"], year=year)
+        season = [r for r in self.repo.referee_rows(session, year, aliases)
                   if kickoff_utc(r) < before]
         matches, per_match = cards_per_match(season)
         league_matches, league_per_match = cards_per_match(
@@ -288,6 +297,6 @@ class ResearchMatchService:
                 "league_matches": league_matches, "league_cards_per_match": league_per_match,
                 "last_matches": [{"date": iso(r["kickoff_utc"]),
                                   "competition": {"code": r["competition"], "name": r["competition_name"]},
-                                  "home": r["home_name"], "away": r["away_name"], "cards": _played(r)["cards"]}
-                                 for r in self.repo.referee_recent(session, sorted(aliases), before=before,
+                                  "home": r["home_name"], "away": r["away_name"], "cards": card_total(r)}
+                                 for r in self.repo.referee_recent(session, aliases, before=before,
                                                                    limit=REFEREE_MATCHES)]}

@@ -98,6 +98,15 @@ def _get_upcoming_service():
                                    outlook_hours=load_match_read_worker_settings().outlook_hours)
 
 
+def _get_next_service():
+    from data_platform.config import load_match_read_worker_settings
+    from data_platform.repositories.research import ResearchRepository
+    from data_platform.services.research_next import ResearchNextService
+    from web_app.routers import match_reads
+    return ResearchNextService(ResearchRepository(), load_read=_load_read, now=match_reads._utc_now,
+                               outlook_hours=load_match_read_worker_settings().outlook_hours)
+
+
 def _get_match_service():
     from data_platform.config import load_match_read_worker_settings
     from data_platform.repositories.research import ResearchRepository
@@ -108,7 +117,7 @@ def _get_match_service():
 
 
 def _get_home_service():
-    return ResearchHomeService()
+    return ResearchHomeService(gate=_gate)
 
 
 @router.get("/home")
@@ -131,6 +140,12 @@ def search(type: Literal["players", "teams", "referees"],
 @router.get("/players/{player_id}")
 def player(player_id: SubjectID, competition: CompetitionCode = None, season: SeasonYear = None):
     return _call(_get_research_service().profile, "player", player_id, competition=competition, season=season)
+
+
+@router.get("/players/{player_id}/next")
+def player_next(player_id: SubjectID):
+    """The player's club's next match, Spix's picks for it, starts against the opponent and the referee (D167)."""
+    return _gated(lambda: _get_next_service().player(player_id))
 
 
 @router.get("/teams/{team_id}")

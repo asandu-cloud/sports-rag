@@ -112,7 +112,9 @@ class ResearchRepository:
             q = q.where(p.player_id == player_id)
         return records(session, q.order_by(f.kickoff_utc.asc().nullsfirst(), f.id))
 
-    def team_rows(self, session, season_id, team_id=None):
+    @staticmethod
+    def _team_rows_query():
+        """Finished comparable-round matches, one row per team, with both sides' statistics."""
         t, f, opp = FixtureTeamStats, Fixture, aliased(FixtureTeamStats)
         opponent_id = case((Team.id == f.home_team_id, f.away_team_id), else_=f.home_team_id)
         q = select(Team.id.label("team_id"), (Team.id == f.home_team_id).label("is_home"),
@@ -125,10 +127,90 @@ class ResearchRepository:
         q = q.outerjoin(t, and_(t.fixture_id == f.id, t.team_id == Team.id))
         q = q.outerjoin(opp, and_(opp.fixture_id == f.id, opp.team_id == opponent_id))
         q = q.join(Competition, Competition.id == f.competition_id)
-        q = q.where(f.season_id == season_id, f.status.in_(FINISHED), comparable_rounds())
+        return q.where(f.status.in_(FINISHED), comparable_rounds()).order_by(f.kickoff_utc.asc().nullsfirst(), f.id)
+
+    def team_rows(self, session, season_id, team_id=None):
+        q = self._team_rows_query().where(Fixture.season_id == season_id)
         if team_id is not None:
             q = q.where(Team.id == team_id)
+        return records(session, q)
+
+    def season_team_rows(self, session, team_ids, *, year):
+        """``team_rows`` of these teams in season ``year``, every competition, with its code (D167)."""
+        q = self._team_rows_query().add_columns(Competition.code.label("competition"))
+        return records(session, q.where(Team.id.in_(list(team_ids)), self._season_year(year)))
+
+    @staticmethod
+    def _season_year(year):
+        return Fixture.season_id.in_(select(Season.id).where(Season.year == year))
+
+    def club_matches(self, session, team_ids, *, year):
+        """These teams' finished matches of season ``year`` that have player statistics: id, kickoff, teams (D167)."""
+        f, ids = Fixture, list(team_ids)
+        q = select(f.id, f.kickoff_utc, f.home_team_id, f.away_team_id)
+        q = q.join(Competition, Competition.id == f.competition_id)
+        return records(session, q.where(
+            self._season_year(year), f.status.in_(FINISHED), comparable_rounds(),
+            or_(f.home_team_id.in_(ids), f.away_team_id.in_(ids)),
+            select(FixturePlayerStats.id).where(FixturePlayerStats.fixture_id == f.id).exists()))
+
+    def players_in(self, session, fixture_ids, team_ids):
+        """Players with minutes for one of these teams in these matches (D167). The teams are matched here, not in
+        SQL: SQLite would pick the team index and walk every season the clubs have played."""
+        p, teams = FixturePlayerStats, set(team_ids)
+        q = select(p.player_id, p.team_id).where(p.fixture_id.in_(list(fixture_ids)), p.minutes > 0)
+        return {player_id for player_id, team_id in session.execute(q) if team_id in teams}
+
+    def season_player_rows(self, session, player_ids, *, year):
+        """``player_rows`` of these players in season ``year``, every competition and club, oldest first, with the
+        competition's code and the player's name (D167)."""
+        p, f = FixturePlayerStats, Fixture
+        q = select(*[getattr(p, c) for c in PLAYER_FIELDS], Player.name, Player.api_football_id, f.kickoff_utc,
+                   f.status, Competition.code.label("competition")).select_from(p)
+        q = q.join(f, f.id == p.fixture_id).join(Player, Player.id == p.player_id)
+        q = q.join(Competition, Competition.id == f.competition_id)
+        q = q.where(p.player_id.in_(list(player_ids)), self._season_year(year), f.status.in_(FINISHED), p.minutes > 0,
+                    comparable_rounds(), or_(p.team_id == f.home_team_id, p.team_id == f.away_team_id))
         return records(session, q.order_by(f.kickoff_utc.asc().nullsfirst(), f.id))
+
+    def scheduled(self, session, competition_ids, *, start, end):
+        """Unplayed fixtures of these competitions from ``start`` to before ``end``, kickoff order (D167)."""
+        f = Fixture
+        q = self._schedule_query().where(f.competition_id.in_(list(competition_ids)), f.status.in_(UNPLAYED),
+                                         f.kickoff_utc >= start, f.kickoff_utc < end)
+        return records(session, q.order_by(f.kickoff_utc, f.id))
+
+    def player_club(self, session, player_id):
+        """The team of the player's latest finished match and its season's year (D167), or None."""
+        p, f = FixturePlayerStats, Fixture
+        q = select(p.team_id, Season.year).join(f, f.id == p.fixture_id).join(Season, Season.id == f.season_id)
+        q = q.where(p.player_id == player_id, p.minutes > 0, f.status.in_(FINISHED))
+        rows = records(session, q.order_by(f.kickoff_utc.desc().nullslast(), f.id.desc()).limit(1))
+        return rows[0] if rows else None
+
+    def player_positions(self, session, player_id, *, year):
+        p, f = FixturePlayerStats, Fixture
+        return records(session, select(p.position).join(f, f.id == p.fixture_id).where(
+            p.player_id == player_id, p.minutes > 0, f.status.in_(FINISHED), self._season_year(year)))
+
+    def finished_count(self, session, team_id, *, year, before):
+        f = Fixture
+        return session.scalar(select(func.count()).select_from(f).where(
+            or_(f.home_team_id == team_id, f.away_team_id == team_id), f.status.in_(FINISHED), f.kickoff_utc < before,
+            self._season_year(year)))
+
+    def starts_against(self, session, team_id, *, year, position, before, min_minutes):
+        """Appearances of ``min_minutes`` or more in ``position`` against the team in season ``year``, every
+        competition, newest first (D167). The caller keeps the starts."""
+        p, f = FixturePlayerStats, Fixture
+        q = select(*[getattr(p, c) for c in PLAYER_FIELDS], Player.name, Player.api_football_id,
+                   Team.name.label("team_name"), f.kickoff_utc, f.status).select_from(f)
+        q = q.join(p, p.fixture_id == f.id).join(Player, Player.id == p.player_id).join(Team, Team.id == p.team_id)
+        q = q.where(or_(and_(f.home_team_id == team_id, p.team_id == f.away_team_id),
+                        and_(f.away_team_id == team_id, p.team_id == f.home_team_id)),
+                    self._season_year(year), f.status.in_(FINISHED), f.kickoff_utc < before, p.position == position,
+                    p.minutes >= min_minutes)
+        return records(session, q.order_by(f.kickoff_utc.desc(), f.id.desc(), Player.name, p.player_id))
 
     def referee_rows(self, session, year=None, aliases=None):
         f, home, away = Fixture, aliased(FixtureTeamStats), aliased(FixtureTeamStats)
