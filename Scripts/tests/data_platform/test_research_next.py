@@ -224,6 +224,29 @@ def test_home_without_matches_in_the_next_week_has_empty_runs(session_factory, d
     assert set(out["runs"]["players"]) == set(research_runs.PLAYER_RUNS) and not any(out["runs"]["players"].values())
 
 
+def test_home_lists_every_match_of_the_first_three_days_with_one(session_factory, data):
+    days = [2, 2, 2, 3, 3, 5, 5, 6]  # matches already on days 2 and 3; day 6 is the fourth with a match
+    with session_factory() as s:
+        cup = s.scalar(select(Fixture).where(Fixture.api_football_id == int(data["cup"])))
+        for i, day in enumerate(days * 2):
+            s.add(Fixture(api_football_id=20000 + i, competition_id=cup.competition_id, season_id=cup.season_id,
+                          home_team_id=cup.home_team_id, away_team_id=cup.away_team_id, status="NS",
+                          kickoff_utc=NOW + timedelta(days=day, minutes=i), referee="New Name" if day > 2 else None))
+
+    def shown(kind):
+        fixtures = home_service(session_factory).home(kind, league="top")["weekend"]["fixtures"]
+        return [(datetime.fromisoformat(f["kickoff"]) - NOW).days for f in fixtures]
+    assert shown("players") == shown("teams") == [2] * 7 + [3] * 5 + [5] * 4  # 16 matches, past the old 12
+    assert shown("referees") == [2] + [3] * 5 + [5] * 4  # only days and matches with a named referee
+    with session_factory() as s:
+        cup = s.scalar(select(Fixture).where(Fixture.api_football_id == int(data["cup"])))
+        for i in range(60):
+            s.add(Fixture(api_football_id=30000 + i, competition_id=cup.competition_id, season_id=cup.season_id,
+                          home_team_id=cup.home_team_id, away_team_id=cup.away_team_id, status="NS",
+                          kickoff_utc=NOW + timedelta(days=3, minutes=i)))
+    assert len(shown("teams")) == 40
+
+
 def test_home_still_answers_while_the_refresh_writes_without_the_last_10(session_factory, data):
     out = home_service(session_factory, gate=shut).home("players", league="top")
     assert out["runs"] is None and "on_target" not in out["weekend"]["fixtures"][0]["home"]

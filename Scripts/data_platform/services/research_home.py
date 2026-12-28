@@ -33,7 +33,8 @@ LEAGUE_GROUPS = {"top5": ("Top five leagues", TOP_FIVE),
                  "europe": ("European cups", EUROPE)}
 UPCOMING = ("NS", "TBD")
 WEEKEND_DAYS = 7
-WEEKEND_LIMIT = 12
+WEEKEND_MATCH_DAYS = 3  # the first UTC days with a match, whole, up to the limit (D167)
+WEEKEND_LIMIT = 40
 LEADER_LIMIT = 10
 TEAM_MIN_MATCHES = 3
 REFEREE_MIN_RANKED = 10
@@ -260,6 +261,8 @@ class ResearchHomeService:
         if kind == "referees":
             q = q.where(Fixture.referee.is_not(None))
         fixtures = [dict(r) for r in session.execute(q.order_by(Fixture.kickoff_utc, Fixture.id).limit(WEEKEND_LIMIT)).mappings()]
+        days = sorted({f["kickoff_utc"].date() for f in fixtures})[:WEEKEND_MATCH_DAYS]
+        fixtures = [f for f in fixtures if f["kickoff_utc"].date() in days]
         if not fixtures:
             return []
         team_ids = {f[k] for f in fixtures for k in ("home_team_id", "away_team_id")}

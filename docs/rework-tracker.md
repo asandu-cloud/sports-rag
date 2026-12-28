@@ -6663,6 +6663,8 @@ backend, D-number from the orchestrator).** Contract: the "Data" section of the 
   still answers, `runs` is null and that answer is kept 1 minute, not 10.
 - Runs count comparable rounds only, as the profile pages do. "Played in the last 10 days" also accepts the club's latest
   match, or a winter or international break would empty every list.
+- 28 Dec, asked by the frontend: `weekend.fixtures` holds every match of the first 3 UTC days that have one, up to 40
+  (it stopped at 12, partway through a busy Saturday). Same for every league and type.
 - Mac copy, 7 Dec: the players page takes 1 to 2 seconds uncached (0.2 to 0.3 before), teams and referees 0.1 to 0.2, the
   next match 0.02 without its read. The first version took 6 seconds: two queries walked each club's whole player history.
 
