@@ -710,6 +710,8 @@ def test_match_log_covers_whole_scope_for_charts(research):
     # A fixture without both teams' statistics keeps every stat unknown, never zero.
     missing = [m for m in team["match_log"] if not m["stats_observed"]]
     assert missing and all(m["values"]["corners_for"] is None for m in missing)
+    assert missing and all(m["values"]["opponent_fouls"] is None for m in missing)
+    assert observed and all(isinstance(m["values"]["opponent_fouls"], int) for m in observed)
 
     referee = service.profile("referee", ids["referee"], season=2025)
     for match in referee["match_log"]:

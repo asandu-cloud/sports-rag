@@ -15,21 +15,23 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from .. import fair_prices as fp
 from ..reference_price import audit_books
 from .match_read_metrics import match_metrics
 from ..research_stats import normalize_research_row
-from .research_profiles import (add_known, iso, most_common_position, raw_referee_key, referee_summary,
+from .research_profiles import (add_known, iso, most_common_position, photo, raw_referee_key, referee_summary,
                                 referee_values, starter, team_summary)
+from .research_runs import PLAYER_RUNS, most_played_scope
 from .research_upcoming import Read, _figure, _time, kickoff_utc, match_entry, one_decimal, refs_for
 
 SCHEMA_VERSION = "research-match.v1"
 TOTALS_KEYS = {"cards": "totals_cards_over_under", "goals": "totals", "corners": "totals_corners_over_under"}
 LAST_MATCHES, BOOKED, SHOOTERS, SHOOTER_FORM, STARTS_WINDOW = 10, 5, 8, 10, 5
 REFEREE_MATCHES, H2H_MATCHES, H2H_SINCE = 10, 6, 2023
+BOOKED_LATELY, BOOKED_LAST, BOOKED_MIN_MATCHES, BOOKED_DAYS = 6, 10, 6, 21  # D169
 
 
 def _results(canonical_results) -> List[Mapping[str, Any]]:
@@ -83,6 +85,12 @@ def read_block(card: Mapping[str, Any], canonical_results, *, status: str) -> di
             "markets": markets}
 
 
+def picks_of(read: Optional[Read]) -> List[Any]:
+    """The card's Spix's picks, or none while the read is not out."""
+    block = read[0].get("recommendations") if read else None
+    return list(block.get("most_likely") or []) if isinstance(block, Mapping) else []
+
+
 def last_match(row: Mapping[str, Any]) -> dict:
     """One of a team's last matches, from its side: ``ResearchRepository.team_recent``'s row."""
     row = normalize_research_row("team", row)
@@ -132,6 +140,31 @@ def likely_eleven(squad_rows: Sequence[Mapping[str, Any]]) -> List[dict]:
                            {"player_id": player_id, "name": rows[0]["name"], "position": "G", "starts_last_5": starts}))
     keeper = [player for _, player in sorted(ranked, key=lambda item: item[0])[:1]]
     return keeper + likely_starters(squad_rows, limit=10)
+
+
+def booked_lately(rows: Sequence[Mapping[str, Any]], *, year: int, at: datetime) -> List[dict]:
+    """The team's players by matches booked in their last 10 for it this season, then by fouls in them (D169).
+    ``rows``: ``ResearchRepository.team_player_rows``. A player has 6 matches or more, a booking among his last 10,
+    and played in the 21 days before ``at``, or in the team's latest match after a longer break."""
+    if not rows:
+        return []
+    line, number = PLAYER_RUNS["booked"]
+    since = min(at - timedelta(days=BOOKED_DAYS), kickoff_utc(rows[-1]))
+    by_player = defaultdict(list)
+    for row in rows:
+        by_player[row["player_id"]].append(row)
+    found = []
+    for player_id, own in by_player.items():
+        if len(own) < BOOKED_MIN_MATCHES or kickoff_utc(own[-1]) < since:
+            continue
+        last = [normalize_research_row("player", r) for r in own[-BOOKED_LAST:]]
+        values = [int(number(r) >= line) for r in last]
+        if any(values):
+            found.append({"player_id": player_id, "name": own[-1]["name"], "photo_url": photo(own[-1]["api_football_id"]),
+                          "scope": most_played_scope(own, year), "values": values, "hits": sum(values),
+                          "of": len(values), "fouls": sum(r["fouls_committed"] for r in last)})
+    found.sort(key=lambda p: (-p["hits"], -p["fouls"], p["name"], p["player_id"]))
+    return found[:BOOKED_LATELY]
 
 
 def appearance(row: Mapping[str, Any]) -> dict:
@@ -217,7 +250,8 @@ class ResearchMatchService:
         dates = [m["date"] for side in teams.values() for m in side["last_matches"]]
         dates += [m["date"] for m in (referee or {}).get("last_matches", [])] + [m["date"] for m in h2h]
         return {"schema_version": SCHEMA_VERSION, "fixture": fixture,
-                "read": None if read is None else read_block(read[0], read[1], status=fixture["read"]["status"]),
+                "read": None if read is None else {
+                    **read_block(read[0], read[1], status=fixture["read"]["status"]), "picks": picks_of(read)},
                 "teams": teams, "referee": referee, "h2h": h2h, "lineups": None,
                 "data_basis": {"latest_finished_kickoff": max(dates) if dates else None, "generated_at": iso(now),
                                "source": "canonical_database", "h2h_since_season": H2H_SINCE}}
@@ -278,6 +312,8 @@ class ResearchMatchService:
                 "booked": [{"player_id": r["player_id"], "name": r["name"], "yellow": int(r["yellow"]),
                             "red": int(r["red"]), "appearances": r["appearances"]}
                            for r in self.repo.booked(session, team_id, year=year, before=before, limit=BOOKED)],
+                "booked_lately": booked_lately(self.repo.team_player_rows(session, team_id, year=year, before=before),
+                                               year=year, at=min(self.now(), before)),
                 "shooters": [{**p, "last_10": form[p["player_id"]]} for p in starters],
                 "allowed": allowed}
 

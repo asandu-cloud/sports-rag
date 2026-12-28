@@ -51,7 +51,7 @@ def next_matches(fixtures: Sequence[Mapping[str, Any]]) -> Dict[int, dict]:
     return out
 
 
-def _scope(rows: Sequence[Mapping[str, Any]], year: int) -> str:
+def most_played_scope(rows: Sequence[Mapping[str, Any]], year: int) -> str:
     """The profile a row opens: the competition with most of the season's matches."""
     counts = Counter(r["competition"] for r in rows)
     return f"{min(counts, key=lambda code: (-counts[code], code))}-{year}"
@@ -81,7 +81,7 @@ def player_pool(rows, since: Mapping[int, datetime], upcoming: Mapping[int, dict
         if len(last) < LAST or sum(starter(r)[0] for r in last) < MIN_STARTS:
             continue
         pool.append({"id": player_id, "name": own[-1]["name"], "image_url": photo(own[-1]["api_football_id"]),
-                     "scope": _scope(own, year), "team_id": club, "team": upcoming[club]["team"],
+                     "scope": most_played_scope(own, year), "team_id": club, "team": upcoming[club]["team"],
                      "rows": [normalize_research_row("player", r) for r in last]})
     return pool
 
@@ -92,7 +92,7 @@ def team_pool(rows, upcoming: Mapping[int, dict], *, year: int) -> List[dict]:
     for row in rows:
         by_team[row["team_id"]].append(row)
     return [{"id": team_id, "name": upcoming[team_id]["team"], "image_url": upcoming[team_id]["logo_url"],
-             "scope": _scope(own, year), "team_id": team_id,
+             "scope": most_played_scope(own, year), "team_id": team_id,
              "rows": [normalize_research_row("team", r) for r in own[-LAST:]]}
             for team_id, own in by_team.items() if team_id in upcoming]
 

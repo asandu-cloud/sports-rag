@@ -110,6 +110,10 @@ def percentiles(values):
             for v in values] if n else []
 
 
+def photo(api_football_id):
+    return f"https://media.api-sports.io/football/players/{api_football_id}.png" if api_football_id else None
+
+
 def starter(row):
     if row.get("substitute") is not None:
         return not row["substitute"], "substitute_flag"
@@ -684,6 +688,7 @@ class ResearchProfileService:
                 "sot_for": row.get("shots_on"), "sot_against": row.get("opponent_shots_on"),
                 "opponent_cards": add_known(row.get("opponent_yellow_cards"), row.get("opponent_red_cards")),
                 "red_cards": row.get("red_cards"), "fouls": row.get("fouls_committed"),
+                "opponent_fouls": row.get("opponent_fouls_committed"),
                 "offsides": row.get("offsides"),
                 "possession": round(possession * 100, 1) if possession is not None else None})
         return base

@@ -10,19 +10,12 @@ from datetime import datetime
 from typing import Any, Callable, List, Mapping, Optional
 
 from ..research_stats import normalize_research_row
-from .research_home import photo
-from .research_match import card_total, referee_spellings
-from .research_profiles import POSITION_LABELS, add_known, iso, most_common_position, starter
+from .research_match import card_total, picks_of, referee_spellings
+from .research_profiles import POSITION_LABELS, add_known, iso, most_common_position, photo, starter
 from .research_upcoming import Read, kickoff_utc, match_entry, refs_for
 
 SCHEMA_VERSION = "research-player-next.v1"
 MIN_MINUTES, REFEREE_MATCHES = 45, 10
-
-
-def picks_of(read: Optional[Read]) -> List[Any]:
-    """The card's Spix's picks, or none while the read is not out."""
-    block = read[0].get("recommendations") if read else None
-    return list(block.get("most_likely") or []) if isinstance(block, Mapping) else []
 
 
 def start(row: Mapping[str, Any]) -> dict:
