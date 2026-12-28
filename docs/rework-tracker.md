@@ -6662,6 +6662,20 @@ Main page, Teams: the next-match card named each team twice (owner: "a bad look"
 goals count and a bar beside the name. In Players, a team with no player to show is left out of the lower part for the
 same reason. Research files `research-20261228d`. 33 JS files pass.
 
+**D169 — Data for the team and referee pages (29 Dec; owner approved the mockup, D168 is the frontend's part; backend,
+D-number from the orchestrator).** Contract: the "Data" section of the frontend's
+`2026-12-29-research-team-referee-design.md`. Additive and read-only: no pick, schema, index or `.env` change.
+- `GET /api/research/matches/{id}`: `read.picks`, the read's own Spix's picks as the player page gets them, `[]` when
+  none; `read` itself stays null while no read is out.
+- Same route: `teams.home|away.booked_lately`, up to 6 players by matches booked in their last 10 for the team this
+  season, then by fouls in those 10. Comparable rounds only, as the profile pages count, so its totals can differ from
+  the older `booked`, which counts every round. "The last 21 days" also accepts the team's latest match, as D167 does,
+  or a winter break would empty every list; for a past match both count back from its kickoff.
+- `GET /api/research/teams/{id}`: `match_log[].values.opponent_fouls`, null when unknown.
+- Mac copy, 7 Dec, 25 matches: the match route takes 0.06 to 0.10 s once the file is warm, the new list about 3 ms a
+  team. 11 of 50 lists were empty: clubs from leagues Spix does not store (Slavia Praha, Bodo/Glimt), with 5 European
+  matches so far against the 6 needed. Suite 4,066 passed, 5 skipped.
+
 **D167 — Data for the Research Area redesign (28 Dec; owner approved the redesign, D166 is the frontend's part;
 backend, D-number from the orchestrator).** Contract: the "Data" section of the frontend's
 `2026-12-28-research-area-redesign-design.md`. Additive and read-only: no pick, schema or `.env` change.

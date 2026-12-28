@@ -163,19 +163,30 @@ class ResearchRepository:
         q = select(p.player_id, p.team_id).where(p.fixture_id.in_(list(fixture_ids)), p.minutes > 0)
         return {player_id for player_id, team_id in session.execute(q) if team_id in teams}
 
-    def season_player_rows(self, session, player_ids, *, year):
-        """These players' rows in season ``year``, every competition and club, oldest first: the numbers
-        ``research_runs`` counts, the competition's code and the player's name (D167). The players are matched here,
-        not in SQL: binding thousands of ids costs SQLite more than reading the season."""
-        p, f, wanted = FixturePlayerStats, Fixture, set(player_ids)
+    def _run_rows_query(self, year):
+        """Season ``year``'s player matches, every competition and club, oldest first: the numbers ``research_runs``
+        counts, the competition's code and the player's name."""
+        p, f = FixturePlayerStats, Fixture
         q = select(*[getattr(p, c) for c in RUN_FIELDS], Player.name, Player.api_football_id, f.kickoff_utc,
                    f.status, Competition.code.label("competition")).select_from(p)
         q = q.join(f, f.id == p.fixture_id).join(Player, Player.id == p.player_id)
         q = q.join(Competition, Competition.id == f.competition_id)
         q = q.where(self._season_year(year), f.status.in_(FINISHED), p.minutes > 0, comparable_rounds(),
                     or_(p.team_id == f.home_team_id, p.team_id == f.away_team_id))
-        q = q.order_by(f.kickoff_utc.asc().nullsfirst(), f.id)
-        return [dict(row) for row in session.execute(q).mappings() if row["player_id"] in wanted]
+        return q.order_by(f.kickoff_utc.asc().nullsfirst(), f.id)
+
+    def season_player_rows(self, session, player_ids, *, year):
+        """``_run_rows_query``'s rows of these players (D167). The players are matched here, not in SQL: binding
+        thousands of ids costs SQLite more than reading the season."""
+        wanted = set(player_ids)
+        return [dict(row) for row in session.execute(self._run_rows_query(year)).mappings()
+                if row["player_id"] in wanted]
+
+    def team_player_rows(self, session, team_id, *, year, before):
+        """``_run_rows_query``'s rows of one team's players in its matches before ``before`` (D169)."""
+        return records(session, self._run_rows_query(year).where(
+            FixturePlayerStats.team_id == team_id, Fixture.kickoff_utc < before,
+            or_(Fixture.home_team_id == team_id, Fixture.away_team_id == team_id)))
 
     def scheduled(self, session, competition_ids, *, start, end):
         """Unplayed fixtures of these competitions from ``start`` to before ``end``, kickoff order (D167)."""

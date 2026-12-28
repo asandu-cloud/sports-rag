@@ -125,6 +125,15 @@ def test_match_carries_the_fixture_and_a_null_read_while_waiting(match):
     assert out["read"] is None and out["lineups"] is None
     ready = service(match, reads={"1557601": (card(), metrics_results())}).match("1557601")
     assert ready["read"]["status"] == "ready" and ready["read"]["cards_expected"] == 4.6
+    assert ready["read"]["picks"] == []
+
+
+def test_match_read_carries_spix_picks_as_the_player_page_does(match):
+    pick = {"label": "Over 2.5 goals", "market": "goals", "chance": 0.6, "typical_price": 1.6}
+    picked = card()
+    picked["recommendations"]["most_likely"] = [pick]
+    out = service(match, reads={"1557601": (picked, metrics_results())}).match("1557601")
+    assert out["read"]["picks"] == [pick]
 
 
 def test_match_route_404_for_unknown_event_and_422_for_a_bad_id(match, monkeypatch):

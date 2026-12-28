@@ -5,7 +5,7 @@ import pytest
 
 from data_platform.models import Competition, Fixture, Season, Team
 from data_platform.repositories.research import ResearchRepository
-from data_platform.services.research_match import ResearchMatchService
+from data_platform.services.research_match import ResearchMatchService, booked_lately
 
 NOW = datetime(2026, 8, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -69,7 +69,8 @@ def history(session_factory):
                 s.add(FixturePlayerStats(fixture_id=f.id, player_id=players[n].id, team_id=teams["Chelsea"].id,
                                          position=position, minutes=90 if starts else 15, substitute=not starts,
                                          shots_on=(i + len(n)) % 3, yellow_cards=int(i in YELLOWS.get(n, ())),
-                                         red_cards=int(n == "Cucurella" and i == 5)))
+                                         red_cards=int(n == "Cucurella" and i == 5),
+                                         fouls_committed=1 if n == "Cucurella" else None))
         old = play(2900, "EPL25", -300, "Chelsea", "Arsenal", (1, 1),
                    {"Chelsea": dict(shots_on=3), "Arsenal": dict(shots_on=3)})
         s.add(FixturePlayerStats(fixture_id=old.id, player_id=players["Palmer"].id, team_id=teams["Chelsea"].id,
@@ -105,6 +106,38 @@ def test_booked_is_the_top_five_by_cards_this_season(history):
     assert booked[0] == {"player_id": booked[0]["player_id"], "name": "Cucurella", "yellow": 3, "red": 1,
                          "appearances": 11}
     assert service(history).match("3200")["teams"]["away"]["booked"] == []  # Leeds: no player rows
+
+
+def test_booked_lately_is_each_players_last_ten_for_the_team_this_season(history):
+    teams = service(history).match("3200")["teams"]
+    lately = teams["home"]["booked_lately"]
+    assert [(p["name"], p["hits"]) for p in lately] == [
+        ("Cucurella", 3), ("Caicedo", 3), ("Enzo", 2), ("James", 2), ("Colwill", 1), ("Palmer", 1)]
+    # The last 10 leave out his booking in the second match; his red in the sixth counts as one.
+    assert lately[0] == {"player_id": lately[0]["player_id"], "name": "Cucurella", "scope": "EPL-2026",
+                         "photo_url": "https://media.api-sports.io/football/players/703.png",
+                         "values": [0, 0, 1, 1, 0, 1, 0, 0, 0, 0], "hits": 3, "of": 10, "fouls": 10}
+    assert lately[1]["fouls"] == 0 and teams["away"]["booked_lately"] == []  # Leeds: no player rows
+
+
+def lately_row(name, day, card=0, fouls=None, **changes):
+    return {"player_id": name, "name": name, "api_football_id": None, "minutes": 90, "status": "FT",
+            "kickoff_utc": NOW - timedelta(days=day), "competition": "EPL", "yellow_cards": card or None,
+            "red_cards": None, "fouls_committed": fouls, **changes}
+
+
+def test_booked_lately_needs_six_matches_a_booking_and_a_recent_one():
+    def season(name, last, matches=6, card=1, **changes):
+        return [lately_row(name, last + 7 * i, card if i == 0 else 0, **changes) for i in reversed(range(matches))]
+    rows = [*season("Six", 1), *season("Five", 1, matches=5), *season("Clean", 1, card=0), *season("Away", 22),
+            *season("Edge", 21), *season("Fouler", 1, fouls=2)]
+
+    def lately(rows):
+        return booked_lately(sorted(rows, key=lambda r: r["kickoff_utc"]), year=2026, at=NOW)
+    found = lately(rows)
+    assert [(p["name"], p["of"], p["fouls"]) for p in found] == [("Fouler", 6, 12), ("Edge", 6, 0), ("Six", 6, 0)]
+    # After a break longer than 21 days, whoever played the club's latest match still counts.
+    assert [p["name"] for p in lately([*season("Back", 30), *season("Gone", 40)])] == ["Back"]
 
 
 def test_shooters_are_up_to_eight_with_most_starts_in_the_last_five(history):

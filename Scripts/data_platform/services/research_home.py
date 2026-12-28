@@ -23,7 +23,7 @@ from ..research_stats import MIN_RANKED_PEERS, RANK_BUILD_PREFIX, normalize_rese
 from . import research_runs
 from .refresh_coordination import RefreshBusy
 from .research_match import card_total
-from .research_profiles import REFEREE_MATCHES, add_known, iso, utcnow
+from .research_profiles import REFEREE_MATCHES, add_known, iso, photo, utcnow
 from .research_upcoming import kickoff_utc
 
 TOP_FIVE = ("EPL", "LaLiga", "SerieA", "Bundesliga", "Ligue1")
@@ -55,10 +55,6 @@ TEAM_LEADERS = {
     "corners": ("Corners per match", lambda r: r.get("corners"), True),
     "cards": ("Cards per match", lambda r: add_known(r.get("yellow_cards"), r.get("red_cards")), True),
 }
-
-
-def photo(api_football_id):
-    return f"https://media.api-sports.io/football/players/{api_football_id}.png" if api_football_id else None
 
 
 def season_label(year):
