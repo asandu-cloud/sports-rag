@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 68a37b9, tag `prod-2026-12-27-1054` (27 Dec 12:53 EET; D162–D165 display). Way back: 58cad6b,
-  tag `prod-2026-12-27-0108`.
+- **Latest release:** 1780963, tag `prod-2026-12-28-1344` (28 Dec 15:44 EET; D166–D167 Research Area redesign). Way
+  back: 68a37b9, tag `prod-2026-12-27-1054`.
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -62,10 +62,9 @@ in the tracker before touching an older piece of work.
   - Frontend, approved by the owner 27 Dec, released 27 Dec 12:53 EET at 68a37b9: D162's empty-list wording, D163
     "Most likely" renamed "Spix's picks" in what members see (the data key stays `most_likely`), D164 only the listed
     bets marked "Spix's pick" in Explore (the board counts those), D165 the Matchday redesign (checkpoint eee93be).
-  - D166 Research Area redesign (owner approved the mockup 28 Dec) and its data D167: both merged 28 Dec (frontend
-    8523aad, backend 4b2f760; main fc567af), not released. Display and read-only data only: no pick, schema or `.env`
-    change. The frontend checked its pages on D167's real code. Watch after release: the first uncached players call
-    on the Research main page took about 3 s on the Mac (then kept 10 minutes).
+  - D166 Research Area redesign (owner approved the mockup 28 Dec) and its data D167: **released 28 Dec 15:44 EET**
+    at 1780963. Display and read-only data only: no pick, schema or `.env` change. On the server the Research main
+    page's players data takes about 3 s uncached (teams and referees 0.2 s), then is kept 10 minutes.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
