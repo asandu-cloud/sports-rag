@@ -6668,6 +6668,16 @@ backend, D-number from the orchestrator).** Contract: the "Data" section of the 
   (it stopped at 12, partway through a busy Saturday). Same for every league and type.
 - Mac copy, 7 Dec: the players page takes 1 to 2 seconds uncached (0.2 to 0.3 before), teams and referees 0.1 to 0.2, the
   next match 0.02 without its read. The first version took 6 seconds: two queries walked each club's whole player history.
+- Released 28 Dec, 15:44 EET (1780963). On the server the uncached players page took 2.94 s, teams 0.19, referees 0.12
+  (orchestrator). Follow-up, only if the owner asks: nearly all of it is `season_player_rows`, about 22,000 rows for some
+  1,900 players on the Mac copy. Ideas, not tested: first drop players without 8 starts this season, or keep one
+  pool for every league filter instead of reading it again for each.
+- Speed-up built (28 Dec, owner's go: "yes, have the backend speed up the players list"). `season_player_rows` sent some
+  1,900 player ids to SQLite, which looked each one up in every match. It now reads the season once, only the numbers
+  the runs count, and matches the players in Python. No player is dropped and the output is the same: 68 pages on the
+  Mac copy (17 league filters, 4 dates) and `top` and `all` on the server. Uncached, on the server (28 Dec, read-only):
+  `top` 2.8–2.9 s to 1.5–1.7, `all` 4.9 to 2.4–2.6. Mac copy: 0.9 to 0.5 and 1.9 to 0.75; with nothing in the disk
+  cache only 3.9 to 3.6 and 6.1 to 5.0. The two earlier ideas were not needed. Suite 4,063 passed, 5 skipped.
 
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i

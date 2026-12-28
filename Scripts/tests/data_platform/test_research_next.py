@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 
 from data_platform.models import (Competition, Fixture, FixturePlayerStats, FixtureTeamStats, Player,
                                   ResearchRefereeAlias, Season, Team)
@@ -187,6 +187,17 @@ def test_home_player_runs_count_every_competition_and_only_regular_starters(sess
         "photo_url": "https://media.api-sports.io/football/players/500.png"}
     assert side["away"]["on_target"] is None
     assert side["home"]["top_scorer"]["shots_on_target"] == sum([5, *SHOTS_ON]) - SHOTS_ON[3]  # league only, as before
+
+
+def test_the_season_read_keeps_only_the_asked_players_without_naming_them_in_sql(session_factory, data):
+    # Thousands of ids in the query cost SQLite more than reading the whole season (D167).
+    asked, sent = {data["Striker"], *range(10_000, 12_000)}, []
+    with session_factory() as s:
+        event.listen(s.get_bind(), "before_cursor_execute", lambda *args: sent.append(args[3]))
+        rows = ResearchRepository(session_factory).season_player_rows(s, asked, year=2026)
+    assert {r["player_id"] for r in rows} == {data["Striker"]} and [r["shots_on"] for r in rows] == [5, *SHOTS_ON]
+    assert {r["competition"] for r in rows} == {"EPL", "UCL"} and rows[0]["name"] == "Striker"
+    assert len(sent) == 1 and len(sent[0]) < 50
 
 
 def test_home_team_runs_and_over_2_5(session_factory, data):
