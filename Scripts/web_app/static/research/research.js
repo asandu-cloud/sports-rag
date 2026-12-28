@@ -1,8 +1,10 @@
-import {catalogues, rankMetrics, rankGroups, frequencyLabels} from './data.js?v=research-20261227a';
-import {one, fromProfileRow, teamLead, teamLeadSub, glance, stackedColumns, passes, hitCount, linesFor, defaultLine, statAnswer, rankCard as rankCardFor, refereeAnswer, LINES, headlineLead, columnHeadroom, upDown} from './insight.js?v=research-20261227a';
-import {railHTML, barHTML, sheetHTML, headNext} from './upcoming.js?v=research-20261227a';
-import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261227a';
-import {playedReport, glanceCard, glanceSheet} from './played.js?v=research-20261227a';
+import {catalogues, rankMetrics, rankGroups, frequencyLabels} from './data.js?v=research-20261228a';
+import {one, fromProfileRow, teamLead, teamLeadSub, glance, stackedColumns, passes, hitCount, linesFor, defaultLine, statAnswer, rankCard as rankCardFor, refereeAnswer, LINES, headlineLead, columnHeadroom, upDown} from './insight.js?v=research-20261228a';
+import {railHTML, barHTML, sheetHTML, headNext} from './upcoming.js?v=research-20261228a';
+import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261228a';
+import {playedReport, glanceCard, glanceSheet} from './played.js?v=research-20261228a';
+import {nextMatches, runsBlock} from './home.js?v=research-20261228a';
+import {nextMatch, seasonTable, seasonScopes, mergeLogs, mountPlayer, freshView} from './player.js?v=research-20261228a';
 
 const API = '/api/research';
 // The site's loaders (loaders.js, D112), with the old line if the kit or its styles are missing.
@@ -181,8 +183,8 @@ function mountResearch(root, navigate, back = () => {}) {
   }
 
 
-  // ----- Landing: recently viewed, this weekend, season leaders -----
-  const LEAGUES = [['top5', 'Top five'], ['EPL', 'Premier League'], ['LaLiga', 'La Liga'], ['SerieA', 'Serie A'],
+  // ----- Landing: recently viewed, the next matches by day, what happens most often lately, season leaders (D166) -----
+  const LEAGUES = [['top', 'Top leagues'], ['EPL', 'Premier League'], ['LaLiga', 'La Liga'], ['SerieA', 'Serie A'],
     ['Bundesliga', 'Bundesliga'], ['Ligue1', 'Ligue 1'], ['europe', 'European cups'], ['all', 'All competitions']];
   const BOARDS = {
     players: {main: [['goals', 'Goals'], ['shots_on_target', 'On target'], ['assists', 'Assists']], side: ['cards', 'Most cards']},
@@ -195,11 +197,8 @@ function mountResearch(root, navigate, back = () => {}) {
   };
   const homeData = new Map();
   let homeToken = 0;
-  state.league = LEAGUES.some(([key]) => key === store.get('spix-research-league')) ? store.get('spix-research-league') : 'top5';
-  state.board = {}; state.expanded = {};
-  const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-  const kickoff = iso => { const d = new Date(iso); return {day: d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'}), time: d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}; };
-  const tier = pct => pct == null ? '' : pct >= 67 ? '<span class="tag strict">Strict</span>' : pct <= 33 ? '<span class="tag lenient">Lenient</span>' : '<span class="tag">Average</span>';
+  state.league = LEAGUES.some(([key]) => key === store.get('spix-research-league')) ? store.get('spix-research-league') : 'top';
+  state.board = {}; state.expanded = {}; state.run = {};
   const routeTo = (area, id, scope) => [area, encodeURIComponent(id), scope].filter(Boolean).join('/');
   function saveRecent(profile) {
     const all = store.get('spix-research-recent', {}), s = profile.subject, id = String(s.referee_key ?? s.id);
@@ -227,10 +226,11 @@ function mountResearch(root, navigate, back = () => {}) {
   async function renderHome(focus) {
     const area = state.area, url = `${API}/home?type=${area}&league=${encodeURIComponent(state.league)}`, token = ++homeToken;
     if (homeData.has(url)) return drawHome(homeData.get(url), focus);
-    $('researchHome').innerHTML = homeTop() + loading('roll', 'Loading this weekend and the season leaders');
+    $('researchHome').innerHTML = homeTop() + loading('roll', 'Loading the next matches');
     restoreFocus(focus);
     try {
-      const data = await load(url);
+      // "Top leagues" adds the Champions League (D167); a server that does not know it yet gives the top five.
+      const data = await load(url).catch(error => { if (state.league === 'top') return load(url.replace('league=top', 'league=top5')); throw error; });
       homeData.set(url, data);
       if (token === homeToken && area === state.area) drawHome(data, focus);
     } catch (error) {
@@ -241,43 +241,9 @@ function mountResearch(root, navigate, back = () => {}) {
   }
   function restoreFocus(selector) { if (selector) $('researchHome').querySelector(selector)?.focus({preventScroll: true}); }
   function drawHome(d, focus) {
-    $('researchHome').innerHTML = homeTop() + weekendBlock(d) + leadersBlock(d) + homeFoot(d);
+    $('researchHome').innerHTML = homeTop() + nextMatches(d, state.area) + runsBlock(d, state.area, state.run[state.area]) + leadersBlock(d) + homeFoot(d);
     wireImages($('researchHome'));
     restoreFocus(focus);
-  }
-  function weekendBlock(d) {
-    const list = d.weekend.fixtures;
-    if (!list.length) return '';
-    return `<section class="home-block" aria-labelledby="weekendTitle"><div class="sec-h"><h3 id="weekendTitle">${isReferee() ? 'Appointed this weekend' : 'Playing this weekend'}</h3><small>Next 7 days · ${escape(d.league.label)}</small></div><div class="rail" tabindex="0" aria-label="Upcoming matches. Scroll sideways for more.">${list.map(fixtureCard).join('')}</div></section>`;
-  }
-  function personRow(route, pic, title, sub, stat) {
-    const tag = route ? 'button' : 'div', attrs = route ? ` type="button" data-go="${escape(route)}"` : '';
-    return `<${tag} class="who${route ? '' : ' is-static'}"${attrs}>${pic}<span class="who-text"><strong>${escape(title)}</strong><small>${escape(sub)}</small></span><span class="stat">${stat}</span></${tag}>`;
-  }
-  function fixtureCard(f) {
-    const k = kickoff(f.kickoff);
-    const meta = `<div class="fx-meta"><span><b>${k.day}</b> · ${k.time}</span><span>${escape(f.competition.name)}</span></div>`;
-    if (isReferee()) {
-      const r = f.referee, c = r.cards;
-      const row = personRow(r.referee_key && routeTo('referees', r.referee_key), badge(null, r.name, false, false), r.name, `${f.home.name} v ${f.away.name}`,
-        c ? `<b>${fixed(c.cards_per_match)}</b>cards/match` : '<b>–</b>no rate');
-      const foot = c ? `${tier(c.percentile)}<span>${escape(c.season_label)} · ${plural(c.matches, 'match', 'matches')}</span>` : '<span>Fewer than 15 matches in a recent season</span>';
-      return `<article class="fx-card">${meta}${row}<div class="fx-foot">${foot}</div></article>`;
-    }
-    const rows = ['home', 'away'].map(side => {
-      const t = f[side];
-      if (isPlayer()) {
-        const p = t.top_scorer;
-        if (!p) return personRow(routeTo('teams', t.id, f.scope), badge(t.logo_url, t.name, true, false), t.name, 'No goals yet this season', '');
-        return personRow(routeTo('players', p.player_id, p.scope), badge(p.photo_url, p.name, false, false), p.name,
-          `${t.name} · ${p.shots_on_target} on target`, `<b>${p.goals}</b>${p.goals === 1 ? 'goal' : 'goals'} in ${p.appearances}`);
-      }
-      const st = t.standing;
-      return personRow(routeTo('teams', t.id, st ? f.scope : null), badge(t.logo_url, t.name, true, false), t.name,
-        st ? `${st.goals_for}–${st.goals_against} goals from ${st.played}` : f.competition.name,
-        st ? `<b>${ordinal(st.position)}</b>${st.points} pts` : '');
-    }).join('');
-    return `<article class="fx-card">${meta}${rows}${!isPlayer() && f.referee ? `<div class="fx-foot"><span>Referee: ${escape(f.referee.name)}</span></div>` : ''}</article>`;
   }
   function leadersBlock(d) {
     const boards = d.leaders.boards, conf = BOARDS[state.area], season = d.leaders.season?.label || '';
@@ -290,7 +256,7 @@ function mountResearch(root, navigate, back = () => {}) {
     const main = `<section class="card home-card">${head}<div role="tabpanel">${boardList(active, boards[active])}</div></section>`;
     const [sideKey, sideTitle] = conf.side;
     const side = `<section class="card home-card"><div class="sec-h"><h3>${sideTitle}</h3><small>${escape(season)}</small></div>${boardList(sideKey, boards[sideKey])}</section>`;
-    return `<div class="home-grid">${main}${side}</div>`;
+    return `<details class="rh-leaders"${state.leadersOpen ? ' open' : ''}><summary><span>Season leaders <small>${escape(season)}</small></span><span class="fold-go" aria-hidden="true">›</span></summary><div class="home-grid">${main}${side}</div></details>`;
   }
   function boardList(key, board) {
     if (!board?.rows?.length) return `<p class="note">Not enough matches yet.${state.area === 'teams' ? ' Teams appear after three matches with statistics.' : ''}</p>`;
@@ -375,7 +341,8 @@ function mountResearch(root, navigate, back = () => {}) {
     closeSheet(false);
     $('nextBar').hidden = true; $('nextBar').innerHTML = '';
     $('profileBody').classList.remove('has-next-bar');
-    const [route, id] = kind === 'players' ? ['teams', d.subject.club?.id] : [kind, state.id];
+    if (kind === 'players') return showPlayerParts(d, token);
+    const [route, id] = [kind, state.id];
     if (id == null) return;
     const upcoming = await load(`${API}/${route}/${encodeURIComponent(id)}/upcoming?limit=${kind === 'teams' ? 3 : 1}`).catch(() => null);
     if (token !== upcomingToken || state.rendered !== d) return;
@@ -388,8 +355,36 @@ function mountResearch(root, navigate, back = () => {}) {
       $('profileBody').classList.toggle('has-next-bar', !!bar);
       wireImages($('nextRail')); wireImages($('nextBar'));
     } else {
-      $('headNext').innerHTML = headNext(upcoming?.matches?.[0], kind === 'players' ? 'Next match' : 'Next appointment');
+      $('headNext').innerHTML = headNext(upcoming?.matches?.[0], 'Next appointment');
     }
+  }
+  // The player page (D166) draws at once from the profile it has, then again as the season's other competitions and the
+  // next match arrive. The next match comes from D167's route, or from the club's upcoming matches without it.
+  async function showPlayerParts(d, token) {
+    const playing = d.season.year === seasonNow(), club = d.subject.club?.id;
+    const view = state.playerView = freshView();
+    let profiles = [d], next = null;
+    const stale = () => token !== upcomingToken || state.rendered !== d;
+    const draw = () => {
+      if (stale()) return;
+      const bets = $('playerBets');
+      if (bets) mountPlayer(bets, {log: mergeLogs(profiles), next, position: d.subject.position?.code, view, onImages: wireImages});
+      $('playerSeason').innerHTML = seasonTable(profiles, d.season.label, scopePicker(d));
+    };
+    draw();
+    const others = seasonScopes(d).filter(s => s.competition.code !== d.competition?.code);
+    const rest = Promise.all(others.map(s => load(profileUrl('players', state.id, `${s.competition.code}-${s.season.year}`)).catch(() => null)))
+      .then(found => { if (found.some(Boolean)) { profiles = [d, ...found.filter(Boolean)]; draw(); } });
+    if (playing) {
+      const found = await load(`${API}/players/${encodeURIComponent(state.id)}/next`).catch(() => null)
+        || (club == null ? null : await load(`${API}/teams/${encodeURIComponent(club)}/upcoming?limit=1`).then(u => ({match: u.matches?.[0]})).catch(() => null));
+      if (stale()) return;
+      next = state.playerNext = found;
+      $('headNext').innerHTML = nextMatch(next);
+      wireImages($('headNext'));
+      if (next?.opponent || next?.referee) draw();
+    }
+    await rest;
   }
   // D107 task 8: on a shooting statistic, what the club's next opponent allows (B1 finds the match, B2 the figure).
   const SHOOTING = new Set(['shots', 'shots_on_target', 'goals']);
@@ -551,10 +546,7 @@ function mountResearch(root, navigate, back = () => {}) {
     const stack = (...cards) => { const list = cards.filter(Boolean); return list.length > 1 ? `<div class="stack">${list.join('')}</div>` : list[0] || ''; };
     if (kind === 'teams') return `<div class="team-layout"><div class="team-main">${profileHead(d)}<div id="teamAnswer">${teamAnswer(d)}</div>${teamFolds(d)}${dataFoot(d)}</div><div id="nextRail"></div></div>`;
     if (kind === 'referees') return profileHead(d) + '<div id="headNext"></div>' + `<div id="refAnswer">${refereeBlock(d)}</div>` + refereeFolds(d) + dataFoot(d);
-    const top = profileHead(d) + '<div id="headNext"></div>' + profileLead(d) + seasonLine(d);
-    let body;
-    if (kind === 'players') body = pair(rankCard(d), stack(howOftenCard(d), minutesCard(d))) + pair(lastTenCard(d), funnelCard(d));
-    return top + body + advancedBlock(d) + dataFoot(d);
+    return profileHead(d) + '<div id="headNext"></div>' + (d.match_log?.length ? '<div id="playerBets"></div>' : profileLead(d)) + '<div id="playerSeason"></div>' + dataFoot(d);
   }
   // The team page answers first (D107): a lead from the last 10, the sketch's glance rows and the match totals by
   // match, for the market the bettor last chose. The older cards fold away underneath.
@@ -596,12 +588,14 @@ function mountResearch(root, navigate, back = () => {}) {
   }
 
   function scopePicker(d) {
-    const scopes = d.available_scopes || [];
+    let scopes = d.available_scopes || [];
+    // A player's page covers every competition of a season (D166), so its menu lists each season once.
+    if (isPlayer()) scopes = scopes.filter((s, i, all) => s.season.year === d.season.year ? `${s.competition.code}-${s.season.year}` === scopeOf(d) : all.findIndex(o => o.season.year === s.season.year) === i);
     if (scopes.length < 2) return `<span class="scope-single">${escape(d.season.label)}${d.competition ? ' · ' + escape(d.competition.name) : ''}</span>`;
     const selected = scopeOf(d);
     const options = scopes.map(s => {
       const value = isReferee() ? String(s.season.year) : `${s.competition.code}-${s.season.year}`;
-      const label = isReferee() ? `${s.season.label} · ${plural(s.matches, 'match', 'matches')}` : `${s.season.label} · ${s.competition.name} (${s.matches})`;
+      const label = isPlayer() ? s.season.label : isReferee() ? `${s.season.label} · ${plural(s.matches, 'match', 'matches')}` : `${s.season.label} · ${s.competition.name} (${s.matches})`;
       return `<option value="${escape(value)}"${value === selected ? ' selected' : ''}>${escape(label)}</option>`;
     }).join('');
     return `<label class="scope-picker"><span>Season</span><select id="scopeSelect">${options}</select></label>`;
@@ -627,7 +621,7 @@ function mountResearch(root, navigate, back = () => {}) {
       meta = ['Referee', s.country, `${plural(d.totals.matches, 'match', 'matches')} in ${d.season.label}`];
       chips = (d.competition_breakdown || []).map(c => `<span class="chip">${escape(c.competition)} · ${c.matches}</span>`);
     }
-    return `<div class="p-head">${pic}<div class="p-title"><h2 class="p-name" tabindex="-1">${escape(s.name)}</h2><div class="p-meta">${meta.filter(Boolean).map(m => `<span>${escape(m)}</span>`).join('')}</div>${chips.length ? `<div class="p-chips">${chips.join('')}</div>` : ''}</div>${scopePicker(d)}</div>`;
+    return `<div class="p-head">${pic}<div class="p-title"><h2 class="p-name" tabindex="-1">${escape(s.name)}</h2><div class="p-meta">${meta.filter(Boolean).map(m => `<span>${escape(m)}</span>`).join('')}</div>${chips.length ? `<div class="p-chips">${chips.join('')}</div>` : ''}</div>${kind === 'players' ? '' : scopePicker(d)}</div>`;
   }
   function profileLead(d) {
     const lead = headlineLead(d.headline, d.ranking);
@@ -640,9 +634,7 @@ function mountResearch(root, navigate, back = () => {}) {
   }
   function seasonLine(d) {
     const t = d.totals;
-    const items = state.area === 'players'
-      ? [[t.appearances, 'Appearances'], [t.minutes, 'Minutes'], [t.goals, 'Goals'], [t.assists, 'Assists'], [t.shots, 'Shots'], [t.yellow_cards, 'Yellow cards']]
-      : state.area === 'teams'
+    const items = state.area === 'teams'
         ? [[t.matches, 'Matches'], [t.goals_for, 'Scored'], [t.goals_against, 'Conceded'], [t.clean_sheets, 'Clean sheets'], [t.corners_for, 'Corners won'], [t.cards, 'Cards']]
         : [[t.matches, 'Matches'], [t.cards, 'Cards'], [t.yellows, 'Yellows'], [t.reds, 'Reds'], [t.fouls, 'Fouls']];
     return `<div class="season-line">${items.map(([v, label]) => `<div><b>${whole(v)}</b><span>${label}</span></div>`).join('')}</div>`;
@@ -696,16 +688,7 @@ function mountResearch(root, navigate, back = () => {}) {
     if (!last.length) return '';
     const kind = state.area;
     let chart, title, small;
-    if (kind === 'players') {
-      const items = last.map(m => ({...m, on: m.values.shots_on_target, off: m.values.shots_off_target ?? (m.values.shots != null && m.values.shots_on_target != null ? m.values.shots - m.values.shots_on_target : null)}));
-      title = `Last ${plural(items.length, 'appearance')}`; small = 'Shots, on target and goals';
-      chart = columnChart({items, minimum: 4, segs: [{key: 'on', color: '--chart-1'}, {key: 'off', color: '--chart-muted'}], dots: m => m.values.goals,
-        label: `Shots in each of the last ${items.length} appearances, split into on target and off target, with goals marked`,
-        tipFor: m => `${day(m.date)} ${venueWord(m)} ${opp(m)}: ${m.values.shots ?? '?'} shots, ${m.values.shots_on_target ?? '?'} on target, ${plural(m.values.goals ?? 0, 'goal')}, ${m.values.minutes} min`,
-        xLabel: m => `<span><b>${escape(m.opponent?.abbreviation || short(m.opponent))}</b>${m.venue === 'home' ? 'H' : 'A'}</span>`,
-        legend: '<span><i style="background:var(--chart-1)"></i>On target</span><span><i style="background:var(--chart-muted)"></i>Off target or blocked</span><span><i class="dot" style="background:var(--text)"></i>Goal</span>',
-        table: `<table><thead><tr><th>Date</th><th>Opponent</th><th>Min</th><th>Shots</th><th>On target</th><th>Goals</th></tr></thead><tbody>${last.map(m => `<tr><td>${day(m.date)}</td><td>${escape(opp(m))} (${m.venue === 'home' ? 'H' : 'A'})</td><td>${m.values.minutes ?? '–'}</td><td>${m.values.shots ?? '–'}</td><td>${m.values.shots_on_target ?? '–'}</td><td>${m.values.goals ?? '–'}</td></tr>`).join('')}</tbody></table>`});
-    } else if (kind === 'teams') {
+    if (kind === 'teams') {
       const hasXg = last.some(m => m.values.xg_for != null);
       const [forKey, againstKey, what] = hasXg ? ['xg_for', 'xg_against', 'Expected goals'] : ['goals_for', 'goals_against', 'Goals'];
       title = hasXg ? 'Chances by match' : 'Goals by match'; small = `${what}, last ${last.length}`;
@@ -729,30 +712,6 @@ function mountResearch(root, navigate, back = () => {}) {
         table: `<table><thead><tr><th>Date</th><th>Match</th><th>Competition</th><th>Cards</th><th>Fouls</th></tr></thead><tbody>${last.map(m => `<tr><td>${day(m.date)}</td><td>${escape(m.home.name)} v ${escape(m.away.name)}</td><td>${escape(m.competition)}</td><td>${m.values.cards ?? '–'}</td><td>${m.values.fouls ?? '–'}</td></tr>`).join('')}</tbody></table>`});
     }
     return `<section class="card"><div class="card-h"><h3>${title}</h3><small>${small}</small></div>${chart}</section>`;
-  }
-  function minutesCard(d) {
-    const last = lastTen(d).filter(m => m.values?.minutes != null);
-    if (!last.length) return '';
-    const top = Math.max(90, ...last.map(m => m.values.minutes)), h = 56;
-    const role = d.role_summary;
-    const room = columnHeadroom(last.map(m => ({top: m.values.minutes / top * h, dots: 0})), h);
-    const strip = `<div class="chart"><div class="plot" style="padding-top:${room}px" role="img" aria-label="Minutes played in each of the last ${last.length} appearances">
-      <div class="yaxis" style="height:${h}px"><span style="bottom:0%">0</span><span style="bottom:${90 / top * 100}%">90</span></div>
-      <div class="bars" style="height:${h}px;grid-template-columns:repeat(${last.length},minmax(0,1fr))"><span class="gridline" style="bottom:${90 / top * 100}%"></span>${last.map(m => {
-        const text = `${day(m.date)} ${venueWord(m)} ${opp(m)}: ${m.values.minutes} minutes${m.started === false ? ', came off the bench' : ''}`;
-        return `<div class="ccol"><div class="colwrap" tabindex="0" data-tip="${escape(text)}" aria-label="${escape(text)}"><b class="cv cv-abs" style="bottom:${m.values.minutes / top * h + 3}px">${m.values.minutes}</b><span class="stack-col"><i style="height:${m.values.minutes / top * h}px;background:var(${m.started === false ? '--chart-muted' : '--chart-1'})"></i></span></div></div>`;
-      }).join('')}</div></div>
-      <div class="legend"><span><i style="background:var(--chart-1)"></i>Started</span><span><i style="background:var(--chart-muted)"></i>Off the bench</span></div></div>`;
-    return `<section class="card"><div class="card-h"><h3>Minutes</h3><small>Last ${plural(last.length, 'appearance')}</small></div>${strip}<p class="card-note">${role ? `Started ${role.starts} of ${plural(role.appearances, 'appearance')} this season. ` : ''}Per-90 rates only count minutes on the pitch.</p></section>`;
-  }
-  function funnelCard(d) {
-    const f = d.shooting_funnel;
-    if (!f?.shots) return '';
-    const onT = Math.round(f.shots_on_target / f.shots * 100), conv = Math.round(f.goals / f.shots * 100);
-    return `<section class="card"><div class="card-h"><h3>Shooting</h3><small>${escape(d.season.label)} totals</small></div>
-      <div class="funnel" role="img" aria-label="Shooting funnel: ${f.shots} shots, ${f.shots_on_target} on target, ${f.goals} goals">
-      <div><span>Shots</span><i style="width:100%"></i><b>${f.shots}</b></div><div><span>On target</span><i style="width:${f.shots_on_target / f.shots * 100}%"></i><b>${f.shots_on_target}</b></div><div><span>Goals</span><i style="width:${f.goals / f.shots * 100}%"></i><b>${f.goals}</b></div></div>
-      <p class="card-note">${onT}% of shots hit the target and ${conv}% were scored.</p></section>`;
   }
   function homeAwayCard(d) {
     const ha = d.home_away;
@@ -786,14 +745,7 @@ function mountResearch(root, navigate, back = () => {}) {
     const m = d.metrics, t = d.totals, cell = (label, value, note) => value == null ? '' : `<div><span>${label}</span><b>${escape(value)}</b>${note ? `<p>${escape(note)}</p>` : ''}</div>`;
     const compare = metric => metric?.comparison_text ? cap(metric.comparison_text) : '';
     let cells = '';
-    if (state.area === 'players') {
-      cells = cell('Shooting accuracy', dv(m.shooting_accuracy_pct), compare(m.shooting_accuracy_pct) || 'Share of shots on target')
-        + cell('Shot conversion', dv(m.conversion_pct), compare(m.conversion_pct) || 'Share of shots scored')
-        + cell('Duels won', dv(m.duel_win_pct), compare(m.duel_win_pct) || 'Share of one-on-one contests won')
-        + cell('Pass accuracy', dv(m.pass_accuracy_pct), compare(m.pass_accuracy_pct) || 'Share of passes completed')
-        + cell('Fouls won vs committed', `${whole(t.fouls_won)} / ${whole(t.fouls_committed)}`, 'Season totals')
-        + cell('Average match rating', dv(m.average_rating), compare(m.average_rating) || 'Data provider rating, 0 to 10');
-    } else if (state.area === 'teams') {
+    if (state.area === 'teams') {
       const diff = (a, b) => Number.isFinite(a) && Number.isFinite(b) ? (a - b >= 0 ? '+' : '−') + Math.abs(a - b).toFixed(1) : null;
       cells = cell('Goals minus xG', diff(t.goals_for, t.xg_for), 'Positive means more goals than the chances suggested')
         + cell('Conceded minus xG against', diff(t.goals_against, t.xg_against), 'Negative means fewer goals allowed than the chances suggested')
@@ -810,6 +762,7 @@ function mountResearch(root, navigate, back = () => {}) {
   }
   function dataFoot(d) {
     const b = d.data_basis || {};
+    if (isPlayer()) return `<p class="disclaimer">Past matches are records, not a forecast. This page covers the leagues and European cups in our data, ${escape(d.season.label)}. 18+ · <a href="https://www.gamcare.org.uk/get-support/" target="_blank" rel="noopener">GamCare</a></p>`;
     const excluded = b.excluded_matches ? `, ${plural(b.excluded_matches, 'match', 'matches')} without full statistics left out` : '';
     const scope = isReferee() ? `all competitions in our data, ${escape(d.season.label)}` : `${escape(d.competition?.name)}, ${escape(d.season.label)}`;
     const phase = isReferee() ? '' : ' Domestic leagues count regular-season matches; European cups count the league or group stage and knockouts.';
@@ -1030,15 +983,17 @@ function mountResearch(root, navigate, back = () => {}) {
   });
   $('researchHome').addEventListener('click', event => {
     if (event.target.closest('[data-clear-recent]')) return clearRecent();
-    const target = event.target.closest('[data-go],[data-league],[data-board],[data-expand],[data-suggest]');
+    const target = event.target.closest('[data-go],[data-league],[data-run],[data-board],[data-expand],[data-suggest]');
     if (!target) return;
-    const {go: route, league, board, expand, suggest} = target.dataset;
+    const {go: route, league, run, board, expand, suggest} = target.dataset;
     if (route) return navigate(route);
     if (league) { state.league = league; store.set('spix-research-league', league); return renderHome(`[data-league="${league}"]`); }
+    if (run) { state.run[state.area] = run; return renderHome(`[data-run="${run}"]`); }
     if (board) { state.board[state.area] = board; return renderHome(`[data-board="${board}"]`); }
     if (expand) { state.expanded[expand] = !state.expanded[expand]; return renderHome(`[data-expand="${expand}"]`); }
     if (suggest) { $('playerSearch').value = suggest; search(); $('playerSearch').focus(); }
   });
+  $('researchHome').addEventListener('toggle', event => { if (event.target.matches('.rh-leaders')) state.leadersOpen = event.target.open; }, true);
   $('researchHome').addEventListener('keydown', event => {
     const tab = event.target.closest('[role=tab]');
     if (!tab || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -1086,6 +1041,13 @@ function mountResearch(root, navigate, back = () => {}) {
   });
   wireGlance($('profileBody'));
   $('profileBody').addEventListener('click', event => {
+    const pick = event.target.closest('[data-pick]');
+    if (pick) {
+      const leg = state.playerNext?.picks?.[Number(pick.dataset.pick)], m = state.playerNext?.match;
+      if (leg) root.host.dispatchEvent(new CustomEvent('research-add-leg', {bubbles: true, composed: true, detail: {leg, market: leg.market,
+        fixture: {event_id: String(m.event_id), home: m.home.name, away: m.away.name, kickoff: m.kickoff, league: m.competition?.code}}}));
+      return;
+    }
     const square = event.target.closest('[data-glance]');
     if (square) {
       // A screen that can point opens the report; a touch screen first shows the match in a sheet.
@@ -1157,8 +1119,8 @@ class SpixResearch extends HTMLElement {
     kitAdopted = Boolean(kit);
     root.innerHTML = loading('roll', 'Loading the Research Area');
     this.ready = Promise.all([
-      fetch(new URL('./content.html?v=research-20261227a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
-      fetch(new URL('./research.css?v=research-20261227a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
+      fetch(new URL('./content.html?v=research-20261228a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
+      fetch(new URL('./research.css?v=research-20261228a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
     ]).then(([html, css]) => {
       root.innerHTML = `<style>${css}</style>${html}`;
       this.controller = mountResearch(root, route => this.dispatchEvent(new CustomEvent('research-navigate', {bubbles: true, composed: true, detail: {route}})),
