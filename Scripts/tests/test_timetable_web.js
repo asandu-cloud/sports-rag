@@ -127,7 +127,7 @@ const tabLook = (text, selector) => {
     '.mkts button[aria-current=true]::after', '.match .pr-pill[aria-current="true"]::after']) assert.match(rule(rs, sel), /height:var\(--tt-bar\)/, sel);
   assert.match(rs, /\.research-home \.league-chips \.chip,\.rh-pills button,\.pp-pills button\{[^}]*border-radius:22px/, 'round, as on Matchday (D166)');
   assert.match(rule(rs, '.match .pr-pill'), /border-radius:0/);
-  assert.match(html, /research\/research\.js\?v=research-20261228b/);
+  assert.match(html, /research\/research\.js\?v=research-20261228c/);
   console.log('timetable, Research Area: ok');
 }
 

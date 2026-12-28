@@ -6652,6 +6652,13 @@ D167 hides without it, and "Top leagues" falls back to the top five. Display onl
 slip. Research files `research-20261228b` (28 Dec, after checking against D167 91b8ba3: the booking marks, long face
 rows cut at 24, and the lists asked for again after a refresh). 33 JS files pass.
 
+**D166 follow-up, 28 Dec (owner: "make the line draggable", and lines that ran to over 70.5 in the team mockup).** Player
+page: the whole line drags, not only its handle; it follows the pointer and settles on the line, and a tap on it still
+picks the match beneath. Lines stop at the player's best this season (at least 2+), for the drag, the keys and the line
+buttons (up to four, moving one along at the ends). Display only. The team and referee pages are still a mockup
+(version 2: same line, lines within what the team or referee has reached, squad leaders and expected goals folded at the
+bottom, league ranks gone); they wait for the owner. Research files `research-20261228c`. 33 JS files pass.
+
 **D167 — Data for the Research Area redesign (28 Dec; owner approved the redesign, D166 is the frontend's part;
 backend, D-number from the orchestrator).** Contract: the "Data" section of the frontend's
 `2026-12-28-research-area-redesign-design.md`. Additive and read-only: no pick, schema or `.env` change.

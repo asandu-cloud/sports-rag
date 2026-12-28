@@ -45,8 +45,17 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
   assert.equal((chart.match(/class="pp-b other"/g) || []).length, last.reduce((n, m) => n + m.values.shots - m.values.shots_on_target, 0));
   assert.match(chart, /role="slider" tabindex="0" aria-label="Line"/);
   assert.match(chart, /aria-label="at Brentford, Sat,? 5 Dec: 1 shot on target"/);
+  // The line stops at the player's best this season (never below 2+), and the buttons walk with it, never past it.
+  assert.equal(p.bestLine(log, 'sot'), 4); assert.equal(p.bestLine(log, 'booked'), 1); assert.equal(p.bestLine(log, 'assists'), 2, '2+ stays on offer to a player with none'); assert.equal(p.bestLine([], 'goals'), 2);
+  assert.equal((chart.match(/data-rung=/g) || []).length, 4);
+  assert.match(chart, /aria-valuemin="1" aria-valuemax="4"/);
+  assert.deepEqual(p.rungs(8, 2), [1, 2, 3, 4]); assert.deepEqual(p.rungs(8, 4, 1), [2, 3, 4, 5], 'the end button shows the next one'); assert.deepEqual(p.rungs(8, 3, 1), [1, 2, 3, 4], 'a middle button moves nothing');
+  assert.deepEqual(p.rungs(8, 8, 1), [5, 6, 7, 8]); assert.deepEqual(p.rungs(8, 1, 4), [1, 2, 3, 4]); assert.deepEqual(p.rungs(2, 2), [1, 2]);
+  assert.match(chart, /Drag the line to change the bet/);
+  // The scale fits the matches shown and always has room for the highest line.
+  assert.equal(p.chartTop(last, 'sot', 4), Math.max(...last.map(m => m.values.shots))); assert.equal(p.chartTop(last.slice(-1), 'sot', 4), 4);
   const booked = p.chartCard(log, {...view, bet: 'booked', line: 1});
-  assert.doesNotMatch(booked, /role="slider"|pp-ladder/, 'a booking has no line to move');
+  assert.doesNotMatch(booked, /role="slider"|pp-ladder|Drag the line/, 'a booking has no line to move');
   assert.match(text(p.chartCard([], {...view})), /No matches with this number yet\./);
   assert.match(text(p.matchLine(log.at(-1))), /at Brentford, 1–1 Sat,? 5 Dec, Premier League\. Started\./);
 
