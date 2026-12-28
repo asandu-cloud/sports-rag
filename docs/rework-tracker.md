@@ -6636,6 +6636,21 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+### D166
+
+**D166 — Research Area redesign: the next bet first (28 Dec; owner approved the mockup: "looks good, lets implement
+this"; frontend).** Spec `docs/superpowers/specs/2026-12-28-research-area-redesign-design.md`; the data is D167's.
+Main page: "Playing this weekend" and "Appointed this weekend" become "Next matches" and "Referees for the next matches",
+grouped by the viewer's day; Matchday's search box (48px, 560px, radius 14); round league and bet buttons; "Top leagues"
+adds the Champions League; "Most often lately" shows last-10 runs; season leaders fold away. Player page: the next match
+with Spix's picks and Add, then one bet at a time on a chart whose line drags (last 5, last 10, season; home, away), the
+tapped match, starts against the next opponent as faces, two bets together, the referee for fouls and cards, and season
+totals at the bottom. It covers every competition of the season, one profile request each. The ranks against players in
+the same position are gone from it. Old links to a player's statistic still open the previous chart. Each part that needs
+D167 hides without it, and "Top leagues" falls back to the top five. Display only. Checked on real data of 7 Dec
+(D167's fields filled by a local stand-in, not the backend's code): desktop, phone, dark, pointer, keyboard, Add to the
+slip. Research files `research-20261228a`. 33 JS files pass.
+
 **D160 — Priced like this display, frontend (19 Dec; owner; frontend, D-number from the orchestrator).** Step 5 of
 D156's rollout (spec `2026-12-16-spix-picks-design.md` 5.5–5.6). The owner approved the look on 19 Dec ("a ok, good. i
 approve this") from the "Priced Like This" mockup (https://claude.ai/artifact/C49zmehUx9vGmYFuCnzC3X, version 2, in

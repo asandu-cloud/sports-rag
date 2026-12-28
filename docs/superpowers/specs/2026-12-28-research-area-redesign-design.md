@@ -2,6 +2,7 @@
 
 **Status:** the owner approved the mockup on 28 Dec ("looks good, lets implement this"): "Research Area Redesign",
 https://claude.ai/artifact/PqxLZLucVTZtxFR8Wp9gcM, version 3, the "New" player page.
+**Decisions:** D166 (frontend: the pages), D167 (backend: the data below).
 
 ## Why
 

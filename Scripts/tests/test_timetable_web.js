@@ -118,16 +118,16 @@ const tabLook = (text, selector) => {
 {
   const rs = fs.readFileSync(path.join(STATIC, 'research/research.css'), 'utf8');
   for (const sel of ['.area-navigation a', '.stat-tabs button', '.research-home .tabs button', '.segmented button',
-    '.research-home .league-chips .chip', '.mchip', '.mkts button']) tabLook(rs, sel);
+    '.mchip', '.mkts button']) tabLook(rs, sel);
   assert.match(rule(rs, '.segmented'), /border-bottom:1px solid var\(--border\)/);
   assert.doesNotMatch(rule(rs, '.segmented'), /background/);
   assert.match(rule(rs, '.lines .segmented button'), /font-size:26px.*font-stretch:var\(--display-stretch\)/);
   assert.match(rule(rs, '.research-home .recent .chip'), /text-decoration:underline/);
   for (const sel of ['.segmented button[aria-pressed=true]::after', '.mchip[aria-pressed="true"]::after',
-    '.mkts button[aria-current=true]::after', '.match .pr-pill[aria-current="true"]::after',
-    '.research-home .league-chips .chip[aria-pressed=true]::after']) assert.match(rule(rs, sel), /height:var\(--tt-bar\)/, sel);
+    '.mkts button[aria-current=true]::after', '.match .pr-pill[aria-current="true"]::after']) assert.match(rule(rs, sel), /height:var\(--tt-bar\)/, sel);
+  assert.match(rs, /\.research-home \.league-chips \.chip,\.rh-pills button,\.pp-pills button\{[^}]*border-radius:22px/, 'round, as on Matchday (D166)');
   assert.match(rule(rs, '.match .pr-pill'), /border-radius:0/);
-  assert.match(html, /research\/research\.js\?v=research-20261227a/);
+  assert.match(html, /research\/research\.js\?v=research-20261228a/);
   console.log('timetable, Research Area: ok');
 }
 
