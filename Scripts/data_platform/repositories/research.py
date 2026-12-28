@@ -36,6 +36,8 @@ def comparable_rounds(fixture=Fixture, competition=Competition):
 # Keep source stats separate from the fixture score and availability policy.
 PLAYER_FIELDS = (("player_id", "team_id", "position", "minutes", "substitute")
                  + PLAYER_COUNT_FIELDS + PLAYER_MEASUREMENT_FIELDS)
+RUN_FIELDS = ("player_id", "team_id", "minutes", "substitute", "shots_total", "shots_on", "goals", "fouls_committed",
+              "yellow_cards", "red_cards")  # what ``research_runs.PLAYER_RUNS`` counts, all whole numbers
 TEAM_FIELDS = TEAM_COUNT_FIELDS + TEAM_MEASUREMENT_FIELDS
 
 
@@ -162,16 +164,18 @@ class ResearchRepository:
         return {player_id for player_id, team_id in session.execute(q) if team_id in teams}
 
     def season_player_rows(self, session, player_ids, *, year):
-        """``player_rows`` of these players in season ``year``, every competition and club, oldest first, with the
-        competition's code and the player's name (D167)."""
-        p, f = FixturePlayerStats, Fixture
-        q = select(*[getattr(p, c) for c in PLAYER_FIELDS], Player.name, Player.api_football_id, f.kickoff_utc,
+        """These players' rows in season ``year``, every competition and club, oldest first: the numbers
+        ``research_runs`` counts, the competition's code and the player's name (D167). The players are matched here,
+        not in SQL: binding thousands of ids costs SQLite more than reading the season."""
+        p, f, wanted = FixturePlayerStats, Fixture, set(player_ids)
+        q = select(*[getattr(p, c) for c in RUN_FIELDS], Player.name, Player.api_football_id, f.kickoff_utc,
                    f.status, Competition.code.label("competition")).select_from(p)
         q = q.join(f, f.id == p.fixture_id).join(Player, Player.id == p.player_id)
         q = q.join(Competition, Competition.id == f.competition_id)
-        q = q.where(p.player_id.in_(list(player_ids)), self._season_year(year), f.status.in_(FINISHED), p.minutes > 0,
-                    comparable_rounds(), or_(p.team_id == f.home_team_id, p.team_id == f.away_team_id))
-        return records(session, q.order_by(f.kickoff_utc.asc().nullsfirst(), f.id))
+        q = q.where(self._season_year(year), f.status.in_(FINISHED), p.minutes > 0, comparable_rounds(),
+                    or_(p.team_id == f.home_team_id, p.team_id == f.away_team_id))
+        q = q.order_by(f.kickoff_utc.asc().nullsfirst(), f.id)
+        return [dict(row) for row in session.execute(q).mappings() if row["player_id"] in wanted]
 
     def scheduled(self, session, competition_ids, *, start, end):
         """Unplayed fixtures of these competitions from ``start`` to before ``end``, kickoff order (D167)."""
