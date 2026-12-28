@@ -100,11 +100,11 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replac
   assert.match(research, /    root\.adoptedStyleSheets = \[kit, lineupSheet\]\.filter\(Boolean\);\n    kitAdopted = Boolean\(kit\);\n/);
   assert.match(research, /\nfunction kitSheet\(file\) \{\n  const sheet = \[\.\.\.document\.styleSheets\]\.find\(s => s\.href\?\.includes\(file\)\);/);
   assert.match(research, /    const root = this\.attachShadow\(\{mode: 'open'\}\);\n    const kit = kitSheet\('\/static\/loaders\.css'\), lineupSheet = kitSheet\('\/static\/lineups\.css'\);\n    root\.adoptedStyleSheets = \[kit, lineupSheet\]\.filter\(Boolean\);\n    kitAdopted = Boolean\(kit\);\n    root\.innerHTML = loading\('roll', 'Loading the Research Area'\);/);
-  assert.match(research, /\$\('researchHome'\)\.innerHTML = homeTop\(\) \+ loading\('roll', 'Loading this weekend and the season leaders'\);/, 'F on the home page');
+  assert.match(research, /\$\('researchHome'\)\.innerHTML = homeTop\(\) \+ loading\('roll', 'Loading the next matches'\);/, 'F on the home page');
   assert.match(research, /\$\('profileBody'\)\.innerHTML = loading\('last10', 'Loading the profile'\);/, 'C on a profile');
   assert.match(research, /\$\('matchBody'\)\.innerHTML = loading\('pitch', 'Loading the match', \['Loading the match', "Getting both teams' last 10", 'Fetching the head to head'\]\);/, 'B on the match view');
   assert.doesNotMatch(research, /'<p class="profile-loading" role="status">Loading/, 'no plain loading line left');
-  assert.match(page, /<script type="module" src="\/static\/research\/research\.js\?v=research-20261227a"><\/script>/);
+  assert.match(page, /<script type="module" src="\/static\/research\/research\.js\?v=research-20261228a"><\/script>/);
 
   // The cover (A), on a fake clock and a fake page.
   function harness() {

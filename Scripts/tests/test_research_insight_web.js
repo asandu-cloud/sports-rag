@@ -93,7 +93,6 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   assert.equal(h.columnHeadroom([], 170), 0);
   const research = fs.readFileSync(path.join(__dirname, '../web_app/static/research/research.js'), 'utf8');
   assert.match(research, /<div class="plot" style="padding-top:\$\{room\}px" role="img"/, 'the shots and cards charts reserve it');
-  assert.match(research, /const room = columnHeadroom\(last\.map\(m => \(\{top: m\.values\.minutes \/ top \* h, dots: 0\}\)\), h\);\n    const strip = `<div class="chart"><div class="plot" style="padding-top:\$\{room\}px" role="img" aria-label="Minutes played/, 'the minutes chart reserves room for its "90"s');
 
   console.log('test_research_insight_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });

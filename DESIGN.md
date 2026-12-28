@@ -339,7 +339,7 @@ Plain, confident, cobalt-filled; no gradients, no lift.
 - **Disabled:** quiet fill with tertiary ink, not-allowed cursor.
 
 ### Chips
-- **Date and market tabs:** surface ground, 1px rule border, secondary ink; hover strengthens border; active is solid cobalt with on-cobalt text. On Matchday only (D165, an exception to the square look of D145), the dates and leagues are rounded pills; Best Bets, Fixtures, the Research Area and Tracked stay square.
+- **Date and market tabs:** surface ground, 1px rule border, secondary ink; hover strengthens border; active is solid cobalt with on-cobalt text. On Matchday only (D165, an exception to the square look of D145), the dates and leagues are rounded pills; Best Bets, Fixtures and Tracked stay square. The Research Area's search box, league and bet buttons are round too (D166); its Players / Teams / Referees tabs keep the underline.
 - **Status (fixture card footer):** 4px radius, 12px bold. Ready = cobalt wash, Preliminary = away-blue wash, Unavailable = amber wash, Pending = quiet fill, No bet = ink text in a 1px control-rule outline.
 - **Confidence:** High cobalt wash, Medium amber wash, Low quiet fill, No bet outlined; 87% width with slight tracking.
 - **Selection role:** outlined; "Core" uses a 1.5px ink outline and 800 weight.
@@ -365,6 +365,9 @@ Plain, confident, cobalt-filled; no gradients, no lift.
 
 **Matchday card (D165).** The match sits on top, on white: two stacked rows, each a crest in a circle and the team in condensed capitals, with the kickoff time on the right. The bet sits below on a tint: "Spix's pick", the bet in bold, "66% chance", and the lime odds tile on the right. The foot has the referee on the left and "View match" on the right.
 Kickoff time and "Updated" meta on top; two rows of crest plus condensed uppercase team name; a soft-rule divider; a square-bulleted signals list where the projected total goals is the one marked figure; the Home/Draw/Away balance bar (8px, 2px gaps, cobalt / control rule / away blue, with a tabular legend); then status chip and a cobalt "View Match Read" link with an arrow. Scheduled fixtures without a read keep the card shape with soft-rule border and secondary-ink names, no hover.
+
+### Research Area player page (D166)
+One bet at a time. Round bet buttons carry their count ("5/10"); the card opens with the count at 54px, then the chart. Each match is a column of blocks, one per shot, foul or tackle: solid cobalt when the line is reached, grey when not, dashed for shots off target, a small ball for a goal, a yellow card on top of the fouls. The line is dashed ink with a lime handle (50 by 44px) that drags and answers the arrow keys. The tapped match reads on the tinted foot. Below: starts against the next opponent as 36px faces (grey until the line reaches them), two bets together, and the referee for fouls and cards. Counts are past matches and never read as a chance.
 
 ### Match Read Panel (signature)
 A 12px surface panel: status label, the thesis at reading size with one marked figure, key points, then selections separated by 1px rules. Each selection row carries a condensed pick, role and confidence chips, the price (figure style) with the bookmaker in tertiary ink, and an outlined Add button; the explanation spans below at 68ch. Shared caveats sit in a sunk well under a Label heading; withheld angles follow a dashed rule as quiet-fill chips.
