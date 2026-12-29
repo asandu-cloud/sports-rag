@@ -224,3 +224,9 @@ def test_typical_odds_are_the_other_bookmakers_median():
     quotes = cards(1.50) + cards(1.60, books=("Betano",)) + cards(9.0, books=("Pinnacle",))
     assert rules.typical_odds(quotes, 80, "Over", 3.5) == 1.50
     assert rules.typical_odds(quotes, 80, "Over", 4.5) is None
+
+
+def test_a_price_without_its_line_is_ignored():
+    calm = (0, 0, 0, 0)
+    good = market(16, {"Over": 2.4, "Under": 1.70}, 1.5, {"Over": 2.9, "Under": 1.50})
+    assert bet_of(good + market(5, {"Over": 1.80, "Under": 1.80}), calm) == bet_of(good, calm)

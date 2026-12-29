@@ -273,10 +273,11 @@ def _playable(typical: float) -> bool:
 
 
 def _offers(quotes: Iterable[Quote], bet_ids) -> Dict[tuple, Dict[str, float]]:
-    """``{(bookmaker, bet, line): {selection: price}}`` with every side of the bet priced, half lines only."""
+    """``{(bookmaker, bet, line): {selection: price}}`` with every side of the bet priced, half lines only. A price
+    whose line could not be read is left out: only the result and double chance have none."""
     found: Dict[tuple, Dict[str, float]] = defaultdict(dict)
     for q in quotes:
-        if q.bet_id in bet_ids and _half(q.line):
+        if q.bet_id in bet_ids and _half(q.line) and (q.line is None) == (q.bet_id in OUTCOMES):
             found[q.bookmaker, q.bet_id, q.line][q.selection] = q.price
     return {key: prices for key, prices in found.items() if len(prices) == OUTCOMES.get(key[1], 2)}
 

@@ -439,13 +439,13 @@ def stored_matches(fixture_ids: Iterable[int], *, session_factory=None, gate=Non
         internal: Dict[int, Tuple[int, int, int, int]] = {}
         rows = session.execute(
             select(Fixture.id, Fixture.api_football_id, Fixture.status, Fixture.home_goals, Fixture.away_goals,
-                   Fixture.home_team_id, Fixture.away_team_id, home_team.api_football_id.label("home_api"),
+                   Fixture.kickoff_utc, Fixture.home_team_id, Fixture.away_team_id, home_team.api_football_id.label("home_api"),
                    away_team.api_football_id.label("away_api"))
             .join(home_team, home_team.id == Fixture.home_team_id).join(away_team, away_team.id == Fixture.away_team_id)
             .where(Fixture.api_football_id.in_(ids)))
         for row in rows:
             found[row.api_football_id] = {"status": row.status, "home_goals": row.home_goals,
-                                          "away_goals": row.away_goals}
+                                          "away_goals": row.away_goals, "kickoff": row.kickoff_utc}
             internal[row.id] = (row.api_football_id, row.home_team_id, row.home_api, row.away_api)
         if not internal:
             return found

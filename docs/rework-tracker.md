@@ -6729,6 +6729,18 @@ morning odds; seasons 2023–2025 untouched):
 - **Task 6 done (29 Dec).** `python -m Scripts.ops.mixed_parlays_report` reads the hidden run against the design's bars (4
   tests; suite 4,125 passed, 5 skipped). A dry run on the Mac's old copy (7 Dec) held the database's gate for 0.2 s and the
   whole run took 0.6 s.
+- **Final review done (29 Dec, one fresh reviewer): nothing critical, seven faults fixed, each with a test that failed
+  first.** (1) A match moved to another Romanian day is void: before, a new date hid the postponement and the bet was graded
+  on the replayed match. (2) The later odds use only odds archived since publishing (up to four hours on, as a cycle takes a
+  little over three); a match not seen again is noted and left out of the bar, which could otherwise pass on the morning's own
+  odds. (3) No bar has a verdict before eight weeks and 200 card bets. Also: a price with no readable line no longer stops the
+  day; a half-made file no longer blocks the morning; a failed write is an error, not a finished day; a parlay with an
+  extra-time match is left out whether the rest won or lost. `stored_matches` now also gives the kickoff.
+- **Left open:** `Index/mixed_parlays.sqlite3` is not in the nightly backup, which covers `platform.db`. The record of what was
+  picked cannot be rebuilt if the server's disk is lost.
+- **Ready to release (needs the owner's OK).** Suite 4,135 passed, 5 skipped; golden unchanged; the replay still gives all 172
+  parlays. No migration, switch, `.env` line or new server unit. Way back: revert the merge and release; nothing else reads
+  the file. After the release, check the first `days` row past 11:00.
 
 ### D168
 

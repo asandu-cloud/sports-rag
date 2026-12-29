@@ -26,6 +26,7 @@ DEFAULT_PATH = Path(__file__).resolve().parents[3] / "Index" / "mixed_parlays.sq
 OPENS, CLOSES = time(11), time(14)
 LEAD = timedelta(minutes=30)  # a match must leave this long to place the parlay
 OLDEST_ODDS = timedelta(hours=12)  # the archive runs every three hours: older means it has stopped
+LATER = timedelta(hours=4)  # "three hours on": a cycle takes a little over three, so the next one always counts
 BETS = frozenset({rules.CARDS, *rules.OTHER_BETS})
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS days (day TEXT NOT NULL, version TEXT NOT NULL, published_at TEXT NOT NULL,
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS parlay_bets (parlay_id INTEGER NOT NULL REFERENCES pa
     fixture_id INTEGER NOT NULL, bet_id INTEGER NOT NULL, selection TEXT NOT NULL, line REAL, typical REAL NOT NULL,
     PRIMARY KEY (parlay_id, position));
 CREATE TABLE IF NOT EXISTS later_odds (parlay_id INTEGER NOT NULL REFERENCES parlays(id), moment TEXT NOT NULL,
-    typical REAL, PRIMARY KEY (parlay_id, moment));
+    typical REAL, measured INTEGER NOT NULL, PRIMARY KEY (parlay_id, moment));
 """
 
 
@@ -50,9 +51,11 @@ def _utc(moment: datetime) -> datetime:
     return moment.replace(tzinfo=timezone.utc) if moment.tzinfo is None else moment.astimezone(timezone.utc)
 
 
-def quotes_before(archive: Path, fixture_ids: Iterable[int], moment: datetime
+def quotes_before(archive: Path, fixture_ids: Iterable[int], moment: datetime, *, after: Optional[datetime] = None
                   ) -> Tuple[List[rules.Quote], Dict[int, str]]:
-    """Each match's odds as last archived by ``moment``, and when that was; none older than ``OLDEST_ODDS``."""
+    """Each match's odds as last archived by ``moment``, and when that was; none older than ``OLDEST_ODDS``, and with
+    ``after`` none from that time or before."""
+    earliest = after + timedelta(microseconds=1) if after else moment - OLDEST_ODDS
     ids = sorted(set(fixture_ids))
     if not ids:
         return [], {}
@@ -65,7 +68,7 @@ def quotes_before(archive: Path, fixture_ids: Iterable[int], moment: datetime
         latest: Dict[int, Tuple[datetime, str]] = {}
         for fixture_id, asked, sha in rows:
             when = _utc(datetime.fromisoformat(asked.replace("Z", "+00:00")))
-            if moment - OLDEST_ODDS <= when <= moment and (fixture_id not in latest or when > latest[fixture_id][0]):
+            if earliest <= when <= moment and (fixture_id not in latest or when > latest[fixture_id][0]):
                 latest[fixture_id] = (when, sha)
         for sha in sorted({sha for _, sha in latest.values()}):
             (raw,) = db.execute("SELECT body_gzip FROM raw_bodies WHERE sha256 = ?", (sha,)).fetchone()
@@ -125,27 +128,26 @@ def _write_day(path: Path, day: str, status: str, now: datetime, *, fixtures: Se
     named = sum(1 for f in fixtures if f.referee and f.fixture_id in card_odds)
     with closing(sqlite3.connect(str(path), timeout=5)) as db:
         db.executescript(SCHEMA)
-        try:
-            with db:
-                db.execute("INSERT INTO days VALUES (?, ?, ?, ?, ?, ?, ?)",
-                           (day, rules.VERSION, now.isoformat(), status, len(fixtures), len(card_odds), named))
-                db.executemany(
-                    "INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
-                    [(day, rules.VERSION, b.pool, b.fixture_id, kickoffs[b.fixture_id], b.bet_id, b.selection, b.line,
-                      b.market_chance, b.chance, b.typical, b.bookmakers, json.dumps(b.reason), (seen or {})[b.fixture_id])
-                     for b in bets])
-                positions: Dict[str, int] = {}
-                for parlay in found:
-                    positions[parlay.kind] = positions.get(parlay.kind, 0) + 1
-                    row = db.execute(
-                        "INSERT INTO parlays (day, version, kind, position, chance, typical, good_at, status) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, 'open')", (day, rules.VERSION, parlay.kind, positions[parlay.kind],
-                                                                parlay.chance, parlay.typical, parlay.good_at))
-                    db.executemany("INSERT INTO parlay_bets VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                   [(row.lastrowid, position, b.fixture_id, b.bet_id, b.selection, b.line, b.typical)
-                                    for position, b in enumerate(parlay.bets, 1)])
-        except sqlite3.IntegrityError:
-            return False
+        with db:
+            first = db.execute("INSERT INTO days VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                               (day, rules.VERSION, now.isoformat(), status, len(fixtures), len(card_odds), named))
+            if not first.rowcount:
+                return False
+            db.executemany(
+                "INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                [(day, rules.VERSION, b.pool, b.fixture_id, kickoffs[b.fixture_id], b.bet_id, b.selection, b.line,
+                  b.market_chance, b.chance, b.typical, b.bookmakers, json.dumps(b.reason), (seen or {})[b.fixture_id])
+                 for b in bets])
+            positions: Dict[str, int] = {}
+            for parlay in found:
+                positions[parlay.kind] = positions.get(parlay.kind, 0) + 1
+                row = db.execute(
+                    "INSERT INTO parlays (day, version, kind, position, chance, typical, good_at, status) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, 'open')", (day, rules.VERSION, parlay.kind, positions[parlay.kind],
+                                                            parlay.chance, parlay.typical, parlay.good_at))
+                db.executemany("INSERT INTO parlay_bets VALUES (?, ?, ?, ?, ?, ?, ?)",
+                               [(row.lastrowid, position, b.fixture_id, b.bet_id, b.selection, b.line, b.typical)
+                                for position, b in enumerate(parlay.bets, 1)])
     return True
 
 
@@ -153,6 +155,8 @@ def _recorded(path: Path, day: str) -> bool:
     if not Path(path).exists():
         return False
     with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'days'").fetchone():
+            return False  # a run stopped between making the file and its tables
         return db.execute("SELECT 1 FROM days WHERE day = ? AND version = ?", (day, rules.VERSION)).fetchone() is not None
 
 
@@ -201,9 +205,11 @@ def run_day(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archiv
 
 # Later odds and results --------------------------------------------------------------------------------------------
 
-def _later_odds(db: sqlite3.Connection, archive: Path, now: datetime) -> List[Tuple[int, str, Optional[float]]]:
-    """Each parlay's typical odds three hours after publishing (or at its first kickoff, if sooner) and at its first
-    kickoff, once the moment has passed; None when a bet is no longer offered."""
+def _later_odds(db: sqlite3.Connection, archive: Path, now: datetime
+                ) -> List[Tuple[int, str, Optional[float], bool]]:
+    """Each parlay's typical odds about three hours after publishing (or at its first kickoff, if sooner) and at its
+    first kickoff, once the moment has passed. Only odds archived since publishing count: without any for one of its
+    matches the parlay is not ``measured``; measured with no odds means a bet is no longer offered."""
     noted = set(db.execute("SELECT parlay_id, moment FROM later_odds"))
     found = []
     for parlay_id, published, kickoff in db.execute(
@@ -211,27 +217,36 @@ def _later_odds(db: sqlite3.Connection, archive: Path, now: datetime) -> List[Tu
             "JOIN parlay_bets l ON l.parlay_id = p.id JOIN bets b ON b.day = p.day AND b.version = p.version "
             "AND b.fixture_id = l.fixture_id AND b.bet_id = l.bet_id GROUP BY p.id").fetchall():
         published, kickoff = datetime.fromisoformat(published), datetime.fromisoformat(kickoff)
-        for name, moment in (("three_hours", min(published + timedelta(hours=3), kickoff)), ("kickoff", kickoff)):
+        for name, moment in (("three_hours", min(published + LATER, kickoff)), ("kickoff", kickoff)):
             if (parlay_id, name) in noted or moment > now:
                 continue
             bets = db.execute("SELECT fixture_id, bet_id, selection, line FROM parlay_bets WHERE parlay_id = ?",
                               (parlay_id,)).fetchall()
-            quotes, _ = quotes_before(archive, [bet[0] for bet in bets], moment)
+            quotes, seen = quotes_before(archive, [bet[0] for bet in bets], moment, after=published)
             odds = [rules.typical_odds([q for q in quotes if q.fixture_id == fixture_id], bet_id, selection, line)
                     for fixture_id, bet_id, selection, line in bets]
-            found.append((parlay_id, name, None if None in odds else math.prod(odds)))
+            measured = all(bet[0] in seen for bet in bets)
+            found.append((parlay_id, name, math.prod(odds) if measured and None not in odds else None, measured))
     return found
 
 
+def _moved(kickoff: str, match: Optional[Mapping[str, Any]]) -> bool:
+    """The match has a new date (Romanian day) since the bet was published: it was postponed, whatever its status says
+    by now, and the bet does not follow it."""
+    current = (match or {}).get("kickoff")
+    return current is not None and rules.local_day(_utc(current)) != rules.local_day(datetime.fromisoformat(kickoff))
+
+
 def _outcome(results: Sequence[Tuple[Optional[str], float]]) -> Optional[Tuple[str, Optional[float]]]:
-    """A parlay's status and what one stake returned, from its bets' results and odds; None while it is open."""
+    """A parlay's status and what one stake returned, from its bets' results and odds; None while a match is still to
+    end. An extra-time match leaves the parlay out whether the others won or lost, so the record leans neither way."""
     states = [result for result, _ in results]
-    if "lost" in states:
-        return "lost", 0.0
     if None in states:
         return None
     if "unknown" in states:
         return "ungraded", None
+    if "lost" in states:
+        return "lost", 0.0
     if set(states) == {"void"}:
         return "void", 1.0
     return "won", math.prod(odds for result, odds in results if result == "won")
@@ -255,16 +270,17 @@ def settle(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archive
         except sqlite3.OperationalError:  # the archive is away: the results do not wait for it
             later = []
         with db:
-            db.executemany("INSERT INTO later_odds VALUES (?, ?, ?)", later)
+            db.executemany("INSERT INTO later_odds VALUES (?, ?, ?, ?)", later)
         counts["odds"] = len(later)
-        waiting = db.execute("SELECT rowid, fixture_id, bet_id, selection, line FROM bets WHERE result IS NULL "
+        waiting = db.execute("SELECT rowid, fixture_id, kickoff_utc, bet_id, selection, line FROM bets WHERE result IS NULL "
                              "AND kickoff_utc <= ? ORDER BY fixture_id", (_utc(now).isoformat(),)).fetchall()
         facts = (loader or (lambda ids: stored_matches(ids, gate=read_gate)))(sorted({row[1] for row in waiting})) \
             if waiting else {}
         graded = []
-        for rowid, fixture_id, bet_id, selection, line in waiting:
+        for rowid, fixture_id, kickoff, bet_id, selection, line in waiting:
             match = facts.get(fixture_id)
-            result = grade(bet_id, selection, line, None, match) if match else "unknown"
+            result = "void" if _moved(kickoff, match) else grade(bet_id, selection, line, None, match) if match \
+                else "unknown"
             if result != "unknown" or (match and match.get("status") in EXTRA_TIME):
                 graded.append((result, rowid))
         decided = []

@@ -225,11 +225,13 @@ def test_a_parlay_wins_only_when_every_bet_wins(run):
     assert settle(run, loader(f501={"cards": (0, 0)})) == {"bets": 0, "parlays": 0, "odds": 0}  # settled stays settled
 
 
-def test_a_lost_bet_loses_the_parlay_before_the_other_match_ends(run):
+def test_a_parlay_is_settled_once_every_match_has_ended(run):
+    """Not at the first lost bet: a parlay with an extra-time match would then count only when it loses."""
     run()
     settle(run, loader(f501={"cards": (2, 1)}, f502={"status": "2H"}))
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("open", None)]
+    settle(run, loader(f501={"cards": (2, 1)}))
     assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("lost", 0.0)]
-    assert read(run.path, "SELECT result FROM bets WHERE fixture_id = 502") == [(None,)]
 
 
 def test_a_postponed_match_drops_out_and_the_odds_are_worked_out_again(run):
@@ -260,6 +262,33 @@ def test_extra_time_leaves_the_parlay_ungraded(run):
     assert settle(run, loader())["bets"] == 0
 
 
+def test_an_extra_time_match_leaves_out_a_lost_parlay_too(run):
+    run()
+    settle(run, loader(f501={"cards": (0, 0)}, f502={"status": "AET"}))
+    assert read(run.path, "SELECT status FROM parlays") == [("ungraded",)]
+
+
+def test_a_match_moved_to_another_day_is_void_not_graded_on_the_replay(run):
+    run()
+    moved = {"kickoff": KICKOFF + timedelta(days=1)}
+    settle(run, loader(f501={**moved, "status": "NS"}))  # the new date came before anyone saw "postponed"
+    assert read(run.path, "SELECT fixture_id, result FROM bets ORDER BY 1") == [(501, "void"), (502, "won")]
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("won", 1.5)]
+
+
+def test_a_later_kickoff_on_the_same_day_still_counts(run):
+    run()
+    settle(run, loader(f501={"kickoff": (KICKOFF + timedelta(hours=1)).replace(tzinfo=None)}))  # as SQLite gives it
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("won", 2.25)]
+
+
+def test_the_stored_facts_carry_the_kickoff(played):
+    from data_platform.services.market_results import stored_matches
+
+    found = stored_matches([501], session_factory=played, gate=nullcontext)[501]
+    assert found["kickoff"].replace(tzinfo=timezone.utc) == KICKOFF
+
+
 def test_only_matches_that_have_kicked_off_are_asked_for(run):
     run()
     asked = []
@@ -274,13 +303,42 @@ def test_later_odds_three_hours_on_and_at_kickoff(run, tmp_path, played):
         (KICKOFF - timedelta(minutes=5), {501: [bookings(1.4, line=4.5)], 502: [goals(2.4, 1.6)]})])
     run(archive=source)
     run.archive = source
-    query = "SELECT moment, typical FROM later_odds ORDER BY moment DESC"
-    settle(run, lambda ids: {}, now=NINE + timedelta(hours=2, minutes=59))
+    query = "SELECT moment, typical, measured FROM later_odds ORDER BY moment DESC"
+    settle(run, lambda ids: {}, now=NINE + timedelta(hours=3, minutes=59))
     assert read(run.path, query) == []
-    settle(run, lambda ids: {}, now=NINE + timedelta(hours=3, minutes=1))
-    assert read(run.path, query) == [("three_hours", pytest.approx(2.1))]
+    settle(run, lambda ids: {}, now=NINE + timedelta(hours=4, minutes=1))
+    assert read(run.path, query) == [("three_hours", pytest.approx(2.1), 1)]
     settle(run, lambda ids: {})
-    assert read(run.path, query) == [("three_hours", pytest.approx(2.1)), ("kickoff", None)]  # the 3.5 line has gone
+    assert read(run.path, query) == [("three_hours", pytest.approx(2.1), 1), ("kickoff", None, 1)]  # the 3.5 line has gone
+
+
+def test_the_mornings_own_odds_are_not_later_odds(run):
+    """The archive stopped after publishing: the odds were not seen again, which is not the same as still good."""
+    run()
+    settle(run, loader())
+    assert read(run.path, "SELECT DISTINCT typical, measured FROM later_odds") == [(None, 0)]
+
+
+def test_a_cycle_a_little_over_three_hours_apart_still_counts(run, tmp_path):
+    first, odds = NINE - timedelta(minutes=2), {501: [bookings(1.5)], 502: [goals(2.4, 1.5)]}
+    run.archive = archived(tmp_path / "slow.sqlite3", [(first, odds), (first + timedelta(hours=3, minutes=10), odds)])
+    run(archive=run.archive)
+    settle(run, lambda ids: {})
+    assert ("three_hours", 2.25, 1) in read(run.path, "SELECT moment, typical, measured FROM later_odds")
+
+
+def test_a_half_made_file_does_not_block_the_morning(run):
+    sqlite3.connect(run.path).close()
+    run.path.touch()
+    assert run()["status"] == "published"
+
+
+def test_a_row_that_cannot_be_written_is_an_error_not_a_done_day(run, monkeypatch):
+    monkeypatch.setattr(rules, "card_bet", lambda f, q, form: bet(501, "card", chance=None) if f.fixture_id == 501 else None)
+    monkeypatch.setattr(rules, "parlays", lambda *a: [])
+    with pytest.raises(sqlite3.IntegrityError):
+        run()
+    assert read(run.path, "SELECT COUNT(*) FROM days") == [(0,)]
 
 
 def test_settling_without_a_file_does_nothing(tmp_path):
