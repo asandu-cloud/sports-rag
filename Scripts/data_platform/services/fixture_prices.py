@@ -5,6 +5,9 @@ bookmakers and the best one. Once a match has kicked off the block is ``frozen``
 updating 90 minutes before kickoff, so the tab calls it "price before kickoff", never closing odds. The panel adds goals
 2.5, both teams to score and the main corners line, each outcome's first archived middle price, and a short history.
 
+The Prices tab (D177) takes every archived update up to kickoff and all 19 markets with their lines, as each price's
+changes (``Archive.every_price``).
+
 The archive is read-only here. Bodies are cached by their sha: an archived answer never changes.
 """
 from __future__ import annotations
@@ -19,11 +22,63 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
+from .. import new_markets
+from .price_table import parse
+
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "Index" / "odds_archive" / "odds.sqlite3"
 HISTORY_POINTS = 10
 CACHED_BODIES = 64
+CACHED_HISTORIES = 100
 OUTCOMES = {"result": ("home", "draw", "away"), "goals": ("over", "under"), "btts": ("yes", "no"),
             "corners": ("over", "under")}
+
+
+HISTORY_VERSION = "fixture-prices.v1"
+_CORE = {1: ("moneyline", {"Home": "home", "Draw": "draw", "Away": "away"}), 5: ("goals", {"Over": "over", "Under": "under"}),
+         8: ("btts", {"Yes": "yes", "No": "no"}), 4: ("spreads", {"Home": "home", "Away": "away"}),
+         45: ("corners", {"Over": "over", "Under": "under"})}
+# bet id -> (market, {the feed's selection: side}, a handicap): the five first markets and the 14 of ``new_markets``
+BETS = {**{number: (market, sides, market == "spreads") for number, (market, sides) in _CORE.items()},
+        **{spec["bet_id"]: (market, new_markets.raw_sides(spec["bet_id"]), spec["kind"] == "handicap")
+           for market, spec in new_markets.MARKETS.items()}}
+
+
+def every_line(books: Iterable[Mapping[str, Any]]) -> Dict[tuple, Dict[str, tuple]]:
+    """``{(market, line): {side: (middle, lowest, highest, bookmakers)}}`` across one update's bookmakers, each counted
+    where it prices every side: half lines, and 0 for a handicap. A handicap goes by the home side's line, which the
+    feed gives both sides ("Away -1" is the partner of "Home -1")."""
+    found: Dict[tuple, List[Dict[str, float]]] = {}
+    for book in books or []:
+        offers: Dict[tuple, Dict[str, float]] = {}
+        for bet in book.get("bets") or []:
+            if bet.get("id") not in BETS:
+                continue
+            market, sides, handicap = BETS[bet["id"]]
+            for value in bet.get("values") or []:
+                selection, line, player = parse(bet.get("name") or "", value.get("value"))
+                try:
+                    price = float(value.get("odd"))
+                except (TypeError, ValueError):
+                    continue
+                needs_line = market not in _WITHOUT_LINES
+                if (selection not in sides or player or price <= 1 or (line is None) == needs_line
+                        or not (line is None or line % 1 == 0.5 or (handicap and line == 0))):
+                    continue
+                offers.setdefault((market, None if line is None else line + 0.0), {})[sides[selection]] = price
+        for key, prices in offers.items():
+            if len(prices) == len(_SIDES[key[0]]):
+                found.setdefault(key, []).append(prices)
+    return {key: {side: (round(statistics.median(row[side] for row in rows), 3), min(row[side] for row in rows),
+                         max(row[side] for row in rows), len(rows)) for side in _SIDES[key[0]]}
+            for key, rows in found.items()}
+
+
+_SIDES = {market: tuple(sides.values()) for market, sides, _ in BETS.values()}
+_WITHOUT_LINES = {"moneyline", "btts", *(market for market, spec in new_markets.MARKETS.items() if not spec["has_line"])}
+
+
+def _line_key(line: Optional[float]) -> str:
+    return "" if line is None else f"{line or 0:g}"
 
 
 def spaced(items: Sequence[Any], count: int) -> List[Any]:
@@ -96,6 +151,8 @@ class Archive:
         self.path = Path(path)
         self._bodies: "OrderedDict[str, Dict[int, list]]" = OrderedDict()
         self._lock = threading.Lock()
+        self._histories: "OrderedDict[str, tuple]" = OrderedDict()  # event id -> (its last update, frozen, the answer)
+        self._history_lock = threading.Lock()  # one history is worked out at a time: half a second of reading
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=2)
@@ -179,3 +236,43 @@ class Archive:
                 history.append({"at": updated_at, **{side: block[side]["middle"] for side in OUTCOMES["result"]}})
         return {"markets": markets, "history": history, "as_of": loaded[-1][0],
                 "frozen": _at(now_iso) >= _at(kickoff)}
+
+    def _every_update(self, db, sha: str, event_id: int) -> Dict[tuple, Dict[str, tuple]]:
+        found = db.execute("SELECT body_gzip FROM raw_bodies WHERE sha256 = ?", (sha,)).fetchone()
+        for item in (json.loads(gzip.decompress(found[0])) if found else {}).get("response") or []:
+            if (item.get("fixture") or {}).get("id") == event_id:
+                return every_line(item.get("bookmakers"))
+        return {}
+
+    def every_price(self, event_id: str, kickoff: str, *, now_iso: str) -> bytes:
+        """The Prices tab's answer as JSON (``fixture-prices.v1``, D177): each side's changes ``[time index, middle,
+        lowest, highest, bookmakers]`` for every line that the last update prices on every side. Kept until the match
+        has a new update; a match that has kicked off gets no more."""
+        frozen = _at(now_iso) >= _at(kickoff)
+        with self._history_lock, self._connect() as db:
+            snapshots = self._snapshots(db, int(event_id), kickoff, now_iso)
+            stamp = (snapshots[-1] if snapshots else None, kickoff, frozen)
+            kept = self._histories.get(event_id)
+            if kept and kept[0] == stamp:
+                self._histories.move_to_end(event_id)
+                return kept[1]
+            changes: Dict[tuple, Dict[str, list]] = {}
+            last: Dict[tuple, Any] = {}
+            for index, (_, sha) in enumerate(snapshots):
+                last = self._every_update(db, sha, int(event_id))
+                for key, sides in last.items():
+                    for side, price in sides.items():
+                        moves = changes.setdefault(key, {}).setdefault(side, [])
+                        if not moves or tuple(moves[-1][1:]) != price:
+                            moves.append([index, *price])
+            markets: Dict[str, Dict[str, Any]] = {}
+            for market in new_markets.WIDE_ORDER:
+                for line in sorted((line for name, line in last if name == market), key=lambda line: line or 0):
+                    markets.setdefault(market, {})[_line_key(line)] = changes[market, line]
+            answer = json.dumps({"schema_version": HISTORY_VERSION, "event_id": str(event_id), "kickoff": kickoff,
+                                 "frozen": frozen, "times": [updated_at for updated_at, _ in snapshots],
+                                 "markets": markets}, separators=(",", ":")).encode()
+            self._histories[event_id] = (stamp, answer)
+            while len(self._histories) > CACHED_HISTORIES:
+                self._histories.popitem(last=False)
+        return answer

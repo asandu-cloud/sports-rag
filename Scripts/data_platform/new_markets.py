@@ -89,7 +89,8 @@ def spec_of(market: str) -> Dict[str, Any]:
     return MARKETS[market] if market in MARKETS else RETIRED[market]
 
 
-def _raw_sides(bet_id: int) -> Optional[Mapping[str, str]]:
+def raw_sides(bet_id: int) -> Optional[Mapping[str, str]]:
+    """``{the feed's selection: side}`` of one of the catalogue's bets, or None."""
     name = BY_BET.get(bet_id)
     if name is None:
         return None
@@ -98,7 +99,7 @@ def _raw_sides(bet_id: int) -> Optional[Mapping[str, str]]:
 
 def side_of(bet_id: int, selection: str) -> Optional[str]:
     """The side a raw selection names in one of the catalogue's bets; None for anything else."""
-    sides = _raw_sides(bet_id)
+    sides = raw_sides(bet_id)
     return sides.get(str(selection).strip()) if sides else None
 
 

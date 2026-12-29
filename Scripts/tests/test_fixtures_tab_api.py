@@ -204,6 +204,18 @@ def test_the_panel_grades_cards_and_half_picks(panel, monkeypatch, event_id):
     assert body["half_time"] == {"home": 0, "away": 0} and body["cards"] == {"home": 1, "away": 1}
 
 
+@pytest.mark.parametrize("status, halftime, expected", [
+    ("1H", {"home": None, "away": None}, None), ("HT", {"home": 1, "away": 0}, {"home": 1, "away": 0}),
+    ("2H", {"home": 1, "away": 0}, {"home": 1, "away": 0}), ("2H", {}, None)])
+def test_the_half_time_score_shows_during_the_second_half(panel, status, halftime, expected):
+    """D177: the Prices tab marks the half's bets while the match goes on."""
+    panel.state["answers"]["1557496"] = {**FINISHED_ANSWER, "fixture": {"status": {"short": status, "elapsed": 60}},
+                                         "score": {"halftime": halftime}}
+    body = panel.get("/api/fixtures-tab/match/1557496").json()
+    assert body["status"] == status and body["half_time"] == expected
+    assert body["cards"] is None and all(pick["result"] is None for pick in body["picks"])
+
+
 def test_the_panel_leaves_the_half_time_score_and_cards_empty_until_they_are_known(panel):
     """A match not finished, and a finished one whose events do not add up to its score."""
     upcoming = panel.get("/api/fixtures-tab/match/1557496").json()
@@ -240,3 +252,59 @@ def test_the_match_route_answers_whatever_the_live_jobs_switch_says(panel, monke
     monkeypatch.setenv("SPIX_FIXTURES_TAB", switch)
     response = panel.get("/api/fixtures-tab/match/1557490")
     assert response.status_code == 200 and response.json()["event_id"] == "1557490"
+
+
+# The Prices tab's own route (D177) --------------------------------------------------------------------------------------
+
+@pytest.fixture()
+def prices(site, monkeypatch):
+    state = {"asked": [], "busy": False}
+
+    def kickoff(event_id):
+        if state["busy"]:
+            from data_platform.services.refresh_coordination import RefreshBusy
+            raise RefreshBusy("refresh")
+        return {"1557490": CHELSEA["kickoff"], "1": "2026-10-01T15:00:00+00:00"}.get(event_id)
+
+    class Stand:
+        def every_price(self, event_id, start, *, now_iso):
+            state["asked"].append((event_id, start))
+            return b'{"schema_version": "fixture-prices.v1", "markets": {}}'
+    fixtures_tab._KICKOFFS.clear()
+    monkeypatch.setattr(fixtures_tab, "_read_kickoff", kickoff)
+    monkeypatch.setattr(fixtures_tab, "_ARCHIVE", Stand())
+    site.prices = state
+    return site
+
+
+def test_the_prices_route_hands_over_the_archives_answer(prices):
+    response = prices.get("/api/fixtures-tab/match/1557490/prices")
+    assert response.status_code == 200 and response.json() == {"schema_version": "fixture-prices.v1", "markets": {}}
+    assert response.headers["content-type"] == "application/json"
+    assert prices.prices["asked"] == [("1557490", CHELSEA["kickoff"])]
+
+
+def test_the_prices_route_refuses_what_the_match_route_refuses(prices):
+    assert prices.get("/api/fixtures-tab/match/77/prices").status_code == 404
+    assert prices.get("/api/fixtures-tab/match/1/prices").status_code == 404  # weeks ago
+    assert prices.get("/api/fixtures-tab/match/abc/prices").status_code == 422
+
+
+def test_the_prices_route_during_the_refresh(prices):
+    prices.prices["busy"] = True
+    response = prices.get("/api/fixtures-tab/match/1557490/prices")
+    assert response.status_code == 503 and response.headers["Retry-After"] == "600"
+    prices.prices["busy"] = False
+    prices.get("/api/fixtures-tab/match/1557490/prices")
+    prices.prices["busy"] = True
+    assert prices.get("/api/fixtures-tab/match/1557490/prices").status_code == 200  # its kickoff is known
+
+
+def test_an_unreadable_archive_is_a_503_not_an_empty_history(prices, monkeypatch):
+    import sqlite3
+
+    class Broken:
+        def every_price(self, *a, **k):
+            raise sqlite3.OperationalError("unable to open database file")
+    monkeypatch.setattr(fixtures_tab, "_ARCHIVE", Broken())
+    assert prices.get("/api/fixtures-tab/match/1557490/prices").status_code == 503
