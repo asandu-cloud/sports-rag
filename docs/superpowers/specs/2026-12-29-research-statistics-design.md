@@ -52,9 +52,9 @@ Approaches: the minutes inside the chart (picked by the owner), or in a block of
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The team page | Done | 1cdb441, this one | 36 JS files, 48 static Python |
-| 2. The player and goalkeeper page | In progress | | |
-| 3. The referee page | Waiting | | |
+| 1. The team page | Done | 1cdb441, a1614ef | 36 JS files, 48 static Python |
+| 2. The player and goalkeeper page | Done | 2990ff0, this one | 36 JS files, 48 static Python |
+| 3. The referee page | In progress | | |
 | 4. Checked against D174 | Waiting | | |
 
 ## Checks

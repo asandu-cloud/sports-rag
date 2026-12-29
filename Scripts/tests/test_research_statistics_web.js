@@ -81,5 +81,43 @@ const without = profiles => profiles.map(p => ({...p, match_log: p.match_log.map
   const rest = r => text(p.nextMatch({match: {...fx.upcoming.matches[0], rest: r}}));
   assert.match(rest({home: 3, away: 4}), /Short rest: Manchester United 3 days(?!,)/); assert.match(rest({home: 1, away: 2}), /Manchester United 1 day, Sunderland 2 days/);
   for (const none of [{home: 6, away: null}, null, undefined]) assert.doesNotMatch(rest(none), /rest/);
+
+  // ----- The player page. -----
+  const bruno = p.mergeLogs(fx.player), pv = more => ({...p.freshView(), bet: 'goals', line: 1, ...more}), api = fx.player[0].subject.api_football_id;
+  // The player's own events agree with the player's own numbers.
+  for (const m of bruno) for (const bet of ['goals', 'assists']) if (m.times[bet]) assert.equal(m.times[bet].length, m.values[bet] || 0, `${m.date} ${bet}`);
+  assert.deepEqual(['goals', 'assists', 'booked'].map(bet => bruno.filter(m => !m.times[bet]).length), [0, 1, 0], 'an assist only the events have leaves that match out of the minutes');
+  for (const m of bruno) if (m.times.booked) assert.equal(m.times.booked.length > 0, p.amount(m.values, 'booked') === 1, `${m.date} booked`);
+  const facts = p.playerFacts(fx.player).map(text), club = fx.player.reduce((sum, d) => sum + d.club_matches, 0);
+  assert.equal(facts[0], `Started ${bruno.filter(m => m.started).length} of ${club} matches`);
+  assert.match(facts[1], /^Usually (plays the full match|off around \d+ minutes)$/); assert.match(facts[2], /^Takes the penalties: \d+ of \d+ scored$/); assert.match(facts[3], /^Takes \d+% of the team's shots$/);
+  // Taken off early, a second-choice taker, a small share, too few matches, and before D174.
+  const early = structuredClone(fx.player); early.forEach(d => d.match_log.forEach(m => { m.values.minutes = 71; m.values.team_shots = 90; m.events.goals.push(...[1, 2].map(() => ({minute: 50, side: m.venue, kind: 'penalty', player: 999})) ); }));
+  const other = p.playerFacts(early).map(text);
+  assert.ok(other.includes('Usually off around 71 minutes')); assert.ok(other.some(f => /^Penalties: /.test(f))); assert.ok(!other.some(f => /shots/.test(f)));
+  const few = p.playerFacts([{...fx.player[0], club_matches: 17, match_log: fx.player[0].match_log.slice(0, 2)}]).map(text);
+  assert.deepEqual(few.filter(f => !/enalties/.test(f)), ['Started 2 of 17 matches']);
+  assert.deepEqual(p.playerFacts([{match_log: []}]), []);
+  const bare = p.playerFacts(without(fx.player).map(({club_matches, ...d}) => ({...d, match_log: d.match_log.map(m => ({...m, values: {...m.values, team_shots: undefined}}))}))).map(text);
+  assert.equal(bare.length, 2); assert.match(bare[0], /^Started \d+ of the \d+ matches played$/);
+
+  // Goals, assists and bookings by minute, penalties marked.
+  const chart = p.chartCard(bruno, pv({look: 'minutes', period: 'season'})), scored = bruno.flatMap(m => m.times.goals), pens = scored.filter(g => g.kind === 'penalty').length;
+  assert.match(text(chart), new RegExp(`${pens} of ${scored.length} goals came from penalties`)); assert.equal((chart.match(/>P<\/span>/g) || []).length, pens);
+  assert.doesNotMatch(chart, /role="slider"|data-out/); assert.match(p.chartCard(bruno, pv({})), /Match by match/); assert.doesNotMatch(p.chartCard(bruno, pv({bet: 'shots', look: 'minutes'})), /By minute/);
+  assert.match(text(p.chartCard(bruno, pv({bet: 'booked', look: 'minutes', period: 'season'}))), /cards? came before half-time Booked in \d+ of \d+ matches/);
+  assert.match(text(p.chartCard(bruno.map(m => ({...m, times: {...m.times, goals: []}})), pv({look: 'minutes'}))), /No goals in these matches/);
+  assert.doesNotMatch(p.chartCard(p.mergeLogs(without(fx.player)), pv({look: 'minutes'})), /By minute/);
+
+  // Passes: ten at a time, the bar drawn to the real number, and lines above eighty.
+  assert.equal(p.amount({passes: 67}, 'passes'), 6); assert.equal(p.amount({passes: null}, 'passes'), null); assert.equal(p.BETS.passes.say(6), '60+ passes'); assert.equal(p.phrase('passes', 6), 'with 60+ passes');
+  const busy = [...Array(10)].map((_, i) => ({venue: 'home', date: '2026-10-01', values: {minutes: 90, passes: 101 + i}}));
+  assert.equal(p.openingLine(busy, 'passes'), 10); assert.match(p.chartCard(busy, pv({bet: 'passes', line: 10})), /: 101 passes"[^>]*>.*<span class="pp-n">101</);
+  for (const position of ['F', 'M', 'D', 'G']) assert.ok(p.betsFor(position).includes('passes'));
+
+  // Goalkeepers open on saves, with their own numbers under the chart.
+  const keeper = p.mergeLogs(fx.keeper);
+  assert.equal(p.betsFor('G')[0], 'saves'); assert.ok(p.inView(keeper, 'saves').length === 10); assert.match(text(p.matchLine(keeper.at(-1), true)), /\d+ Minutes|Minutes \d+ Saves \d+/);
+  assert.ok(!p.playerFacts(fx.keeper).some(f => /shots/.test(f)));
   console.log('test_research_statistics_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });

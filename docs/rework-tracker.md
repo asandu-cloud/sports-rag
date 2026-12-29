@@ -6646,8 +6646,12 @@ goals; Clean sheet and Failed to score beside Both score; Win or draw and Win by
 chart by minute, with who scored first and how those matches ended; the expected goals fold answers before it is opened
 (its chart by match stays inside); "Short rest" on the next match, only for a team with three days or fewer, because Spix
 does not store every cup. In a half, the tapped match and the second bet still speak of the whole match. Checked on
-Manchester United's real season (D174's fields filled by a local stand-in): desktop, phone, dark. Research files
-`research-20261229b`. Display only.
+Manchester United's real season (D174's fields filled by a local stand-in): desktop, phone, dark. Display only.
+Task 2, the player and goalkeeper page: facts under the name (starts out of the club's matches, usual minutes, penalties,
+share of the team's shots at 10% or more) in place of the two old chips; goals, assists and bookings by minute, penalties
+marked P; Passes as a new bet, ten at a time; goalkeepers open on Saves. A match whose minutes disagree with the player's
+own numbers (Bruno Fernandes has one such assist) is left out of the minutes. Dragging checked in a real browser.
+Research files `research-20261229c`.
 
 ### D170
 

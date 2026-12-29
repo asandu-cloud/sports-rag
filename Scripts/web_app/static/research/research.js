@@ -1,13 +1,13 @@
-import {catalogues} from './data.js?v=research-20261229b';
-import {one, passes, hitCount, linesFor, defaultLine, statAnswer, headlineLead, upDown} from './insight.js?v=research-20261229b';
-import {railHTML} from './upcoming.js?v=research-20261229b';
-import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261229b';
-import {playedReport} from './played.js?v=research-20261229b';
-import {nextMatches, runsBlock} from './home.js?v=research-20261229b';
-import {nextMatch, seasonTable, seasonScopes, mergeLogs, mountPlayer, freshView} from './player.js?v=research-20261229b';
-import {mountPage} from './line.js?v=research-20261229b';
-import {mergeTeam, record, teamPage, teamLine, teamPrice, teamSeason, chosenNext, freshTeamView, xgBlock} from './team.js?v=research-20261229b';
-import {mergeReferee, refereePage, refLine, refPrice, refSeasons, cardsAMatch, freshRefView} from './referee.js?v=research-20261229b';
+import {catalogues} from './data.js?v=research-20261229c';
+import {one, passes, hitCount, linesFor, defaultLine, statAnswer, headlineLead, upDown} from './insight.js?v=research-20261229c';
+import {railHTML} from './upcoming.js?v=research-20261229c';
+import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261229c';
+import {playedReport} from './played.js?v=research-20261229c';
+import {nextMatches, runsBlock} from './home.js?v=research-20261229c';
+import {nextMatch, seasonTable, seasonScopes, mergeLogs, playerFacts, mountPlayer, freshView} from './player.js?v=research-20261229c';
+import {mountPage} from './line.js?v=research-20261229c';
+import {mergeTeam, record, teamPage, teamLine, teamPrice, teamSeason, chosenNext, freshTeamView, xgBlock} from './team.js?v=research-20261229c';
+import {mergeReferee, refereePage, refLine, refPrice, refSeasons, cardsAMatch, freshRefView} from './referee.js?v=research-20261229c';
 
 const API = '/api/research';
 // The site's loaders (loaders.js, D112), with the old line if the kit or its styles are missing.
@@ -319,7 +319,6 @@ function mountResearch(root, navigate, back = () => {}) {
   }
 
   // ----- Profile -----
-  const ROLE = {regular_starter: 'Regular starter', rotation: 'Rotation player', mostly_substitute: 'Mostly a substitute'};
   function showProfile() {
     const changed = state.rendered !== state.profile;
     view('profile');
@@ -354,6 +353,7 @@ function mountResearch(root, navigate, back = () => {}) {
       if (stale()) return;
       const bets = $('playerBets');
       if (bets) mountPlayer(bets, {log: mergeLogs(profiles), next, position: d.subject.position?.code, view, onImages: wireImages});
+      $('playerFacts').innerHTML = factsLine(playerFacts(profiles));
       $('playerSeason').innerHTML = seasonTable(profiles, d.season.label, scopePicker(d));
     };
     draw();
@@ -577,15 +577,14 @@ function mountResearch(root, navigate, back = () => {}) {
     }).join('');
     return `<label class="scope-picker"><span>Season</span><select id="scopeSelect">${options}</select></label>`;
   }
+  const factsLine = facts => facts.map(f => `<span>${f}</span>`).join('');
   function profileHead(d) {
     const s = d.subject, kind = state.area;
-    let pic, meta, chips = [];
+    let pic, meta, chips = [], facts = '';
     if (kind === 'players') {
       pic = badge(s.photo_url, s.name);
       meta = [s.club?.name, s.position?.label, d.competition?.name];
-      const role = d.role_summary;
-      if (role?.role) chips.push(`<span class="chip${role.role === 'regular_starter' ? ' good' : ''}">${ROLE[role.role]} · started ${role.starts} of ${role.appearances}</span>`);
-      if (Number.isFinite(role?.average_minutes_per_appearance)) chips.push(`<span class="chip">${Math.round(role.average_minutes_per_appearance)} min per appearance</span>`);
+      facts = `<div id="playerFacts" class="p-facts">${factsLine(playerFacts([d]))}</div>`;
     } else if (kind === 'teams') {
       pic = badge(s.logo_url, s.name, true);
       meta = [s.country];
@@ -595,7 +594,7 @@ function mountResearch(root, navigate, back = () => {}) {
       meta = ['Referee', s.country, `${plural(d.totals.matches, 'match', 'matches')} in ${d.season.label}`];
       chips = d.match_log?.length ? [`<span class="chip">${cardsAMatch(mergeReferee([d]))} cards a match</span>`] : [];
     }
-    return `<div class="p-head">${pic}<div class="p-title"><h2 class="p-name" tabindex="-1">${escape(s.name)}</h2><div class="p-meta">${meta.filter(Boolean).map(m => `<span>${escape(m)}</span>`).join('')}</div>${chips.length ? `<div class="p-chips">${chips.join('')}</div>` : ''}</div>${kind === 'referees' ? scopePicker(d) : ''}</div>`;
+    return `<div class="p-head">${pic}<div class="p-title"><h2 class="p-name" tabindex="-1">${escape(s.name)}</h2><div class="p-meta">${meta.filter(Boolean).map(m => `<span>${escape(m)}</span>`).join('')}</div>${chips.length ? `<div class="p-chips">${chips.join('')}</div>` : ''}${facts}</div>${kind === 'referees' ? scopePicker(d) : ''}</div>`;
   }
   function profileLead(d) {
     const lead = headlineLead(d.headline, d.ranking);
@@ -953,8 +952,8 @@ class SpixResearch extends HTMLElement {
     kitAdopted = Boolean(kit);
     root.innerHTML = loading('roll', 'Loading the Research Area');
     this.ready = Promise.all([
-      fetch(new URL('./content.html?v=research-20261229b', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
-      fetch(new URL('./research.css?v=research-20261229b', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
+      fetch(new URL('./content.html?v=research-20261229c', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
+      fetch(new URL('./research.css?v=research-20261229c', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
     ]).then(([html, css]) => {
       root.innerHTML = `<style>${css}</style>${html}`;
       this.controller = mountResearch(root, route => this.dispatchEvent(new CustomEvent('research-navigate', {bubbles: true, composed: true, detail: {route}})),
