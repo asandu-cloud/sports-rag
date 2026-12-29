@@ -6718,6 +6718,9 @@ morning odds; seasons 2023–2025 untouched):
   days and averages from earlier days only. Its result then: 107 doubles, 53.3% won at 2.26, +18.1% [−2.0, +38.7]
   (expected +5.5%); 65 trebles, 41.5% won at 3.32, +36.4% [−6.0, +84.1] (expected +6.2%); 378 card bets, 64.0% won,
   +7.2% [+0.2, +14.1]. The expected returns are still the ones to plan on. The approved weights stay as they are.
+- **Task 4 done (29 Dec).** `services/mixed_parlays_store.py` and `mixed-parlays-day` (10 tests): one transaction a day in
+  `Index/mixed_parlays.sqlite3`, 11:00 to 14:00 Romanian time, "missed" after that. Odds archived more than 12 hours before
+  the run are not used (the archive runs every 3 hours, so older means it has stopped).
 
 ### D168
 

@@ -107,6 +107,12 @@ def local_day(moment: datetime) -> str:
     return moment.astimezone(ZONE).date().isoformat()
 
 
+def referee_keys(names: Iterable[Optional[str]]) -> Dict[str, str]:
+    """``{raw name: key}`` as the Research Area tells referees apart: "M. Oliver, England" is Michael Oliver."""
+    from .research_profiles import raw_referee_key
+    return {name: raw_referee_key(name) for name in {n for n in names if n}}
+
+
 # Past matches ------------------------------------------------------------------------------------------------------
 
 def _mean(values) -> float:

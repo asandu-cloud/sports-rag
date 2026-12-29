@@ -1,0 +1,202 @@
+"""The mixed parlays' own file (D171): one morning run a day, later odds and results, shown nowhere."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import sqlite3
+from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from data_platform.services import mixed_parlays as rules
+from data_platform.services import mixed_parlays_store as store
+from data_platform.services.mixed_parlays import Bet
+
+NINE = datetime(2026, 12, 26, 9, 5, tzinfo=timezone.utc)  # 11:05 in Bucharest
+KICKOFF = datetime(2026, 12, 26, 15, tzinfo=timezone.utc)
+ARCHIVE = """
+    CREATE TABLE raw_bodies(sha256 TEXT PRIMARY KEY, body_gzip BLOB NOT NULL);
+    CREATE TABLE requests(id TEXT PRIMARY KEY, requested_at TEXT NOT NULL, raw_sha256 TEXT);
+    CREATE TABLE fixture_snapshots(request_id TEXT NOT NULL, ordinal INTEGER NOT NULL, fixture_id INTEGER,
+        kickoff_utc TEXT, source_updated_at TEXT, quote_count INTEGER NOT NULL, PRIMARY KEY(request_id, ordinal));"""
+
+
+def bookings(over, line=3.5):
+    return {"id": 80, "name": "Cards Over/Under", "values": [{"value": f"Over {line}", "odd": str(over)},
+                                                             {"value": f"Under {line}", "odd": "2.00"}]}
+
+
+def goals(over, under, line=2.5):
+    return {"id": 5, "name": "Goals Over/Under", "values": [{"value": f"Over {line}", "odd": str(over)},
+                                                            {"value": f"Under {line}", "odd": str(under)}]}
+
+
+def archived(path, snapshots):
+    """``snapshots``: (when, {fixture id: [bets]}); every bet from two bookmakers."""
+    with sqlite3.connect(path) as db:
+        db.executescript(ARCHIVE)
+        for number, (when, fixtures) in enumerate(snapshots):
+            body = json.dumps({"response": [{"fixture": {"id": i}, "bookmakers": [
+                {"id": n, "name": name, "bets": bets} for n, name in ((8, "Bet365"), (32, "Betano"))]}
+                for i, bets in fixtures.items()]}).encode()
+            sha = hashlib.sha256(body).hexdigest()
+            db.execute("INSERT OR IGNORE INTO raw_bodies VALUES (?, ?)", (sha, gzip.compress(body)))
+            db.execute("INSERT INTO requests VALUES (?, ?, ?)", (f"r{number}", when.isoformat(), sha))
+            db.executemany("INSERT INTO fixture_snapshots VALUES (?, ?, ?, ?, ?, 9)",
+                           [(f"r{number}", n, i, KICKOFF.isoformat(), when.isoformat())
+                            for n, i in enumerate(fixtures)])
+    return path
+
+
+@pytest.fixture
+def played(session_factory):
+    """Two matches today (501 with a referee, 502 without), one tomorrow night by Romanian time, one finished."""
+    from data_platform.models import Competition, Fixture, FixtureTeamStats, Season, Team
+
+    with session_factory() as s:
+        league = Competition(code="EPL", name="Premier League", api_football_id=39, competition_type="domestic_league",
+                             country="England")
+        s.add(league); s.flush()
+        season = Season(competition_id=league.id, year=2026, label="2026/27")
+        teams = [Team(name=name, api_football_id=n) for n, name in enumerate(("Alpha", "Beta", "Gamma", "Delta"), 1)]
+        s.add_all([season, *teams]); s.flush()
+        a, b, c, d = teams
+
+        def match(number, home, away, kickoff, status="NS", referee=None, score=(None, None)):
+            row = Fixture(api_football_id=number, competition_id=league.id, season_id=season.id, home_team_id=home.id,
+                          away_team_id=away.id, status=status, kickoff_utc=kickoff, referee=referee,
+                          home_goals=score[0], away_goals=score[1])
+            s.add(row); s.flush()
+            return row
+
+        done = match(400, a, b, KICKOFF - timedelta(days=7), "FT", "M. Oliver, England", (2, 1))
+        s.add_all([FixtureTeamStats(fixture_id=done.id, team_id=a.id, opponent_team_id=b.id, is_home=True, goals=2,
+                                    shots_on=5, yellow_cards=2, red_cards=1),
+                   FixtureTeamStats(fixture_id=done.id, team_id=b.id, opponent_team_id=a.id, is_home=False, goals=1,
+                                    shots_on=3, yellow_cards=1, red_cards=None)])
+        match(501, a, b, KICKOFF, referee="Michael Oliver")
+        match(502, c, d, KICKOFF + timedelta(hours=2))
+        match(503, c, a, datetime(2026, 12, 26, 22, 30, tzinfo=timezone.utc))
+        s.commit()
+    return session_factory
+
+
+def bet(number, pool, chance=0.70, typical=1.50):
+    return Bet(number, pool, 80 if pool == "card" else 5, "Over" if pool == "card" else "Under",
+               3.5 if pool == "card" else 2.5, 0.6, chance, typical, 2, {"kind": "x"})
+
+
+@pytest.fixture
+def picks(monkeypatch):
+    """A card bet on 501 and an other bet on 502, whatever the odds say."""
+    monkeypatch.setattr(rules, "card_bet", lambda f, quotes, form: bet(501, "card") if f.fixture_id == 501 and quotes else None)
+    monkeypatch.setattr(rules, "other_bet", lambda f, quotes, form: bet(502, "other") if f.fixture_id == 502 and quotes else None)
+
+
+@pytest.fixture
+def run(played, picks, tmp_path):
+    source = archived(tmp_path / "odds.sqlite3", [(NINE - timedelta(hours=1), {501: [bookings(1.5)], 502: [goals(2.4, 1.5)]})])
+
+    def _run(now=NINE, **changes):
+        return store.run_day(tmp_path / "mixed.sqlite3", now=now, **{"archive": source, "session_factory": played,
+                                                                      "gate": nullcontext, **changes})
+    _run.path, _run.archive, _run.sessions = tmp_path / "mixed.sqlite3", source, played
+    return _run
+
+
+def read(path, query):
+    with sqlite3.connect(path) as db:
+        return db.execute(query).fetchall()
+
+
+def test_before_eleven_does_nothing(run):
+    assert run(NINE - timedelta(minutes=6)) == {"status": "not_yet"} and not run.path.exists()
+
+
+def test_a_day_is_published_once(run):
+    assert run() == {"status": "published", "day": "2026-12-26", "bets": 2, "parlays": 1}
+    assert run(NINE + timedelta(minutes=5)) == {"status": "done", "day": "2026-12-26"}
+    [(day, version, status, matches, card_odds, named)] = read(
+        run.path, "SELECT day, version, status, matches, with_card_odds, referees_named FROM days")
+    assert (day, version, status, matches, card_odds, named) == ("2026-12-26", "parlays.v1", "published", 2, 1, 1)
+    [(kind, position, typical, good_at, state)] = read(
+        run.path, "SELECT kind, position, typical, good_at, status FROM parlays")
+    assert (kind, position, typical, good_at, state) == ("mixed_double", 1, 2.25, 2.09, "open")
+    assert read(run.path, "SELECT position, fixture_id, bet_id, selection, line, typical FROM parlay_bets") == [
+        (1, 501, 80, "Over", 3.5, 1.5), (2, 502, 5, "Under", 2.5, 1.5)]
+    assert read(run.path, "SELECT DISTINCT odds_seen_at FROM bets") == [((NINE - timedelta(hours=1)).isoformat(),)]
+
+
+def test_uses_the_last_odds_seen_before_the_run(tmp_path):
+    early, late = NINE - timedelta(hours=2), NINE + timedelta(minutes=1)
+    source = archived(tmp_path / "o.sqlite3", [(NINE - timedelta(hours=5), {501: [bookings(1.4)]}), (early, {501: [bookings(1.5)]}),
+                                               (late, {501: [bookings(1.7)]})])
+    quotes, seen = store.quotes_before(source, [501], NINE)
+    assert {q.price for q in quotes if q.selection == "Over"} == {1.5} and seen == {501: early.isoformat()}
+    assert {(q.bookmaker, q.bet_id, q.line) for q in quotes} == {("Bet365", 80, 3.5), ("Betano", 80, 3.5)}
+    assert store.quotes_before(source, [501], NINE + timedelta(hours=13)) == ([], {})  # the archive has stopped
+
+
+def test_only_the_days_matches_and_only_with_half_an_hour_to_go(run):
+    with run.sessions() as session:
+        past, today = store.day_inputs(session, now=NINE)
+        assert [f.fixture_id for f in today] == [501, 502]  # 503 is the 27th in Romania
+        assert [f.fixture_id for f in store.day_inputs(session, now=KICKOFF - timedelta(minutes=20))[1]] == [502]
+    [match] = past
+    assert (match.fixture_id, match.day, match.goals, match.on_target, match.cards) == (400, "2026-12-19", (2, 1), (5, 3), (4, 1))
+    assert match.referee == today[0].referee is not None and today[1].referee is None  # "M. Oliver, England" is the same man
+
+
+def test_a_busy_gate_writes_nothing_and_is_tried_again(run):
+    from data_platform.services.refresh_coordination import RefreshBusy
+
+    def busy():
+        raise RefreshBusy("busy")
+    assert run(gate=busy) == {"status": "busy"} and not run.path.exists()
+    assert run(archive=run.path.parent / "missing.sqlite3") == {"status": "busy"}
+    assert run(NINE + timedelta(hours=1))["status"] == "published"
+
+
+def test_after_two_a_day_is_missed_not_filled_in(run):
+    late = datetime(2026, 12, 26, 12, 1, tzinfo=timezone.utc)
+    assert run(late) == {"status": "missed", "day": "2026-12-26"} and run(late + timedelta(hours=1))["status"] == "done"
+    assert read(run.path, "SELECT status, matches FROM days") == [("missed", 0)]
+
+
+def test_nothing_good_enough_is_recorded_as_a_normal_day(run, monkeypatch):
+    monkeypatch.setattr(rules, "card_bet", lambda *a: None)
+    assert run() == {"status": "nothing", "day": "2026-12-26", "bets": 1, "parlays": 0}
+    assert read(run.path, "SELECT status, matches FROM days") == [("nothing", 2)]
+
+
+def test_the_arithmetic_runs_outside_the_gate(run, monkeypatch):
+    from contextlib import contextmanager
+
+    inside = []
+
+    @contextmanager
+    def gate():
+        inside.append(True)
+        yield
+        inside.pop()
+    real = rules.form
+    monkeypatch.setattr(rules, "form", lambda *a: real(*a) if not inside else pytest.fail("the gate was held"))
+    assert run(gate=gate)["status"] == "published"
+
+
+def test_a_dry_run_writes_nothing(run):
+    assert run(dry_run=True)["parlays"] == 1 and not run.path.exists()
+
+
+def test_the_command_prints_the_day_and_never_the_error_text(monkeypatch, capsys):
+    from data_platform import cli
+
+    asked = []
+    monkeypatch.setattr(store, "run_day", lambda path, dry_run: asked.append(dry_run) or {
+        "status": "published", "day": "2026-12-26", "bets": 2, "parlays": 1})
+    assert cli.main(["mixed-parlays-day", "--dry-run"]) == 0 and asked == [True]
+    assert "2026-12-26: published, 2 bets, 1 parlays" in capsys.readouterr().out
+    monkeypatch.setattr(store, "run_day", lambda path, dry_run: (_ for _ in ()).throw(ValueError("secret")))
+    assert cli.main(["mixed-parlays-day"]) == 1 and "secret" not in capsys.readouterr().out

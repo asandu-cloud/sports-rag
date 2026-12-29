@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Any, Dict, Hashable, Iterable, List
 
 from Scripts.data_platform.services import mixed_parlays as rules
-from Scripts.data_platform.services.research_profiles import raw_referee_key
 
 FOLDER = Path(__file__).resolve().parents[2] / "Research" / "mixed-parlays-2026-12-29"
 TEST_NAMES = {"result": 1, "double chance": 12, "goals": 5, "home goals": 16, "away goals": 17, "1H goals": 6,
@@ -44,11 +43,13 @@ def load(folder: Path):
     """The past matches, the test's fixtures and their morning odds."""
     past, fixtures = [], {}
     with gzip.open(folder / "stats.csv.gz", "rt") as file:
-        for row in csv.DictReader(file):
+        rows = list(csv.DictReader(file))
+        keys = rules.referee_keys(row["ref"] for row in rows)
+        for row in rows:
             moment, yellow = _moment(row["ko"]), _pair(row, "h_yellow_cards", "a_yellow_cards")
             red = tuple(int(float(row[name] or 0)) for name in ("h_red_cards", "a_red_cards"))
             match = rules.Past(int(row["f"]), rules.local_day(moment), int(row["comp"]), int(row["h"]), int(row["a"]),
-                               raw_referee_key(row["ref"]), _pair(row, "h_goals", "a_goals"),
+                               keys.get(row["ref"]), _pair(row, "h_goals", "a_goals"),
                                _pair(row, "h_shots_on", "a_shots_on"),
                                None if yellow is None else tuple(y + 2 * r for y, r in zip(yellow, red)))
             past.append((moment, match))

@@ -66,6 +66,10 @@ Entry points
     phase 0, D156): the read the board showed at kickoff, the line-ups named before it, the referee. Reads the
     platform database inside the gate.
 
+``mixed-parlays-day [--out PATH] [--dry-run]``
+    Pick today's mixed parlays from the odds archived so far and record them once (``Index/mixed_parlays.sqlite3``,
+    D171). Shown nowhere. Runs by itself after the first ``sync-schedule`` past 11:00 Romanian time.
+
 ``shadow-picks [--out PATH]``
     Record what each candidate Most likely rule would have picked from every read kept before kickoff
     (``Index/shadow_picks.sqlite3``, phase 0, D156). Shown nowhere; reads only the price table's file.
@@ -255,6 +259,19 @@ def cmd_match_before_kickoff(args) -> int:
         return 1
     print(f"[match-before-kickoff] {counts['matches']} matches added ({counts['with_read']} with the read shown at "
           f"kickoff, {counts['with_lineups']} with line-ups).")
+    return 0
+
+
+def cmd_mixed_parlays_day(args) -> int:
+    from .services import mixed_parlays_store
+
+    try:
+        found = mixed_parlays_store.run_day(args.out or mixed_parlays_store.DEFAULT_PATH, dry_run=args.dry_run)
+    except Exception as exc:  # best effort: the next hour tries again
+        print(f"[mixed-parlays] Not run ({type(exc).__name__}); the next hour tries again.")
+        return 1
+    print(f"[mixed-parlays] {found.get('day', 'Today')}: {found['status'].replace('_', ' ')}"
+          + (f", {found['bets']} bets, {found['parlays']} parlays." if "bets" in found else "."))
     return 0
 
 
@@ -958,6 +975,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("match-before-kickoff", help="Keep each kicked-off match as it stood (phase 0, D156)")
     p.add_argument("--out", type=Path, help="The price table's file; default Index/price_table.sqlite3")
     p.set_defaults(func=cmd_match_before_kickoff)
+
+    p = sub.add_parser("mixed-parlays-day", help="Pick and record today's mixed parlays once, shown nowhere (D171)")
+    p.add_argument("--out", type=Path, help="The file to write; default Index/mixed_parlays.sqlite3")
+    p.add_argument("--dry-run", action="store_true", help="Pick and count, write nothing")
+    p.set_defaults(func=cmd_mixed_parlays_day)
 
     p = sub.add_parser("shadow-picks", help="Record each candidate rule's picks, shown nowhere (phase 0, D156)")
     p.add_argument("--out", type=Path, help="Where to write it; default Index/shadow_picks.sqlite3")
