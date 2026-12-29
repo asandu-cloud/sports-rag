@@ -367,7 +367,7 @@ function fxRead(detail, research, added, { follow = true } = {}) {
     <button type="button" class="fx-btn" data-fx-matchread>Open the Match Read</button>`;
 }
 
-// ----- Stats and Prices (task 4) -----
+// ----- Stats (task 4); Prices are fixture-prices.js (D176) -----
 const FX_STATS = [['possession', 'Possession'], ['xg', 'Expected goals'], ['shots', 'Shots'], ['shots_on', 'Shots on target'],
   ['shots_inside_box', 'Shots in the box'], ['corners', 'Corners'], ['fouls', 'Fouls'], ['yellow', 'Yellow cards'], ['offsides', 'Offsides'],
   ['saves', 'Goalkeeper saves']];
@@ -383,77 +383,6 @@ function fxStats(stats, home, away) {
     return `<div class="fx-srow"><div class="lab"><b>${fmt(h)}</b><span>${name}</span><b>${fmt(a)}</b></div><div class="bars" aria-hidden="true"><i class="h${hv >= av ? ' lead' : ''}" style="--v:${(hv / total * 100).toFixed(1)}%"></i><i class="a${av >= hv ? ' lead' : ''}" style="--v:${(av / total * 100).toFixed(1)}%"></i></div></div>`;
   }).join('');
   return `<div class="fx-blk"><h5>Match stats</h5><div class="fx-statlist">${rows}</div></div><p class="fx-cap">${fxEsc(home)} left, ${fxEsc(away)} right.</p>`;
-}
-
-// How a price moved, on the two-place prices the reader sees: down is "shortened", up is "drifted".
-function fxMove(first, now) {
-  if (!fxNum(first) || !fxNum(now)) return { cls: 'eq', text: '' };
-  const d = Number(now.toFixed(2)) - Number(first.toFixed(2));
-  if (Math.abs(d) < 0.005) return { cls: 'eq', text: 'no change' };
-  return d < 0 ? { cls: 'dn', text: `▼ ${Math.abs(d).toFixed(2)}` } : { cls: 'up', text: `▲ ${d.toFixed(2)}` };
-}
-
-const fxShortDay = iso => (fxDayMonth(iso) ? `${fxDayMonth(iso)} at ${fxLocal(iso)}` : '');
-
-// The result prices over time, one line per outcome, on a log scale so equal moves look equal.
-function fxSpark(history, home, away) {
-  const pts = (history || []).filter(x => fxNum(x.home) && fxNum(x.draw) && fxNum(x.away));
-  if (pts.length < 2) return '';
-  const W = 360, H = 120, L = 30, R = 8, T = 8, B = 18;
-  const vals = pts.flatMap(x => [x.home, x.draw, x.away]), lo = Math.min(...vals) * 0.96, hi = Math.max(...vals) * 1.03;
-  const t0 = fxDate(pts[0].at).getTime(), t1 = fxDate(pts[pts.length - 1].at).getTime();
-  const X = at => L + ((fxDate(at).getTime() - t0) / (t1 - t0 || 1)) * (W - L - R);
-  const Y = v => T + (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo) || 1)) * (H - T - B);
-  const last = pts[pts.length - 1];
-  const line = (k, cls) => `<polyline class="${cls}" fill="none" stroke-width="2" points="${pts.map(x => `${X(x.at).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(' ')}"/><circle class="${cls}" cx="${X(last.at).toFixed(1)}" cy="${Y(last[k]).toFixed(1)}" r="3"/>`;
-  const ticks = [1.5, 2, 3, 4, 5, 6, 8, 10].filter(v => v > lo && v < hi);
-  const day = iso => fxDayMonth(iso);
-  return `<svg class="fx-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Result prices over time">
-    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="2" y="${(Y(v) + 3).toFixed(1)}">${v.toFixed(2)}</text>`).join('')}
-    ${line('away', 'a')}${line('draw', 'd')}${line('home', 'h')}
-    <text x="${L}" y="${H - 3}">${day(pts[0].at)}</text><text x="${W - R}" y="${H - 3}" text-anchor="end">${day(last.at)} ${fxLocal(last.at)}</text></svg>
-    <div class="fx-legend"><span><i class="h"></i>${fxEsc(fxShort(home))}</span><span><i class="d"></i>Draw</span><span><i class="a"></i>${fxEsc(fxShort(away))}</span></div>`;
-}
-
-// Which outcome came in, per market, once the match is over (corners need the match's stats).
-function fxCameIn(detail) {
-  if (fxPhase(detail) !== 'FT') return {};
-  const g = detail.goals || {}, m = detail.prices?.markets || {};
-  if (!fxNum(g.home) || !fxNum(g.away)) return {};
-  const total = g.home + g.away, c = [detail.stats?.home?.corners, detail.stats?.away?.corners];
-  const side = (n, line) => (!fxNum(line) || n === line ? null : n > line ? 'over' : 'under');
-  return {
-    result: g.home > g.away ? 'home' : g.away > g.home ? 'away' : 'draw',
-    goals: side(total, m.goals?.line),
-    btts: g.home && g.away ? 'yes' : 'no',
-    corners: c.every(fxNum) ? side(c[0] + c[1], m.corners?.line) : null,
-  };
-}
-
-// Prices: the result chart, then each market's first price, latest (or before-kickoff) price and move.
-function fxPrices(detail) {
-  const P = detail.prices || {}, m = P.markets || {};
-  const home = detail.home?.name, away = detail.away?.name;
-  const markets = [
-    ['result', 'Result', [['home', home], ['draw', 'Draw'], ['away', away]]],
-    ['goals', `Goals ${m.goals?.line ?? ''}`, [['over', `Over ${m.goals?.line ?? ''}`], ['under', `Under ${m.goals?.line ?? ''}`]]],
-    ['btts', 'Both teams to score', [['yes', 'Yes'], ['no', 'No']]],
-    ['corners', `Corners ${m.corners?.line ?? ''}`, [['over', `Over ${m.corners?.line ?? ''}`], ['under', `Under ${m.corners?.line ?? ''}`]]],
-  ].filter(([key, , outs]) => m[key] && outs.some(([k]) => m[key][k]));
-  if (!markets.length) return '<p class="fx-quiet">No prices for this match yet.</p>';
-  const came = fxCameIn(detail), before = Boolean(P.frozen) || fxPhase(detail) !== 'NS' && fxPhase(detail) !== 'LU';
-  const tables = markets.map(([key, title, outs]) => `<div class="fx-blk"><h5>${fxEsc(title)}</h5><div class="fx-mv-head"><span></span><span>First</span><span>${before ? 'Before KO' : 'Now'}</span><span>Move</span></div>
-    <div class="fx-mv">${outs.filter(([k]) => m[key][k]).map(([k, name]) => {
-      const o = m[key][k], won = came[key] === k, mv = fxMove(o.first, o.middle);
-      return `<div class="fx-mv-row${won ? ' won' : ''}"><span class="nm">${won ? '✓ ' : ''}${fxEsc(name)}</span><span class="op">${fxPrice(o.first)}</span><span class="now">${fxPrice(o.middle)}</span><span class="ch ${mv.cls}">${mv.text}</span></div>`;
-    }).join('')}</div></div>`).join('');
-  const r = m.result || {}, firsts = ['home', 'draw', 'away'].map(k => r[k]?.first_at).filter(Boolean).sort();
-  const books = r.home?.books ?? r.draw?.books;
-  const cap = [books ? `The middle price across ${books} bookmakers.` : 'The middle of the bookmakers\' prices.',
-    firsts.length ? `First seen ${fxShortDay(firsts[0])}` : '', P.as_of ? `${firsts.length ? ';' : ''} ${before ? 'last update before kickoff' : 'latest'} ${fxShortDay(P.as_of)}.` : (firsts.length ? '.' : ''),
-    ' ▼ shortened: the bookmakers think it more likely. ▲ drifted: less likely.', Object.keys(came).length ? ' The outcome that came in is marked.' : ''].join(' ').replace(/\s+/g, ' ').replace(' ;', ';').trim();
-  const spark = fxSpark(P.history, home, away);
-  return `${spark ? `<div class="fx-blk"><h5>Result prices over time</h5>${spark}</div>` : ''}${tables}<p class="fx-cap">${cap}</p>`;
 }
 
 // ----- Form and Line-ups (task 5), from the Research Area's match route -----
@@ -494,7 +423,7 @@ function fxH2H(research, detail) {
 // Tabs drawn by their own helpers. research: undefined while it loads, null when it failed.
 const FX_TAB_BODIES = {
   Stats: detail => fxStats(detail.stats, detail.home?.name, detail.away?.name),
-  Prices: detail => fxPrices(detail),
+  Prices: (detail, research, prices) => fpTab(detail, prices),
   Form: (detail, research) => (research === undefined ? '<p class="fx-quiet">Loading form and head to head…</p>'
     : !research ? '<p class="fx-quiet">Form and head to head are not available for this match.</p>'
     : fxForm(research, detail) + fxH2H(research, detail)),
@@ -504,7 +433,7 @@ const FX_TAB_BODIES = {
 };
 
 // The whole panel: its head (league, day, score or kickoff), any note, the tab bar and the chosen tab.
-function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = true } = {}) {
+function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = true, prices } = {}) {
   const phase = fxPhase(detail), league = FX_LEAGUES.find(l => l[0] === detail.league);
   const date = fxLocalDate(detail.kickoff);
   const state = phase === 'FT' ? ' · Full time' : phase === 'HT' ? ' · Half time' : phase === 'LIVE' ? ` · Live ${fxClock(detail)}` : '';
@@ -518,7 +447,7 @@ function fxPanel(detail, tab, research, { added = new Set(), day = '', follow = 
   const tabs = fxTabs(detail);
   const chosen = tabs.includes(tab) ? tab : tabs[0];
   const body = chosen === 'Summary' ? fxSummary(detail, research) : chosen === "Spix's read" ? fxRead(detail, research, added, { follow })
-    : FX_TAB_BODIES[chosen] ? FX_TAB_BODIES[chosen](detail, research) : '';
+    : FX_TAB_BODIES[chosen] ? FX_TAB_BODIES[chosen](detail, research, prices) : '';
   return `<div class="fx-ph"><div class="fx-pmeta">${fxEsc(league ? league[1] : detail.league)} · ${date ? fxDayName(date) : ''}${state}</div>
       <div class="fx-pteams"><div>${fxCrest(detail.home)}<span>${fxEsc(detail.home?.name)}</span></div>${middle}<div>${fxCrest(detail.away)}<span>${fxEsc(detail.away?.name)}</span></div></div>
       ${notes.map(n => `<p class="fx-pnote">${n}</p>`).join('')}</div>
@@ -535,7 +464,7 @@ const fixturesTab = {
   query: '',
   flash: new Set(),
   selected: null,
-  panel: null,       // {id, detail, research, tab, missing} while a match is open
+  panel: null,       // {id, detail, research, prices, tab, missing} while a match is open
   _timer: null,
   _ticks: 0,
   _wired: false,
@@ -616,6 +545,7 @@ const fixturesTab = {
     // An open panel on a match under way follows it too.
     const open = this.panel && (this.days[date]?.matches || []).find(m => String(m.event_id) === this.panel.id);
     if (open && ['LIVE', 'HT'].includes(fxPhase(open))) await this._loadDetail(this.panel.id);
+    else this._loadPrices();
     this._schedule();
   },
 
@@ -631,7 +561,8 @@ const fixturesTab = {
       const row = event.target.closest('.fx-match[data-event]');
       if (row) { this.open(row.dataset.event); return; }
       const tab = event.target.closest('[data-fx-tab]');
-      if (tab && this.panel) { this.panel.tab = tab.dataset.fxTab; this.renderPanel(true); return; }
+      if (tab && this.panel) { this.panel.tab = tab.dataset.fxTab; this.renderPanel(true); this._loadPrices(); return; }
+      if (this._prices() && fpControl.click(event, this._pricesHost())) return;
       const add = event.target.closest('[data-fx-add]');
       if (add) { this._add(Number(add.dataset.fxAdd)); return; }
       if (event.target.closest('[data-fx-close]')) { this.back(); return; }
@@ -642,6 +573,9 @@ const fixturesTab = {
         appModule.openFixture(d.event_id, d.kickoff);
       }
     });
+    // The Prices tab's menu, chart drag and arrow keys (fixture-prices.js).
+    const panel = document.getElementById('fxPanel');
+    for (const [name, act] of [['change', 'change'], ['pointerdown', 'down'], ['keydown', 'key']]) panel.addEventListener(name, event => { if (this.panel?.prices && this._prices()) fpControl[act](event, this._pricesHost()); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && this.panel && this._onTab()) this.back(); });
     document.getElementById('fxSearch').addEventListener('input', event => { this.query = event.target.value; this.render(); });
     document.getElementById('fxLeague').addEventListener('change', event => { this.league = event.target.value; this.render(); });
@@ -671,7 +605,7 @@ const fixturesTab = {
     const id = String(eventId);
     if (this.panel?.id === id) return;
     this.selected = id;
-    this.panel = { id, detail: null, research: undefined, tab: null, missing: false };
+    this.panel = { id, detail: null, research: undefined, prices: undefined, tab: null, missing: false };
     if (push && this._sheet()) history.pushState({ ...(history.state || {}), fxPanel: id }, '', location.href);
     this.render();
     this.renderPanel(true);
@@ -685,7 +619,42 @@ const fixturesTab = {
       if (response.status === 404) this.panel.missing = true;
       else if (response.ok) this.panel.detail = await response.json();
     } catch (e) { /* keeps what it has */ }
-    if (this.panel?.id === id) this.renderPanel();
+    if (this.panel?.id === id) { this.renderPanel(); this._loadPrices(); }
+  },
+
+  // The price history (D177), asked when the Prices tab is open: once after kickoff, since it never changes again, and
+  // at most every five minutes before it. A failed refresh keeps the prices on screen.
+  _prices() { return this.panel?.tab === 'Prices' && Boolean(this.panel.detail); },
+
+  async _loadPrices() {
+    const p = this.panel;
+    if (!this._prices() || p.loadingPrices) return;
+    const wait = ['NS', 'LU'].includes(fxPhase(p.detail)) ? 300000 : 60000;
+    if (p.prices && (p.prices.book.frozen || Date.now() - p.pricesAt < wait)) return;
+    p.loadingPrices = true;
+    try {
+      const response = await fetch(`/api/fixtures-tab/match/${encodeURIComponent(p.id)}/prices`);
+      if (!response.ok) throw new Error(String(response.status));
+      const book = fpBook(await response.json()), view = p.prices?.view, bet = view?.bet;
+      p.prices = { book, view: bet && book.markets[bet.market]?.[bet.line] && Object.values(view.versions).every(m => !m || book.markets[m]) ? view : fpFresh(book) };
+    } catch (e) { p.prices = p.prices || null; }
+    p.loadingPrices = false;
+    p.pricesAt = Date.now();
+    if (this.panel === p) this._drawPrices();
+  },
+
+  _pricesHost() {
+    return { el: document.getElementById('fxPanel'), prices: () => this.panel?.prices, draw: focus => this._drawPrices(focus),
+      retry: () => { this.panel.prices = undefined; this._drawPrices(); this._loadPrices(); } };
+  },
+
+  // Only the tab's own part is drawn again, and only when it changed, so an open menu or a drag survives a live refresh.
+  _drawPrices(focus) {
+    const body = document.querySelector('#fxPanel .fx-tabbody');
+    if (!this._prices() || !body) return;
+    const html = fpTab(this.panel.detail, this.panel.prices);
+    if (html !== this._pricesHtml || !body.firstChild) body.innerHTML = this._pricesHtml = html;
+    if (focus) body.querySelector(focus)?.focus({ preventScroll: true });
   },
 
   async _loadResearch(id) {
@@ -743,8 +712,16 @@ const fixturesTab = {
     let inner;
     if (p.detail) {
       if (!p.tab || !fxTabs(p.detail).includes(p.tab)) p.tab = fxTabs(p.detail)[0];
-      inner = fxPanel(p.detail, p.tab, p.research, { added: this._added(p.detail), day: this.date,
+      const old = !top && p.tab === 'Prices' && el.querySelector('.fp') && el.querySelector('.fx-ph');
+      inner = fxPanel(p.detail, p.tab, p.research, { added: this._added(p.detail), day: this.date, prices: p.prices,
         follow: Boolean(typeof tracker !== 'undefined' && tracker.enabled) });
+      if (old) { // the Prices tab stays as it is under a new score
+        const next = document.createElement('div');
+        next.innerHTML = inner;
+        old.replaceWith(next.querySelector('.fx-ph'));
+        return this._drawPrices();
+      }
+      this._pricesHtml = p.tab === 'Prices' ? fpTab(p.detail, p.prices) : null;
     } else if (p.missing) inner = '<p class="fx-quiet fx-pad">Not found. This match is no longer on Spix\'s list.</p>';
     else inner = `${entry ? fxPanel({ ...entry, picks: [], read: null, events: [] }, '', null, { day: this.date }).split('<div class="fx-tabs"')[0] : ''}<p class="fx-quiet fx-pad">Loading the match…</p>`;
     el.innerHTML = `<button type="button" class="fx-close" data-fx-close>${this._sheet() ? '‹ Fixtures' : 'Close'}</button>${inner}

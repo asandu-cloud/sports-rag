@@ -6636,6 +6636,21 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+### D176
+
+**D176 — Fixtures tab: the Prices tab with every market (30 Dec; owner approved the mockup: "dropdown version looks
+good, go ahead and build it"; frontend).** Spec `docs/superpowers/specs/2026-12-30-fixture-prices-design.md`; the data is
+D177's and both must be released together, since the old four-market tables are gone. 19 markets and about 200 prices in
+place of 9: one chart that opens on the match's biggest move and follows any tapped price, six rows that open (Result,
+Goals, Both teams score, Handicap, Corners, Cards) with a menu for their versions, and every price at any moment before
+kickoff by dragging along the chart or with Replay. Bets the score has decided are marked, goals during the match, corners
+and cards at full time; nothing in or after extra time, which the old tab marked wrongly after 120 minutes. The history is
+asked only when the tab is opened, once after kickoff. A live refresh leaves an open menu and the reader's place alone.
+New file `fixture-prices.js`, `prices-20261230a` with fixtures-tab.js and .css. Display only. Checked on Tottenham v
+Brighton, Manchester United v Sunderland and v Nottingham Forest from the server's archive (desktop, phone, dark, drag,
+replay, menu), and on 91 matches of 13 competitions through backend's D177 (0eaff27): 37,926 states, none broken.
+37 JS files pass.
+
 ### D173
 
 **D173 — Research Area: sixteen more statistics, no new block (29 Dec; owner approved the renders: "LGTM lets go. start

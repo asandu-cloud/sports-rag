@@ -50,8 +50,8 @@ The match route's `prices.markets` and `prices.history` are unused once this shi
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The Prices tab | In progress | | |
-| 2. Checked against D177 | Waiting | | |
+| 1. The Prices tab | Done | 250f959, this one | 37 JS files |
+| 2. Checked against D177 | Done | this one | 91 matches, 37,926 states |
 
 ## Checks
 
