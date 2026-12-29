@@ -983,23 +983,28 @@ function leagueDayOrder(ids, counts) {
 // end league day
 
 // The board card (D165): the match on top, then the first of Spix's picks and how much there is to see.
-function renderRecsBoardCard(f, homeEmblem, awayEmblem) {
+function renderRecsBoardCard(f, homeEmblem, awayEmblem, every = false) {
   const block = f.recommendations;
   const first = block?.most_likely?.[0];
   const time = `<span class="match-card-time">${esc(f.time)}</span>`;
   let bet;
   if (first) {
     // The odds tile (D125): the price on one line with its word, in the lime marker; no price, no tile.
-    const price = recsPrice(first.typical_price);
-    const odds = price ? `<span class="recs-odds"><span class="recs-odds-l">Odds</span><span class="recs-fig">${price}</span></span>` : '';
-    bet = `<span class="recs-label">Spix's pick</span>
-      <div class="recs-board-choice">
+    const choice = (item, more) => {
+      const price = recsPrice(item.typical_price);
+      const odds = price ? `<span class="recs-odds"><span class="recs-odds-l">Odds</span><span class="recs-fig">${price}</span></span>` : '';
+      return `<div class="recs-board-choice${more}">
         <div class="recs-board-words">
-          <p class="recs-board-pick">${esc(first.label)}</p>
-          <p class="recs-board-chance">${esc(recsChance(first)).replace(/\d+%/, '<b>$&</b>')}</p>
+          <p class="recs-board-pick">${esc(item.label)}</p>
+          <p class="recs-board-chance">${esc(recsChance(item)).replace(/\d+%/, '<b>$&</b>')}</p>
         </div>
         ${odds}
       </div>`;
+    };
+    // On a quiet day (D170) the other picks are there too; style.css shows them once the card is wide.
+    const rest = every ? block.most_likely.slice(1, 3) : [];
+    bet = `<span class="recs-label">Spix's pick${rest.length ? '<span class="recs-board-more">s</span>' : ''}</span>
+      ${choice(first, '')}${rest.map(item => choice(item, ' recs-board-more')).join('')}`;
   } else if (recsPriced(block)) {
     bet = `<span class="recs-label">Explore the match</span>
       <p class="recs-note">${esc(recsGap(block)?.[1] || 'Nothing stands out here. Every option can still be added.')}</p>`;
@@ -1080,6 +1085,35 @@ function renderBeforeKickoffCard(f, homeEmblem, awayEmblem, leagueName) {
 // Started matches sit only under the Live tab (D73); every other view keeps the matches still to come.
 function boardFixturesFor(fixtures, view) {
   return fixtures.filter(f => Boolean(f.afterKickoff) === (view === 'live'));
+}
+
+// How many cards fit side by side: 360px each with a 24px gap (style.css).
+function boardColumns(width) {
+  return Math.max(1, Math.floor((width + 24) / 384));
+}
+
+// The board's rows (D170), from each league's number of matches. Leagues keep their order and matches run left to
+// right. A league that fits in what is left of a row sits there, so a short one may come before its turn; one longer
+// than a row may start there and carry on below; a short one never splits. A row lists {group, from, count, at}.
+function boardRows(sizes, cols) {
+  const left = sizes.map((size, group) => ({ group, size })).filter(league => league.size > 0);
+  const rows = [];
+  let row = [], used = 0;
+  const close = () => { if (row.length) rows.push(row); row = []; used = 0; };
+  while (left.length) {
+    const room = cols - used;
+    const next = left[0].size <= room || left[0].size > cols ? 0 : left.findIndex(league => league.size <= room);
+    if (next < 0) { close(); continue; }
+    const [{ group, size }] = left.splice(next, 1);
+    for (let from = 0; from < size;) {
+      const count = Math.min(cols - used, size - from);
+      row.push({ group, from, count, at: used });
+      from += count; used += count;
+      if (used === cols) close();
+    }
+  }
+  close();
+  return rows;
 }
 
 // The Live tab: matches in play first, then the finished ones, each in kickoff order. A match whose status
@@ -3507,8 +3541,7 @@ const appModule = {
   _renderFixtures(state = {}) {
     const container = document.getElementById('fixturesContainer');
     if (!container) return;
-    // A single filtered league (or the Live tab) lays its cards out in rows on desktop (style.css).
-    container.classList.toggle('is-single-league', this.activeLeague !== 'all');
+    container.classList.remove('is-live', 'is-rows', 'is-quiet', 'is-one');
     if (state.loading) {
       container.innerHTML = window.spixLoader?.('card', {label: 'Preparing the matchday board', cards: 3,
         steps: ['Loading the fixture schedule', 'Loading the published Match Reads', 'Preparing the matchday board']})
@@ -3528,7 +3561,7 @@ const appModule = {
     }
     this._syncLiveChip(startedCount);
     const live = this.activeLeague === 'live';
-    container.classList.toggle('is-single-league', this.activeLeague !== 'all');
+    container.classList.toggle('is-live', live);
     const fixtures = boardFixturesFor(this.fixtures, this.activeLeague);
     const sections = [];
     if (live) {
@@ -3567,7 +3600,7 @@ const appModule = {
       fxs.forEach((f, i) => {
         if (f.isMatchRead || f.isScheduleOnly) {
           const own = league || this.LEAGUES.find(l => l.id === f.league) || { name: f.league };
-          group.appendChild(this._createMatchReadFixtureCard(f, own, i, live));
+          group.appendChild(this._createMatchReadFixtureCard(f, own, i, live, fixtures.length < 3));
           return;
         }
         const slipKey = `${f.home} vs ${f.away}|${f.pick}`;
@@ -3612,9 +3645,61 @@ const appModule = {
       });
       container.appendChild(group);
     });
+    this._placeBoard();
+    if (!this._boardObserver && window.ResizeObserver) {
+      this._boardObserver = new ResizeObserver(() => this._placeBoard());
+      this._boardObserver.observe(container);
+    }
   },
 
-  _createMatchReadFixtureCard(f, league, index, named = false) {
+  // Gives the board's headings and cards their places for the width there is (D170), and again when it changes: the
+  // window, the bet slip opening, the tab coming into view. Nothing is drawn afresh, so focus and scroll stay.
+  _placeBoard() {
+    const container = document.getElementById('fixturesContainer');
+    if (!container) return;
+    const groups = [...container.querySelectorAll('.league-group')];
+    if (!groups.length || container.classList.contains('is-live')) return;
+    const lead = container.firstElementChild === groups[0] ? 1 : 2; // a notice takes the first line
+    const cards = groups.map(group => [...group.children].filter(el => !el.matches('.league-header')));
+    const total = cards.reduce((sum, list) => sum + list.length, 0), width = boardColumns(container.clientWidth);
+    const placed = `${width}|${lead}|${cards.map(list => list.length).join()}`;
+    if (container.dataset.placed === placed && container.classList.contains('is-rows') === width > 1) return;
+    container.dataset.placed = placed;
+    container.querySelectorAll('.league-header.is-again').forEach(el => el.remove());
+    container.classList.toggle('is-rows', width > 1);
+    container.classList.toggle('is-quiet', width > 1 && total < width);
+    container.classList.toggle('is-one', total === 1);
+    container.style.setProperty('--board-cols', Math.min(width, total));
+    if (width === 1) {
+      groups.forEach(group => [...group.children].forEach(el => { el.style.gridArea = ''; el.classList.remove('is-lower'); }));
+      return;
+    }
+    let line = lead, shared = false;
+    boardRows(cards.map(list => list.length), Math.min(width, total)).forEach((row, index) => {
+      // A row says its leagues' names when one starts in it, when they share it, or when the row above was shared.
+      const named = shared || row.length > 1 || row.some(part => part.from === 0);
+      row.forEach(part => {
+        const own = cards[part.group].slice(part.from, part.from + part.count);
+        if (named) {
+          let header = groups[part.group].querySelector('.league-header');
+          if (part.from) {
+            header = header.cloneNode(true);
+            header.classList.add('is-again');
+            header.setAttribute('aria-hidden', 'true');
+            header.querySelector('.league-count')?.remove();
+            own[0].before(header);
+          }
+          header.classList.toggle('is-lower', index > 0);
+          header.style.gridArea = `${line} / ${part.at + 1} / auto / span ${part.count}`;
+        }
+        own.forEach((card, i) => { card.style.gridArea = `${line + (named ? 1 : 0)} / ${part.at + i + 1}`; });
+      });
+      line += named ? 2 : 1;
+      shared = row.length > 1;
+    });
+  },
+
+  _createMatchReadFixtureCard(f, league, index, named = false, every = false) {
     // The card's content is read in full by assistive technology; the "View
     // Match Read" button is its keyboard entry point, while a click anywhere
     // on the card opens the read for pointer users.
@@ -3666,7 +3751,7 @@ const appModule = {
         named ? league?.name : '');
     } else if (f.recommendations && !f.isScheduleOnly) {
       card.classList.add('recs-board-card');
-      card.innerHTML = renderRecsBoardCard(f, emblem(f.visuals?.homeTeamLogo, f.home, 'home'), emblem(f.visuals?.awayTeamLogo, f.away, 'away'));
+      card.innerHTML = renderRecsBoardCard(f, emblem(f.visuals?.homeTeamLogo, f.home, 'home'), emblem(f.visuals?.awayTeamLogo, f.away, 'away'), every);
     } else card.innerHTML = `
       ${updateLabel ? `<div class="match-card-topline">${updateLabel}</div>` : ''}
       <div class="match-card-match"><h3 class="match-card-teams">

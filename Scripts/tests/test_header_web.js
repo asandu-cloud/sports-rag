@@ -21,18 +21,18 @@ const media = query => {
   throw new Error(`unclosed @media ${query}`);
 };
 
-// The section row: every name in a roll window; Home is gone (the logo leads home); the slip says what it is.
+// The section row: every name still; Home is gone (the logo leads home); the slip says what it is.
 for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant', 'Best Bets', 'Tracked']) {
-  assert.match(html, new RegExp(`class="nav-link app-nav hidden" data-view="[a-z-]+" onclick="app\\.switchTab\\('[a-z-]+'\\)"><span class="nav-roll"><span>${name}</span></span>`), name);
+  assert.match(html, new RegExp(`class="nav-link app-nav hidden" data-view="[a-z-]+" onclick="app\\.switchTab\\('[a-z-]+'\\)"><span class="nav-name">${name}</span>`), name);
 }
 assert.doesNotMatch(html, /app-home/);
 assert.match(html, /id="slipToggle"[^>]*>\s*<span class="slip-toggle-label">Bet slip<\/span>\s*<span class="slip-toggle-count" id="slipToggleCount">0<\/span>/);
-assert.match(html, /\/static\/style\.css\?v=matchday-20261227a/);
+assert.match(html, /\/static\/style\.css\?v=matchday-20261229a/);
 assert.match(html, /\/static\/app\.js\?v=[a-z]+-\d{8}[a-z]/);
 console.log('header markup: ok');
 
 // From 820 px, the app only: the row adds its height to the fixed header; open section in ink over the cobalt bar;
-// no filled box on hover or for the open section; hover rolls only where a pointer can hover.
+// no filled box on hover or for the open section.
 const wide = media('(min-width: 820px)');
 assert.match(wide, /body\[data-page="app"\] \{ --topbar-h: 105px; \}/);
 assert.match(wide, /grid-template-rows: 56px 48px;/);
@@ -41,12 +41,18 @@ assert.match(wide, /body\[data-page="app"\] \.topbar \.nav-link\.app-nav\.active
 assert.match(wide, /\.nav-link\.app-nav\.active::after \{ background: var\(--accent\); \}/);
 assert.match(wide, /\.slip-toggle\.has-legs \{ background: var\(--tb-btn-bg\);/);
 assert.doesNotMatch(wide, /#[0-9a-fA-F]{3,8}\b|rgb/);
-assert.match(media('(min-width: 820px) and (hover: hover)'), /\.nav-link\.app-nav:hover \.nav-roll > span \{ transform: translateY\(-18px\); \}/);
-assert.match(media('(min-width: 820px) and (hover: hover) and (prefers-reduced-motion: reduce)'), /\.nav-roll > span \{ transform: none; \}/);
+// A tab lights up under the pointer and never moves, whichever tabs come later (owner, 29 Dec, D170).
+const hover = media('(min-width: 820px) and (hover: hover)');
+assert.match(hover, /\.nav-link\.app-nav:hover \{ color: var\(--accent-l\); \}/);
+assert.match(hover, /\.nav-link\.app-nav\.active:hover \{ color: var\(--text\); \}/);
+for (const [, selector, body] of flat.matchAll(/([^{}]*(?:nav-link|nav-name)[^{}]*)\{([^{}]*)\}/g)) {
+  assert.doesNotMatch(body, /(?<!text-)transform|translate|rotate|scale|animation/, `${selector.trim()} stays still`);
+}
+assert.doesNotMatch(html + flat, /nav-roll/);
 console.log('header from 820 px: ok');
 
 // Speed (D152, owner 14 Dec): the header's grounds are solid, so a blur behind it shows nothing and only costs repaints
-// on hover and scroll. Only the ?logo=old header, whose ground is see-through, keeps one. The roll is quick.
+// on hover and scroll. Only the ?logo=old header, whose ground is see-through, keeps one.
 const values = name => [...flat.matchAll(new RegExp(`${name}: ([^;]+);`, 'g'))].map(m => m[1].trim());
 for (const v of [...values('--tb-bg').filter(v => v !== 'var(--header-bg)'), ...values('--surface')]) {
   assert.match(v, /^#[0-9a-fA-F]{6}$/, `${v} is solid`);
@@ -58,7 +64,6 @@ const blurred = [...flat.matchAll(/([^{}]+)\{[^{}]*backdrop-filter: blur/g)]
 assert.deepEqual(blurred, ['html[data-logo="old"] .topbar']);
 assert.match(media('(prefers-reduced-transparency: reduce), (prefers-contrast: more)'),
   /html\[data-logo="old"\] \.topbar \{[^}]*backdrop-filter: none;/);
-assert.match(wide, /\.nav-roll > span \{[^}]*transition: transform \.15s /);
 console.log('header speed: ok');
 
 // Below 820 px: the row and the slip button step aside for the menu, whose open section has no filled box.

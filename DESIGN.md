@@ -306,7 +306,7 @@ A near-monochrome mint-tinted paper-and-ink palette with one cobalt accent, one 
 
 ## Layout
 
-A centred 1280px column with 24px gutters (16px under 768px) under a fixed 60px cobalt top bar. The Matchday board flows league groups into CSS columns (360px column width, 24px gap) so short leagues sit side by side; each group is a header row with a 1px rule, then stacked fixture cards 12px apart. Below the page title come a horizontally scrolling date strip and a league tab row with an animated 3px cobalt underline and edge fades when scrollable.
+A centred 1280px column with 24px gutters (16px under 768px) under a fixed 60px cobalt top bar. The Matchday board fills rows left to right (D170): cards of at least 360px with a 24px gap, three across on the full page, two beside the slip or on a tablet, one on a phone. A big league uses the full width; short leagues share a row, each with its header and 1px rule over its own cards; a league that carries on under a shared row says its name again in tertiary ink. With too few matches for one row the cards widen and list all of Spix's picks; a single match puts the teams on the left and the picks on the right. Below the page title come a horizontally scrolling date strip and a league tab row with an animated 3px cobalt underline and edge fades when scrollable.
 
 Match Read detail narrows to 880px; reading measures cap at 65–72ch. The bet slip is a 340px panel fixed to the right edge on desktop that reserves only the space it overlaps; under 1100px it becomes a bottom sheet (max 80dvh) with a 56px summary bar. Under 640px the top nav moves to a fixed bottom nav (48px targets) and the slip toggle moves to the bottom bar. Landing uses a two-column intro (1.1fr / 1fr, 72px gap) that stacks under 760px.
 
@@ -357,6 +357,7 @@ Plain, confident, cobalt-filled; no gradients, no lift.
 - **Error:** loss-red text on loss wash in a 6px panel.
 
 ### Navigation
+- **Main tabs (D170, owner 29 Dec):** the name turns accent under the pointer and never moves: no roll, slide, lift or scale. Any tab added later follows this. The open tab is ink with a 3px accent bar.
 - **Top bar:** fixed 60px, solid cobalt in both themes with a 1px deeper-cobalt bottom rule (`--tb-*` tokens; `?logo=old` brings back the old translucent bar). Logo is the "spix" wordmark in mint cream with a classic football as the dot on the i (D48). Nav links are 14px/500 in pale blue (`#D0DDF2`); hover adds a faint mint wash; active is mint cream text on a translucent mint ground at 600.
 - **League filters (Matchday, D165):** rounded pills with crests. The leagues playing on the chosen day come first, each with its number of matches; a short divider, then the rest, quieter and with no border. Active is solid cobalt. Edge fades and arrow buttons when the row overflows; no arrows on phones, where the row runs to the edges.
 - **Mobile:** bottom nav bar with equal-width 48px links; theme toggle is a 44px icon button showing moon in Chalk and sun in Floodlit.
