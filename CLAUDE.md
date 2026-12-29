@@ -81,6 +81,8 @@ in the tracker before touching an older piece of work.
     next morning (owner: fine).
   - D173 sixteen more Research statistics (owner approved the renders 29 Dec) and their data D174: **released 29 Dec 17:40 EET**
     (owner). Display and read-only data only.
+  - D176 Prices tab in the Fixtures panel (owner approved the mockup 29 Dec; frontend building) and its data D177:
+    D177 merged at 444c278, not released. Read only over the odds archive, no new API requests.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
