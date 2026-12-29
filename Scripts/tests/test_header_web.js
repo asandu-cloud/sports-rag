@@ -22,12 +22,12 @@ const media = query => {
 };
 
 // The section row: every name still; Home is gone (the logo leads home); the slip says what it is.
-for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant', 'Best Bets', 'Tracking']) {
+for (const name of ['Fixtures', 'Matchday', 'Parlays', 'Research Area', 'Research Assistant', 'Best Bets', 'Tracking']) {
   assert.match(html, new RegExp(`class="nav-link app-nav hidden" data-view="[a-z-]+" onclick="app\\.switchTab\\('[a-z-]+'\\)"><span class="nav-name">${name}</span>`), name);
 }
 assert.doesNotMatch(html, /app-home/);
 assert.match(html, /id="slipToggle"[^>]*>\s*<span class="slip-toggle-label">Bet slip<\/span>\s*<span class="slip-toggle-count" id="slipToggleCount">0<\/span>/);
-assert.match(html, /\/static\/style\.css\?v=matchday-20261229a/);
+assert.match(html, /\/static\/style\.css\?v=parlays-20261230a/);
 assert.match(html, /\/static\/app\.js\?v=[a-z]+-\d{8}[a-z]/);
 console.log('header markup: ok');
 

@@ -410,6 +410,11 @@ html[data-logo="old"] .logo-word { display: none; }
   body[data-page="app"] .topbar .slip-toggle.has-legs:hover { background: var(--tb-btn-hover); }
   body[data-page="app"] .topbar .slip-toggle.has-legs .slip-toggle-count { background: var(--tb-btn-fg); color: var(--tb-btn-bg); }
 }
+/* Seven tabs (D175) still fit one row on a small tablet. */
+@media (min-width: 820px) and (max-width: 959px) {
+  body[data-page="app"] .nav { gap: 18px; }
+  body[data-page="app"] .topbar .nav-link.app-nav { font-size: 12px; letter-spacing: .04em; }
+}
 @media (min-width: 820px) and (max-width: 979px) {
   body[data-page="app"] .nav { gap: 24px; }
 }

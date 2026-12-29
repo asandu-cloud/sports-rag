@@ -1,0 +1,91 @@
+/* The Parlays tab (D175, owner 30 Dec): a row of days, the day's list, and one parlay in full. */
+#viewParlays { min-width: 0; font-variant-numeric: tabular-nums; }
+.ply-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.ply-page :is(h2, h3, h4, p, ol) { margin: 0; padding: 0; }
+.ply-page ol { list-style: none; }
+.ply-page button { border: 0; background: none; color: inherit; font: inherit; letter-spacing: normal; text-align: left; text-transform: none; cursor: pointer; }
+.ply-page button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ply-page svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ply-strip { overflow-x: auto; scrollbar-width: none; }
+.ply-strip .tt-days { width: max-content; }
+.ply-page .tt-day { padding: 4px 8px 12px; text-align: center; }
+.ply-page :is(.tt-day, .ply-list button):focus-visible { outline-offset: -2px; }
+.tt-day small { font-size: 13px; font-weight: 500; color: var(--text2); white-space: nowrap; }
+.ply-one { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.ply-one.single { grid-template-columns: minmax(0, 864px); }
+.ply-list { display: grid; gap: 6px; }
+.ply-page .ply-list button { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 14px; border-radius: 12px; }
+.ply-page .ply-list button:hover { background: var(--surface2); }
+.ply-page .ply-list [aria-pressed=true] { background: var(--accent-dim); }
+.ply-list button > span:first-child { flex: 1; min-width: 0; line-height: 1.35; }
+.ply-list b { display: block; font-size: 16px; font-weight: 700; }
+.ply-list small { display: block; font-size: 14px; color: var(--text2); }
+.ply-odds { font-size: 18px; font-weight: 800; font-stretch: 88%; }
+.ply-mk { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; }
+.ply-mk.won { background: var(--marker); color: var(--on-marker); }
+.ply-mk.lost { border: 1.5px solid var(--border2); color: var(--text3); }
+.ply-void { font-size: 13.5px; color: var(--text2); }
+.ply-full { padding: 24px 26px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.ply-full header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ply-full h2, .ply-empty h2 { font-size: 36px; font-weight: 800; font-stretch: 76%; line-height: 1.05; }
+.ply-full header p { margin-top: 4px; font-size: 16px; color: var(--text2); }
+.ply-total { flex: none; padding: 7px 15px; border-radius: 12px; background: var(--marker); color: var(--on-marker); font-size: 27px; font-weight: 850; font-stretch: 80%; line-height: 1.2; }
+.ply-total.off { background: var(--surface2); color: var(--text2); }
+.ply-full ol { margin-top: 22px; }
+.ply-full li { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 22px; padding-bottom: 26px; }
+.ply-full li:last-child { padding-bottom: 0; }
+.ply-full time { padding-top: 1px; font-size: 16px; font-weight: 700; }
+.ply-full li::before { content: ''; position: absolute; left: 62px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.ply-full li:not(:last-child)::after { content: ''; position: absolute; left: 66px; top: 23px; bottom: -4px; width: 1.5px; background: var(--border2); }
+.ply-leg { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px 34px; min-width: 0; padding-left: 12px; }
+.ply-bet { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ply-bet > div { flex: 1; min-width: 0; }
+.ply-bet h3 { font-size: 18px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ply-bet p { font-size: 14.5px; color: var(--text2); }
+.ply-bet p b { color: var(--text); }
+.ply-crests { flex: none; display: inline-flex; }
+.ply-crests :is(img, i) { display: block; width: 26px; height: 26px; padding: 3px; border-radius: 50%; background: var(--crest-bg); object-fit: contain; }
+.ply-crests :last-child { margin-left: -7px; box-shadow: 0 0 0 2px var(--surface); }
+.ply-why { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.ply-why h4 { font-size: 14px; font-weight: 650; line-height: 1.4; }
+.ply-why p { display: grid; grid-template-columns: minmax(0, 1fr) 92px 30px; gap: 10px; align-items: center; font-size: 14px; color: var(--text2); }
+.ply-why p span { overflow-wrap: anywhere; line-height: 1.3; }
+.ply-why i { width: calc(var(--v) * 100%); height: 9px; border-radius: 3px; background: var(--border2); }
+.ply-why .own { background: var(--chart-team); }
+.ply-why b { text-align: right; color: var(--text); }
+.ply-page .ply-after { margin-top: 20px; font-size: 14px; color: var(--text2); }
+.ply-full footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 26px; padding-top: 20px; border-top: 1.5px dashed var(--border2); font-size: 14.5px; color: var(--text2); }
+.ply-full footer b { color: var(--text); }
+.ply-full footer.ask p { flex: 1 1 100%; font-size: 15px; }
+.ply-full footer .drop { flex: 1 1 260px; color: var(--amber); }
+.ply-page .ply-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 190px; min-height: 46px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent-l); font-size: 15px; font-weight: 700; }
+.ply-page .ply-add:hover { background: var(--accent-dim); }
+.ply-page .ply-add:active { background: var(--accent-dim2); }
+.ply-page .ply-add.main { background: var(--accent); color: var(--on-accent); }
+.ply-page .ply-add.main:hover { background: var(--accent-hover); }
+.ply-page .ply-add.on { background: var(--accent-dim); }
+.ply-page .ply-link { justify-self: start; min-height: 44px; padding: 0 6px; color: var(--accent-l); font-size: 15px; font-weight: 650; }
+.ply-page .ply-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ply-empty { display: grid; gap: 8px; padding: 36px 26px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.ply-empty h2 { font-size: 28px; }
+.ply-empty p { max-width: 60ch; color: var(--text2); }
+.ply-rec { display: flex; flex-wrap: wrap; gap: 2px 18px; padding-top: 4px !important; font-size: 15px; color: var(--text2); }
+.ply-rec b { color: var(--text); }
+.ply-care { max-width: 95ch; margin: 32px 0 0; font-size: 13px; line-height: 1.5; color: var(--text3); }
+.ply-care a { color: inherit; }
+@media (max-width: 1080px) {
+  .ply-one { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ply-list { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .ply-page .ply-list button { flex: 0 0 auto; max-width: 260px; }
+}
+@media (max-width: 760px) {
+  .ply-leg { grid-template-columns: minmax(0, 1fr); }
+  .ply-full { padding: 18px 16px; }
+  .ply-full h2 { font-size: 30px; }
+  .ply-total { font-size: 22px; }
+  .ply-full li { grid-template-columns: 44px minmax(0, 1fr); gap: 16px; }
+  .ply-full li::before { left: 50px; }
+  .ply-full li:not(:last-child)::after { left: 54px; }
+  .ply-why p { grid-template-columns: minmax(0, 1fr) 70px 26px; }
+  .ply-page .ply-add { flex: 1 1 140px; min-width: 0; }
+}

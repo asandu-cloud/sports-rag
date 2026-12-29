@@ -43,8 +43,8 @@ Approaches shown: slips (cards), sums (one line each), one at a time (picked).
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The tab | In progress | | |
-| 2. Checked against D178 | Waiting | | |
+| 1. The tab | Done | e6a2481, this one | 38 JS files, 48 static Python |
+| 2. Checked against D178 | Waiting for D178 | | |
 
 ## Checks
 
