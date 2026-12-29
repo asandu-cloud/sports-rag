@@ -6650,6 +6650,24 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D174
+
+**D174 — The data for sixteen more Research statistics (29 Dec; owner approved the renders; backend, for the frontend's
+D173).** Spec `docs/superpowers/specs/2026-12-29-research-statistics-design.md` (frontend's branch), its section "Data". Additive
+and read only: no pick, schema, switch or `.env` change.
+- **`events`** on every `match_log` entry of the team, player and referee profiles and on the match page's `last_matches`:
+  goals, missed penalties and cards with minute, side and player (`services/research_events.py`). Null without stored events
+  or when the goals do not give the score. Checked on the server: 2,103 of 2,315 matches since 1 Jul have events (the first on
+  4 Aug), and the goals give the score in 2,092; an own goal is filed under the side it counted for.
+- **Cards follow the page's own totals**, not Spix's count for bets (D172), so the halves add up to the match beside them.
+  API-Football's team totals count a second yellow's sending-off as two cards or three, without a rule, so the list is the
+  reading that gives the total; cards alone are null when none does. On the Mac's copy, 917 of 932 match entries had
+  everything, 7 had no card list and 8 no events.
+- **`saves`** for goalkeepers: the players' stored statistics have none, only the team's total, so it is given when one keeper
+  played the match (185 of 187). **`team_shots`**, **`club_matches`** and **`rest`** as asked; rest counts a match still to be
+  played before the one shown, and leaves out matches called off.
+- Cost on real data: 1 to 2 ms and about 10 kB a profile (medians 7 to 11 ms). 13 tests; suite 4,165 passed, 5 skipped; golden unchanged.
+
 ### D172
 
 **D172 — Cards count only people who played (29 Dec; owner approved the fix through the orchestrator; backend).** Kept

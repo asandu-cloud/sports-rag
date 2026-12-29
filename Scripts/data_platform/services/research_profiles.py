@@ -21,6 +21,7 @@ except ModuleNotFoundError:  # python -m Scripts.data_platform from the repo roo
 from ..repositories.research import COMPETITION_PHASE, ResearchRepository
 from . import home_wins
 from .market_results import stored_half_time_and_cards
+from .research_events import log_events
 from .refresh_coordination import RefreshBusy
 from ..research_stats import COUNT_NULL_POLICY, MIN_RANKED_PEERS, RANK_BUILD_PREFIX, normalize_research_row
 
@@ -442,6 +443,20 @@ def before_kickoff(row, shown, events=None):
             "value": graded(shown.get("value"))}
 
 
+def team_card_totals(row):
+    """A team row's card totals as (home, away), the numbers its page shows (D174)."""
+    row = normalize_research_row("team", row)
+    own = add_known(row.get("yellow_cards"), row.get("red_cards"))
+    theirs = add_known(row.get("opponent_yellow_cards"), row.get("opponent_red_cards"))
+    return (own, theirs) if row["team_id"] == row["home_team_id"] else (theirs, own)
+
+
+def referee_card_totals(row):
+    row = normalize_research_row("referee", row)
+    return tuple(add_known(row.get(f"{side}_stats_yellow_cards"), row.get(f"{side}_stats_red_cards"))
+                 for side in ("home", "away"))
+
+
 class ResearchProfileService:
     def __init__(self, repo=None, *, min_ranked_peers=MIN_RANKED_PEERS, kickoff_picks=None):
         self.repo = repo or ResearchRepository()
@@ -603,6 +618,7 @@ class ResearchProfileService:
         if include_context:
             # Every match in the selected scope, oldest first, for the match-by-match charts.
             result["match_log"] = [self._match(kind, row, teams, full=True) for row in rows]
+            self._add_minutes(session, kind, subject, scope, rows, result)
             shown = self._kickoff_shown(rows) if kind == "team" and self.kickoff_picks else None
             if shown is not None:
                 kept = [row["fixture_id"] for row in rows if shown.get(str(row.get("api_football_id")))]
@@ -626,6 +642,28 @@ class ResearchProfileService:
                     available["ranked"] = ranking["ranked"]
                 result["available_scopes"].append(available)
         return result
+
+    def _add_minutes(self, session, kind, subject, scope, rows, result):
+        """When each match's goals and cards came (D174), and on a player's page the team's shots, a goalkeeper's saves
+        and how many matches the club has played since the first appearance."""
+        log, totals, own = result["match_log"], {"team": team_card_totals, "referee": referee_card_totals}.get(kind), None
+        if kind == "player":
+            ids = [row["fixture_id"] for row in rows]
+            sides, keepers = self.repo.side_stats(session, ids), self.repo.keepers(session, ids)
+            totals = lambda row: tuple((sides.get((row["fixture_id"], row[f"{side}_team_id"])) or {}).get("cards")
+                                       for side in ("home", "away"))
+            own = lambda row: (subject["api_football_id"], add_known(row.get("yellow_cards"), row.get("red_cards")))
+            for match, row in zip(log, rows):
+                team = sides.get((row["fixture_id"], row["team_id"])) or {}
+                alone = row.get("position") == "G" and keepers.get((row["fixture_id"], row["team_id"])) == 1
+                match["values"].update(team_shots=team.get("shots"), saves=team.get("saves") if alone else None)
+            clubs = {row["team_id"] for row in rows}
+            since = min((row["kickoff_utc"] for row in rows if row["kickoff_utc"]), default=None)
+            result["club_matches"] = self.repo.matches_since(session, scope["season_id"], *clubs, since) \
+                if len(clubs) == 1 and since else None
+        events = log_events(self.repo, session, rows, totals, own=own)
+        for match, row in zip(log, rows):
+            match["events"] = events[row["fixture_id"]]
 
     def _kickoff_shown(self, rows):
         """The lists shown at kickoff by event id, or None when they cannot be read now (the refresh writes, or the
