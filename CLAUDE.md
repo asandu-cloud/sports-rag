@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** b121964, tag `prod-2026-12-29-2129` (29 Dec 23:29 EET; D176–D177 the Prices tab). Way back:
-  7d009da, tag `prod-2026-12-29-1541` (the old price tables; roll back D176 and D177 together).
+- **Latest release:** 7d1cb83, tag `prod-2026-12-29-2156` (29 Dec 23:56 EET; Tracked renamed Tracking). Way back:
+  b121964, tag `prod-2026-12-29-2129` (D176–D177 the Prices tab; before it, 7d009da brings the old price tables back).
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
