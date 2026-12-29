@@ -6702,6 +6702,8 @@ morning odds; seasons 2023–2025 untouched):
 - With the right count: referees t = 3.8 (Pinnacle t = 2.2), 368 card bets 63.3% won at 1.68, +6.3% [−0.8, +14.2];
   106 doubles 50.0% won, +12.2% [−8.3, +33.1]; 63 trebles 38.1% won, +24.5% [−16.6, +71.9]. The figures above used the
   player statistics.
+- **Build, task 1 done (29 Dec).** The rules, `services/mixed_parlays.py` (24 tests): strictness and runs from past matches,
+  the card and other bets, the parlays and their "Good at". Pure and called by nothing yet.
 
 ### D168
 

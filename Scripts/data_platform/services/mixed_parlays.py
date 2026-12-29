@@ -1,0 +1,410 @@
+"""The mixed parlays' rules (tracker D171, design ``docs/superpowers/specs/2026-12-29-mixed-parlays-design.md``).
+
+Doubles and trebles from different matches, each with one Over cards bet and one or two goals, result or handicap bets.
+Two things the typical odds get wrong decide the bets: a strict referee shows more cards than they expect, and a team on
+a scoring run scores less. No bookmaker is named: a bet's odds are the median of the bookmakers without Pinnacle.
+
+Pure: past matches, the day's matches and their odds in, bets and parlays out. The numbers are ``parlays.v1``, frozen on
+the owner's approval (29 Dec 2026); changing one makes a new version.
+"""
+from __future__ import annotations
+
+import functools
+import itertools
+import math
+import statistics
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+from .. import devig
+
+VERSION = "parlays.v1"
+CARD_WEIGHTS = (0.1321, 0.5345)  # constant, strictness
+RUN_WEIGHTS = (-0.0575, 0.0102)  # goals run, shots-on-target run
+MIN_TYPICAL, MAX_TYPICAL = 1.25, 1.90
+MIN_CARD_VALUE, MIN_OTHER_VALUE = 1.00, 0.99  # chance x typical odds
+MAX_OVER_PINNACLE = 1.15
+MIN_BOOKMAKERS = 4  # beside Pinnacle, for the other bets
+REFEREE_LAST, REFEREE_MIN, REFEREE_SHRINK = 60, 10, 25
+TEAM_LAST, TEAM_SHRINK = 15, 6
+LEAGUE_CARDS_LAST, LEAGUE_CARDS_MIN, LEAGUE_CARDS_ELSE = 400, 40, 4.3
+LEAGUE_LAST, LEAGUE_MIN = 300, 30
+KINDS = (("mixed_double", 1, 1.02, 3), ("mixed_treble", 2, 1.03, 2))  # kind, other bets, minimum, most a day
+OTHERS_USED = 10
+PINNACLE = "Pinnacle"
+ZONE = ZoneInfo("Europe/Bucharest")  # a day is the members' day
+CARDS = 80
+OTHER_BETS = (1, 12, 5, 16, 17, 6, 4)
+OUTCOMES = {1: 3, 12: 3}  # the rest have two sides
+MAX_GOALS, DRAW_LIFT, FIRST_HALF = 10, 1.05, 0.45
+
+
+@dataclass(frozen=True)
+class Past:
+    """One finished match on its ``local_day``: goals, shots on target and cards (yellow 1, red 2) as (home, away),
+    None when unknown."""
+    fixture_id: int
+    day: str
+    competition: int
+    home: int
+    away: int
+    referee: Optional[str]
+    goals: Optional[Tuple[int, int]]
+    on_target: Optional[Tuple[int, int]]
+    cards: Optional[Tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class Fixture:
+    fixture_id: int
+    kickoff: datetime
+    competition: int
+    home: int
+    away: int
+    referee: Optional[str]
+
+
+@dataclass(frozen=True)
+class Quote:
+    """One bookmaker's price, its value split as ``price_table.parse`` does."""
+    fixture_id: int
+    bookmaker: str
+    bet_id: int
+    selection: str
+    line: Optional[float]
+    price: float
+
+
+@dataclass(frozen=True)
+class Bet:
+    fixture_id: int
+    pool: str  # "card" or "other"
+    bet_id: int
+    selection: str
+    line: Optional[float]
+    market_chance: float
+    chance: float
+    typical: float
+    bookmakers: int
+    reason: Dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Parlay:
+    kind: str
+    bets: Tuple[Bet, ...]
+    chance: float
+    typical: float
+    good_at: float
+
+
+def local_day(moment: datetime) -> str:
+    return moment.astimezone(ZONE).date().isoformat()
+
+
+# Past matches ------------------------------------------------------------------------------------------------------
+
+def _mean(values) -> float:
+    return sum(values) / len(values)
+
+
+def _shrunk(values, by: int) -> float:
+    return sum(values) / (len(values) + by)
+
+
+class _Runs:
+    """Every team's last matches in one statistic, each against its competition's average for that side at the time."""
+
+    def __init__(self):
+        last = functools.partial(deque, maxlen=TEAM_LAST)
+        self.league = defaultdict(functools.partial(deque, maxlen=LEAGUE_LAST))
+        self.scored, self.conceded = defaultdict(last), defaultdict(last)
+        self.raw_scored, self.raw_conceded = defaultdict(last), defaultdict(last)
+
+    def averages(self, competition) -> Optional[Tuple[float, float]]:
+        seen = self.league[competition]
+        return (_mean([h for h, _ in seen]), _mean([a for _, a in seen])) if len(seen) >= LEAGUE_MIN else None
+
+    def add_day(self, matches: Sequence[Tuple[int, int, int, Tuple[int, int]]]) -> None:
+        averages = {competition: self.averages(competition) for competition in {m[0] for m in matches}}
+        for competition, home, away, (h, a) in matches:
+            self.league[competition].append((h, a))
+            average = averages[competition]
+            if average is None:
+                continue
+            for team, scored, conceded, own, other in ((home, h, a, *average), (away, a, h, *average[::-1])):
+                self.scored[team].append(scored - own)
+                self.conceded[team].append(conceded - other)
+                self.raw_scored[team].append(scored)
+                self.raw_conceded[team].append(conceded)
+
+    def run(self, fixture: Fixture) -> Optional[Tuple[float, float]]:
+        """What the home and the away side's scoring adds up to: its own scoring and the other side's conceding."""
+        if self.averages(fixture.competition) is None:
+            return None
+        return tuple(_shrunk(self.scored[own], TEAM_SHRINK) + _shrunk(self.conceded[other], TEAM_SHRINK)
+                     for own, other in ((fixture.home, fixture.away), (fixture.away, fixture.home)))
+
+    def team(self, team: int) -> Dict[str, Any]:
+        scored, conceded = self.raw_scored[team], self.raw_conceded[team]
+        return {"scored": _mean(scored) if scored else None, "conceded": _mean(conceded) if conceded else None,
+                "matches": len(scored), "scored_run": _shrunk(self.scored[team], TEAM_SHRINK),
+                "conceded_run": _shrunk(self.conceded[team], TEAM_SHRINK)}
+
+
+def form(past: Iterable[Past], fixtures: Sequence[Fixture]) -> Dict[int, Dict[str, Any]]:
+    """What the matches before each fixture's day say, by fixture id: the referee's ``strictness`` (None under
+    ``REFEREE_MIN`` matches) and the sides' ``run`` (goals home and away, on target home and away; None in a
+    competition too new to compare with), with the plain averages a reason shows. ``past`` is oldest first; matches on
+    one day never see each other."""
+    cards = defaultdict(functools.partial(deque, maxlen=LEAGUE_CARDS_LAST))
+    referees = defaultdict(functools.partial(deque, maxlen=REFEREE_LAST))
+    goals, on_target = _Runs(), _Runs()
+
+    def league_cards(competition) -> float:
+        seen = cards[competition]
+        return _mean(seen) if len(seen) >= LEAGUE_CARDS_MIN else LEAGUE_CARDS_ELSE
+
+    def read(fixture: Fixture) -> Dict[str, Any]:
+        shown = referees[fixture.referee] if fixture.referee else ()
+        enough, average = len(shown) >= REFEREE_MIN, league_cards(fixture.competition)
+        run, shots, league = goals.run(fixture), on_target.run(fixture), goals.averages(fixture.competition)
+        return {"strictness": _shrunk(shown, REFEREE_SHRINK) if enough else None, "referee_matches": len(shown),
+                "referee_average": average + _mean(shown) if enough else None, "league_cards": average,
+                "run": (*run, *shots) if run and shots else None, "league_goals": _mean(league) if league else None,
+                "teams": {"home": goals.team(fixture.home), "away": goals.team(fixture.away)}}
+
+    found, waiting = {}, sorted(fixtures, key=lambda f: f.kickoff)
+    for day, matches in itertools.groupby(past, key=lambda match: match.day):
+        while waiting and local_day(waiting[0].kickoff) <= day:
+            fixture = waiting.pop(0)
+            found[fixture.fixture_id] = read(fixture)
+        if not waiting:
+            break
+        matches = list(matches)
+        averages = {m.competition: league_cards(m.competition) for m in matches}
+        for m in matches:
+            if m.cards is not None:
+                cards[m.competition].append(sum(m.cards))
+                if m.referee:
+                    referees[m.referee].append(sum(m.cards) - averages[m.competition])
+        goals.add_day([(m.competition, m.home, m.away, m.goals) for m in matches if m.goals is not None])
+        on_target.add_day([(m.competition, m.home, m.away, m.on_target) for m in matches if m.on_target is not None])
+    for fixture in waiting:
+        found[fixture.fixture_id] = read(fixture)
+    return found
+
+
+# The scorelines ----------------------------------------------------------------------------------------------------
+
+_HOME, _AWAY = np.mgrid[0:MAX_GOALS + 1, 0:MAX_GOALS + 1]
+_FACTORIAL = np.array([math.factorial(n) for n in range(MAX_GOALS + 1)], dtype=float)
+_STEPS = np.round(np.arange(0.20, 4.0001, 0.05), 2)
+
+
+def grid(home: float, away: float) -> np.ndarray:
+    """Every scoreline's chance from the two sides' expected goals: independent counts, draws a little likelier."""
+    goals = np.arange(MAX_GOALS + 1)
+    chances = np.outer(np.exp(-home) * home ** goals / _FACTORIAL, np.exp(-away) * away ** goals / _FACTORIAL)
+    chances = np.where(_HOME == _AWAY, chances * DRAW_LIFT, chances)
+    return chances / chances.sum()
+
+
+def _wins(bet_id: int, selection: str, line: Optional[float]) -> np.ndarray:
+    lead, total = _HOME - _AWAY, _HOME + _AWAY
+    if bet_id == 1:
+        return {"Home": lead > 0, "Draw": lead == 0, "Away": lead < 0}[selection]
+    if bet_id == 12:
+        return {"Home/Draw": lead >= 0, "Home/Away": lead != 0, "Draw/Away": lead <= 0}[selection]
+    if bet_id == 4:  # API-Football's "Away -1.5" is the away side with +1.5
+        return lead + line > 0 if selection == "Home" else lead + line < 0
+    count = {16: _HOME, 17: _AWAY}.get(bet_id, total)
+    return count > line if selection == "Over" else count < line
+
+
+def chance_in(chances: np.ndarray, bet_id: int, selection: str, line: Optional[float]) -> float:
+    return float(chances[_wins(bet_id, selection, line)].sum())
+
+
+@functools.lru_cache(maxsize=1)
+def _market_table() -> Tuple[np.ndarray, List[Tuple[float, float]]]:
+    pairs = [(float(home), float(away)) for home in _STEPS for away in _STEPS]
+    rows = []
+    for pair in pairs:
+        chances = grid(*pair)
+        rows.append((chance_in(chances, 1, "Home", None), chance_in(chances, 1, "Away", None),
+                     chance_in(chances, 5, "Over", 2.5)))
+    return np.array(rows), pairs
+
+
+def expected_goals(home: float, away: float, over: float) -> Tuple[float, float]:
+    """The two sides' expected goals whose scorelines come nearest to the market's home win, away win and over 2.5."""
+    table, pairs = _market_table()
+    return pairs[int(((table - (home, away, over)) ** 2).sum(axis=1).argmin())]
+
+
+# The bets ----------------------------------------------------------------------------------------------------------
+
+def _logit(p: float) -> float:
+    return math.log(p / (1 - p))
+
+
+def _sigmoid(x: float) -> float:
+    return 1 / (1 + math.exp(-x))
+
+
+def _half(line: Optional[float]) -> bool:
+    return line is None or line % 1 == 0.5
+
+
+def _playable(typical: float) -> bool:
+    return MIN_TYPICAL <= typical <= MAX_TYPICAL
+
+
+def _offers(quotes: Iterable[Quote], bet_ids) -> Dict[tuple, Dict[str, float]]:
+    """``{(bookmaker, bet, line): {selection: price}}`` with every side of the bet priced, half lines only."""
+    found: Dict[tuple, Dict[str, float]] = defaultdict(dict)
+    for q in quotes:
+        if q.bet_id in bet_ids and _half(q.line):
+            found[q.bookmaker, q.bet_id, q.line][q.selection] = q.price
+    return {key: prices for key, prices in found.items() if len(prices) == OUTCOMES.get(key[1], 2)}
+
+
+def card_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any], *,
+             weights: Tuple[float, float] = CARD_WEIGHTS) -> Optional[Bet]:
+    """The match's Over cards bet furthest above break-even once the referee is counted in, or None."""
+    if form["strictness"] is None:
+        return None
+    lines: Dict[float, List[Tuple[float, float]]] = defaultdict(list)
+    for (bookmaker, _, line), prices in _offers(quotes, (CARDS,)).items():
+        if bookmaker != PINNACLE and {"Over", "Under"} == set(prices):
+            lines[line].append((devig.proportional([prices["Over"], prices["Under"]])[0], prices["Over"]))
+    best = None
+    for line, offers in sorted(lines.items()):
+        typical = statistics.median(price for _, price in offers)
+        market = _mean([chance for chance, _ in offers])
+        chance = _sigmoid(_logit(market) + weights[0] + weights[1] * form["strictness"])
+        if _playable(typical) and chance * typical >= MIN_CARD_VALUE \
+                and (best is None or chance * typical > best.chance * best.typical):
+            best = Bet(fixture.fixture_id, "card", CARDS, "Over", line, market, chance, typical, len(offers),
+                       {"kind": "strict_referee", "referee": fixture.referee, "average": form.get("referee_average"),
+                        "league_average": form.get("league_cards"), "matches": form.get("referee_matches")})
+    return best
+
+
+def _fair(bet_id: int, prices: Mapping[str, float]) -> Optional[Dict[str, float]]:
+    """A bookmaker's fair chances: the power method, and double chance's three scaled to add up to two."""
+    names, odds = list(prices), list(prices.values())
+    total = sum(1 / price for price in odds)
+    if bet_id == 12:
+        fair = [1 / price / (total / 2) for price in odds]
+        return dict(zip(names, fair)) if 0.9 < total / 2 < 1.3 and max(fair) < 1 else None
+    return dict(zip(names, devig.power(odds))) if 0.98 < total < 1.35 else None
+
+
+def _market(quotes: Sequence[Quote]) -> Dict[tuple, Dict[str, Any]]:
+    """``{(bet, line, selection): {chance, typical, bookmakers, pinnacle}}`` for every bet Pinnacle and at least
+    ``MIN_BOOKMAKERS`` others price. Pinnacle has no double chance: its own comes from its result."""
+    pinnacle: Dict[tuple, float] = {}
+    others: Dict[tuple, List[Tuple[float, float]]] = defaultdict(list)
+    for (bookmaker, bet_id, line), prices in _offers(quotes, OTHER_BETS).items():
+        for selection, chance in (_fair(bet_id, prices) or {}).items():
+            if bookmaker == PINNACLE:
+                pinnacle[bet_id, line, selection] = chance
+            else:
+                others[bet_id, line, selection].append((chance, prices[selection]))
+    home, draw, away = (pinnacle.get((1, None, side)) for side in ("Home", "Draw", "Away"))
+    for selection, sides in (("Home/Draw", (home, draw)), ("Home/Away", (home, away)), ("Draw/Away", (draw, away))):
+        pinnacle.pop((12, None, selection), None)
+        if None not in sides:
+            pinnacle[12, None, selection] = sum(sides)
+    return {key: {"chance": (pinnacle[key] + _mean([chance for chance, _ in offers])) / 2,
+                  "typical": statistics.median(price for _, price in offers), "bookmakers": len(offers),
+                  "pinnacle": pinnacle[key]}
+            for key, offers in others.items() if key in pinnacle and len(offers) >= MIN_BOOKMAKERS}
+
+
+def _run_reason(form: Mapping[str, Any], bet_id: int) -> Dict[str, Any]:
+    """The run behind the bet: the side whose expected goals it moves most, and the half of that run that is larger."""
+    teams = form.get("teams")
+    if not teams:
+        return {"kind": "scoring_run"}
+    home, away = form["run"][:2]
+    side = {16: "home", 17: "away"}.get(bet_id) or ("home" if abs(home) >= abs(away) else "away")
+    other = "away" if side == "home" else "home"
+    about = "scored" if abs(teams[side]["scored_run"]) >= abs(teams[other]["conceded_run"]) else "conceded"
+    team = side if about == "scored" else other
+    return {"kind": "scoring_run", "team": team, "about": about, "scored": teams[team]["scored"],
+            "conceded": teams[team]["conceded"], "league_average": form.get("league_goals"),
+            "matches": teams[team]["matches"]}
+
+
+def other_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any], *,
+              weights: Tuple[float, float] = RUN_WEIGHTS) -> Optional[Bet]:
+    """The match's goals, result or handicap bet furthest above break-even once scoring runs are counted in, from 1%
+    below it, or None."""
+    if form["run"] is None:
+        return None
+    market = _market(quotes)
+    known = [market.get(key) for key in ((1, None, "Home"), (1, None, "Away"), (5, 2.5, "Over"))]
+    if None in known:
+        return None
+    home, away = expected_goals(*(entry["chance"] for entry in known))
+    goals_home, goals_away, shots_home, shots_away = form["run"]
+    moved = (home * math.exp(weights[0] * goals_home + weights[1] * shots_home),
+             away * math.exp(weights[0] * goals_away + weights[1] * shots_away))
+    grids = {part: (grid(home * part, away * part), grid(moved[0] * part, moved[1] * part))
+             for part in (1.0, FIRST_HALF)}
+    best = None
+    for (bet_id, line, selection), entry in sorted(market.items(), key=lambda item: str(item[0])):
+        typical = entry["typical"]
+        if not _playable(typical) or typical * entry["pinnacle"] >= MAX_OVER_PINNACLE:
+            continue
+        before, after = (chance_in(chances, bet_id, selection, line)
+                         for chances in grids[FIRST_HALF if bet_id == 6 else 1.0])
+        if not 0.02 < before < 0.98:
+            continue
+        chance = _sigmoid(_logit(entry["chance"]) + _logit(after) - _logit(before))
+        if chance * typical >= MIN_OTHER_VALUE and (best is None or chance * typical > best.chance * best.typical):
+            best = Bet(fixture.fixture_id, "other", bet_id, selection, line, entry["chance"], chance, typical,
+                       entry["bookmakers"], _run_reason(form, bet_id))
+    return best
+
+
+# The parlays -------------------------------------------------------------------------------------------------------
+
+def good_at(chance: float, minimum: float) -> float:
+    """The lowest odds worth taking, rounded up to two decimals."""
+    return math.ceil(round(minimum / chance * 100, 6)) / 100
+
+
+def parlays(cards: Sequence[Bet], others: Sequence[Bet]) -> List[Parlay]:
+    """The day's doubles, then its trebles: the likeliest that clear their minimum, no match twice within a kind."""
+    others = sorted(others, key=lambda bet: (-bet.chance, bet.fixture_id))[:OTHERS_USED]
+    found: List[Parlay] = []
+    for kind, wanted, minimum, most in KINDS:
+        options = []
+        for card in cards:
+            for rest in itertools.combinations(others, wanted):
+                bets = (card, *rest)
+                if len({bet.fixture_id for bet in bets}) < len(bets):
+                    continue
+                chance, typical = math.prod(b.chance for b in bets), math.prod(b.typical for b in bets)
+                if chance * typical >= minimum:
+                    options.append(Parlay(kind, bets, chance, typical, good_at(chance, minimum)))
+        options.sort(key=lambda parlay: (-parlay.chance, [bet.fixture_id for bet in parlay.bets]))
+        used, kept = set(), 0
+        for parlay in options:
+            matches = {bet.fixture_id for bet in parlay.bets}
+            if kept == most:
+                break
+            if not matches & used:
+                used |= matches
+                kept += 1
+                found.append(parlay)
+    return found

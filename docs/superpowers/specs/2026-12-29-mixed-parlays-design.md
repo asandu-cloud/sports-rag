@@ -99,15 +99,15 @@ At typical morning odds, 9 October to 28 December, 1,310 matches, 65 match days:
 - **What it reads.** Odds from the archive (every 3 hours), read only. Matches, referees and team statistics from
   `platform.db`, in one short read inside `read_gate()`. While the refresh writes, it waits for the next hourly run. A
   day it cannot finish by 14:00 is recorded as missed, never filled in later.
-- **What it writes.** Its own file, `Index/parlays.sqlite3`: every bet in both pools, every parlay, the rule version, the
+- **What it writes.** Its own file, `Index/mixed_parlays.sqlite3`: every bet in both pools, every parlay, the rule version, the
   odds time, and for each match whether the referee was named by then. Published rows are never changed.
 - **Results.** The daily refresh grades them after `market_results_file`. Cards are counted from the match
   events, for players who played. A postponed match drops out and the odds are worked out again.
 - **Later odds.** The same step notes the typical odds three hours after publishing and at kickoff, from the archive.
 - **Not shown anywhere.** No API, page, match card, dashboard or Telegram change. No published pick moves.
 
-New code: `services/parlays.py` (rules, pure), `services/parlays_store.py` (file, daily run, grading) and a report,
-`python -m Scripts.ops.parlays_report`.
+New code: `services/mixed_parlays.py` (rules, pure), `services/mixed_parlays_store.py` (file, daily run, grading) and a report,
+`python -m Scripts.ops.mixed_parlays_report`.
 
 ## Before the hidden run
 
