@@ -108,7 +108,7 @@ FACT_COLUMNS = ("status", "home_goals", "away_goals", "corners_home", "corners_a
 def _facts(db, ids: List[str]) -> Dict[str, dict]:
     """Score, status and both teams' corners, cards and shots on target per match (API-Football id), with the
     half-time score and the cards on Spix's count when the match's events give them."""
-    found, internal, events = {}, {}, {}
+    found, internal, events, minutes = {}, {}, {}, {}
     for api_id, fixture_id, kickoff, status, home_goals, away_goals in db.execute(
             f"SELECT api_football_id, id, kickoff_utc, status, home_goals, away_goals FROM fixtures "
             f"WHERE api_football_id IN ({_marks(len(ids))})", [int(i) for i in ids]):
@@ -126,13 +126,22 @@ def _facts(db, ids: List[str]) -> Dict[str, dict]:
                 f"SELECT fixture_id, raw_json FROM fixture_match_events "
                 f"WHERE fixture_id IN ({_marks(len(internal))}) ORDER BY fixture_id, event_index", list(internal)):
             events.setdefault(fixture_id, []).append(json.loads(raw) if raw else {})
+        for fixture_id, player, played in db.execute(
+                f"SELECT s.fixture_id, p.api_football_id, s.minutes FROM fixture_player_stats s "
+                f"JOIN players p ON p.id = s.player_id WHERE s.fixture_id IN ({_marks(len(internal))})", list(internal)):
+            minutes.setdefault(fixture_id, {})[player] = played
         for fixture_id, home, away in db.execute(
                 f"SELECT f.id, h.api_football_id, a.api_football_id FROM fixtures f "
                 f"JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id "
                 f"WHERE f.id IN ({_marks(len(internal))})", list(internal)):
             match = found[internal[fixture_id]]
-            extra = half_time_and_cards(events.get(fixture_id), home=home, away=away,
-                                        home_goals=match["home_goals"], away_goals=match["away_goals"])
+            played = minutes.get(fixture_id, {})
+            bookings = {"booked": {team: (match.get(f"yellow_{end}"), match.get(f"red_{end}"))
+                                   for team, end in ((home, "home"), (away, "away"))},
+                        "unused": {player for player, value in played.items() if not value}
+                        if any(played.values()) else set()}
+            extra = half_time_and_cards(events.get(fixture_id), home=home, away=away, home_goals=match["home_goals"],
+                                        away_goals=match["away_goals"], bookings=bookings)
             match["ht_home"], match["ht_away"] = extra["ht"] or (None, None)
             match["cards_home"], match["cards_away"] = extra["cards"] or (None, None)
     return found

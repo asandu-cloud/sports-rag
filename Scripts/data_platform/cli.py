@@ -56,9 +56,10 @@ Entry points
     picks phase 0, D156): each bookmaker's last price before kickoff for every bet, from the odds archive. Read only
     on the archive; never touches platform.db.
 
-``market-results [--out PATH]``
+``market-results [--out PATH] [--regrade-cards]``
     Grade every option in the price table for each match that has finished since the last run (table ``results`` in
     ``Index/price_table.sqlite3``, phase 0, D156). Reads the platform database briefly inside the gate.
+    ``--regrade-cards`` grades the stored card bets again instead, once and by hand (D172).
 
 ``match-before-kickoff [--out PATH]``
     Keep each newly kicked-off match as it stood before kickoff (table ``matches`` in ``Index/price_table.sqlite3``,
@@ -207,6 +208,13 @@ def cmd_market_results(args) -> int:
     from .services import market_results, price_table
     from .services.refresh_coordination import read_gate
 
+    if args.regrade_cards:  # once, by hand: a failure must be seen, not retried
+        counts = market_results.regrade_cards(
+            args.out or price_table.DEFAULT_PATH, lambda ids: market_results.stored_matches(ids, gate=read_gate))
+        print(f"[market-results] Card bets graded again: {counts['checked']} in {counts['matches']} matches, "
+              f"{counts['changed']} changed in {counts['matches_changed']} matches; {counts['left']} matches left as "
+              "they were (no card count).")
+        return 0
     try:
         counts = market_results.grade_pending(
             args.out or price_table.DEFAULT_PATH,
@@ -944,6 +952,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("market-results", help="Grade the price table's newest finished matches (phase 0, D156)")
     p.add_argument("--out", type=Path, help="The price table to grade; default Index/price_table.sqlite3")
+    p.add_argument("--regrade-cards", action="store_true", help="Grade the stored card bets again, and only those")
     p.set_defaults(func=cmd_market_results)
 
     p = sub.add_parser("match-before-kickoff", help="Keep each kicked-off match as it stood (phase 0, D156)")

@@ -6650,6 +6650,30 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D172
+
+**D172 — Cards count only people who played (29 Dec; owner approved the fix through the orchestrator; backend).** Kept
+apart from D171, so it can be merged and undone on its own.
+- **What was wrong.** `_card_points` counted every booking in the match events, coaches and unused substitutes included.
+  Bookmakers settle on players who played (D171). 109 of 1,308 matches since 6 Oct had too many cards, none too few. All 9
+  card picks shown before kickoff were graded correctly.
+- **The rule.** A booking with a player id counts unless the statistics list that player without a minute and no
+  substitution names them. A booking without an id is nearly always a coach's (132 of about 153): it counts only while the
+  team's own yellow or red total holds more than the bookings with ids, which keeps the real players the feed cannot name
+  (Espanyol v Getafe, 30 Nov, D143). About three coaches in 1,308 matches are in the team totals and still count. Yellow 1, red 2,
+  at most 3 a player are unchanged.
+- **Where.** Every place that counts cards: the bet tracker, the Fixtures tab, the wins reel, the team pages' picks, the
+  owner dashboard, the price table's grading and the tracker replay. While a match is live the Fixtures tab's kept answer
+  has no player minutes, so an unused substitute's card comes off only when the match is stored.
+- **Stored results.** `market-results --regrade-cards` grades the price table's existing card results again and touches
+  nothing else. On a copy of the server's results (2,940,173 rows): 36,212 checked in 1,234 matches, **502 changed (1.4%) in
+  92 matches**: total cards 340, home 92, away 70, handicap 0; a second run changes 0. It has **not** run on the server: that
+  waits for the owner's OK. Priced like this picks it up at the next daily rebuild. Way back: the nightly backup.
+- **Found on the way.** 8,328 card handicap bets from before 21 Dec were never graded (`unknown`) and stay so: filling them
+  in would add Priced like this history, which is a different decision.
+- 4 new tests; suite 4,070 passed, 5 skipped; golden no changes across 54 fixtures. No migration, switch or `.env` line. Needs a release,
+  which restarts the website, the bot and the dashboard.
+
 ### D171
 
 **D171 — Mixed parlays (29 Dec; owner asked for a parlays tab, no bookmaker named, not cards only; backend).** Design

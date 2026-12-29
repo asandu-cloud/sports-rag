@@ -277,7 +277,8 @@ def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, An
                  "corners_home": corners["home"], "corners_away": corners["away"],
                  **(answer_half_time_and_cards(answer, home_id, away_id) if answer and not stored_final else
                     half_time_and_cards(base["events"], home=home_id, away=away_id,
-                                        home_goals=item["goals"]["home"], away_goals=item["goals"]["away"]))}
+                                        home_goals=item["goals"]["home"], away_goals=item["goals"]["away"],
+                                        bookings=base.get("bookings")))}
     half_time, cards = (dict(zip(("home", "away"), pair)) if pair else None
                         for pair in ((facts or {}).get("ht"), (facts or {}).get("cards")))
     found = _match_read(reads, now, event_id)

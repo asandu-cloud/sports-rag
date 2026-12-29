@@ -45,11 +45,12 @@ def statistic(answer: Mapping[str, Any], team_id: Any, name: str) -> Any:
 def answer_half_time_and_cards(answer: Mapping[str, Any], home_id: Any, away_id: Any) -> Dict[str, Any]:
     """The half-time score and the cards from the poller's answer, for the picks that grade on them; the half-time
     score as API-Football gives it, else from the goals."""
+    from .bet_tracker_rules import answer_bookings
     from .market_results import half_time_and_cards
 
     goals = answer.get("goals") or {}
     found = half_time_and_cards(answer.get("events"), home=home_id, away=away_id, home_goals=goals.get("home"),
-                                away_goals=goals.get("away"))
+                                away_goals=goals.get("away"), bookings=answer_bookings(answer))
     half = (answer.get("score") or {}).get("halftime") or {}
     if None not in (half.get("home"), half.get("away")):
         found["ht"] = (half["home"], half["away"])
@@ -235,13 +236,14 @@ def pick_items(picks: Iterable[Mapping[str, Any]], facts: Optional[Mapping[str, 
 
 
 def stored_match(event_id: str, *, session_factory=None) -> Optional[Dict[str, Any]]:
-    """One stored match's kickoff, status, both teams' API-Football ids, its events and team statistics. The caller
-    holds the refresh gate."""
+    """One stored match's kickoff, status, both teams' API-Football ids, its events, whose bookings count and its team
+    statistics. The caller holds the refresh gate."""
     from sqlalchemy import select
     from sqlalchemy.orm import aliased
 
     from ..db import session_scope
     from ..models import Fixture, FixtureEvent, FixtureTeamStats, Team
+    from .market_results import stored_bookings
 
     home, away = aliased(Team), aliased(Team)
     with (session_factory or session_scope)() as session:
@@ -259,11 +261,12 @@ def stored_match(event_id: str, *, session_factory=None) -> Optional[Dict[str, A
         for row in session.execute(select(FixtureTeamStats).where(FixtureTeamStats.fixture_id == internal)).scalars():
             stats["home" if row.is_home else "away"] = {column: getattr(row, column)
                                                         for column in STORED_STATS.values()}
+        bookings = stored_bookings(session, [internal])[internal]
     from datetime import timezone
     kickoff = kickoff.replace(tzinfo=timezone.utc) if kickoff.tzinfo is None else kickoff.astimezone(timezone.utc)
     return {"kickoff": kickoff.isoformat(), "status": status, "home_id": home_id, "away_id": away_id,
             "events": [raw if isinstance(raw, dict) else __import__("json").loads(raw) for raw in events],
-            "stats": stats}
+            "stats": stats, "bookings": bookings}
 
 
 def read_summary(block: Mapping[str, Any]) -> Dict[str, Any]:

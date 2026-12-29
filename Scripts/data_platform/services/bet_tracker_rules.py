@@ -111,10 +111,56 @@ def label(leg: Mapping[str, Any], home: str, away: str) -> str:
     return f"{team} {'0' if line == 0 else f'{line:+g}'}"
 
 
-def _card_points(events: Any) -> Optional[Dict[Tuple[str, str], int]]:
-    """Card points per (team, player) over 90 minutes, from the events: yellow 1, red 2. None without events."""
+def _unnamed_cards(events: Any, booked: Optional[Mapping[Any, Any]]) -> set:
+    """The indexes of the bookings with no player id that are a player's. The feed gives a coach's booking no id and
+    leaves it out of the team's own totals; a real player it could not name is in them. So per team and colour, as
+    many count as ``booked`` (``{team id: (yellows, reds)}``) holds beyond the bookings with an id."""
+    spare = {(str(team), colour): _count(value) or 0 for team, pair in (booked or {}).items()
+             for colour, value in zip(("yellow card", "red card"), pair)}
+    unnamed = []
+    for index, item in enumerate(events):
+        if not isinstance(item, Mapping) or str(item.get("type") or "") != "Card":
+            continue
+        key = (str((item.get("team") or {}).get("id")), str(item.get("detail") or "").strip().lower())
+        if (item.get("player") or {}).get("id") is None:
+            unnamed.append((index, key))
+        elif key in spare:
+            spare[key] -= 1
+    counted = set()
+    for index, key in unnamed:
+        if spare.get(key, 0) > 0:
+            spare[key] -= 1
+            counted.add(index)
+    return counted
+
+
+def answer_bookings(answer: Mapping[str, Any]) -> Dict[str, Any]:
+    """``_card_points``' ``booked`` and ``unused`` from a ``/fixtures`` answer: the team totals and the players listed
+    without a minute, once anyone has one."""
+    booked, minutes = {}, {}
+    for side in answer.get("statistics") or ():
+        values = {item.get("type"): item.get("value") for item in (side or {}).get("statistics") or ()
+                  if isinstance(item, Mapping)}
+        booked[((side or {}).get("team") or {}).get("id")] = (values.get("Yellow Cards"), values.get("Red Cards"))
+    for side in answer.get("players") or ():
+        for item in (side or {}).get("players") or ():
+            games = (((item or {}).get("statistics") or [{}])[0] or {}).get("games") or {}
+            minutes[((item or {}).get("player") or {}).get("id")] = games.get("minutes")
+    return {"booked": booked, "unused": {player for player, played in minutes.items() if not played}
+            if any(minutes.values()) else set()}
+
+
+def _card_points(events: Any, *, booked: Optional[Mapping[Any, Any]] = None,
+                 unused: Any = ()) -> Optional[Dict[Tuple[str, str], int]]:
+    """Card points per (team, player) over 90 minutes, from the events: yellow 1, red 2. None without events. Only
+    people who played count, as the bookmakers settle (29 Dec): not the coaches (``_unnamed_cards``), nor the
+    substitutes in ``unused`` who never came on."""
     if not isinstance(events, list):
         return None
+    counted = _unnamed_cards(events, booked)
+    came_on = {str((item.get(role) or {}).get("id")) for item in events
+               if isinstance(item, Mapping) and item.get("type") == "subst" for role in ("player", "assist")}
+    bench = {str(player) for player in unused} - came_on
     points: Dict[Tuple[str, str], int] = {}
     for index, item in enumerate(events):
         if not isinstance(item, Mapping):
@@ -123,6 +169,8 @@ def _card_points(events: Any) -> Optional[Dict[Tuple[str, str], int]]:
         team = (item.get("team") or {}).get("id")
         player = (item.get("player") or {}).get("id")
         if elapsed is None or elapsed > 90 or team is None:
+            continue
+        if str(item.get("type") or "") == "Card" and (index not in counted if player is None else str(player) in bench):
             continue
         # The feed sometimes books a player without an id (Espanyol v Getafe, 30 Nov): that card counts on its own.
         key = (str(team), str(player) if player is not None else f"unnamed-{index}")
@@ -147,7 +195,7 @@ def match_state(row: Mapping[str, Any]) -> Dict[str, Any]:
     goals = (_count(source.get("home")), _count(source.get("away")))
     goals = tuple(int(value) if value is not None else None for value in goals)
 
-    points = _card_points(row.get("events"))
+    points = _card_points(row.get("events"), **answer_bookings(row))
     cards: Tuple[Optional[int], Optional[int]] = (None, None)
     if points is not None and home_id is not None and away_id is not None:
         per_team = {str(home_id): 0, str(away_id): 0}
