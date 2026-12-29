@@ -98,6 +98,13 @@ const without = profiles => profiles.map(p => ({...p, match_log: p.match_log.map
   const few = p.playerFacts([{...fx.player[0], club_matches: 17, match_log: fx.player[0].match_log.slice(0, 2)}]).map(text);
   assert.deepEqual(few.filter(f => !/enalties/.test(f)), ['Started 2 of 17 matches']);
   assert.deepEqual(p.playerFacts([{match_log: []}]), []);
+  // Real records of 7 Dec through D174: Raphinha comes off at 86, Haaland has taken one penalty.
+  const late = structuredClone(fx.player); let kept = 0;
+  late.forEach(d => d.match_log.forEach(m => { m.values.minutes = 86; m.events.goals = m.events.goals.filter(g => g.kind !== 'penalty' || kept++ === 0); }));
+  const near = p.playerFacts(late).map(text); assert.ok(near.includes('Usually plays the full match')); assert.ok(near.includes('Penalties: 1 of 1 scored'));
+  // A second yellow can come as two cards (D174): one booking for the bettor, and never left out.
+  const off = structuredClone(fx.player[0].match_log.find(m => m.values.yellow_cards && m.events.cards)); off.values.red_cards = 1; off.events.cards.push({minute: 80, side: off.venue, colour: 'red', player: api});
+  assert.equal(p.mergeLogs([{...fx.player[0], match_log: [off]}])[0].times.booked.length, 2);
   const bare = p.playerFacts(without(fx.player).map(({club_matches, ...d}) => ({...d, match_log: d.match_log.map(m => ({...m, values: {...m.values, team_shots: undefined}}))}))).map(text);
   assert.equal(bare.length, 2); assert.match(bare[0], /^Started \d+ of the \d+ matches played$/);
 

@@ -1,7 +1,7 @@
 // The Research Area's main page (D166): the next matches by day and what players and teams keep doing before them.
 // Pure functions returning HTML; research.js places them and wires the clicks.
-import {escape} from './insight.js?v=research-20261229d';
-import {crest} from './upcoming.js?v=research-20261229d';
+import {escape} from './insight.js?v=research-20261229e';
+import {crest} from './upcoming.js?v=research-20261229e';
 
 const local = (iso, options) => new Date(iso).toLocaleString('en-GB', options);
 const dayKey = date => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;

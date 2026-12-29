@@ -1,13 +1,13 @@
-import {catalogues} from './data.js?v=research-20261229d';
-import {one, passes, hitCount, linesFor, defaultLine, statAnswer, headlineLead, upDown} from './insight.js?v=research-20261229d';
-import {railHTML} from './upcoming.js?v=research-20261229d';
-import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261229d';
-import {playedReport} from './played.js?v=research-20261229d';
-import {nextMatches, runsBlock} from './home.js?v=research-20261229d';
-import {nextMatch, seasonTable, seasonScopes, mergeLogs, playerFacts, mountPlayer, freshView} from './player.js?v=research-20261229d';
-import {mountPage} from './line.js?v=research-20261229d';
-import {mergeTeam, record, teamPage, teamLine, teamPrice, teamSeason, chosenNext, freshTeamView, xgBlock} from './team.js?v=research-20261229d';
-import {mergeReferee, refereePage, refLine, refPrice, refSeasons, refFacts, cardsAMatch, freshRefView} from './referee.js?v=research-20261229d';
+import {catalogues} from './data.js?v=research-20261229e';
+import {one, passes, hitCount, linesFor, defaultLine, statAnswer, headlineLead, upDown} from './insight.js?v=research-20261229e';
+import {railHTML} from './upcoming.js?v=research-20261229e';
+import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261229e';
+import {playedReport} from './played.js?v=research-20261229e';
+import {nextMatches, runsBlock} from './home.js?v=research-20261229e';
+import {nextMatch, seasonTable, seasonScopes, mergeLogs, playerFacts, mountPlayer, freshView} from './player.js?v=research-20261229e';
+import {mountPage} from './line.js?v=research-20261229e';
+import {mergeTeam, record, teamPage, teamLine, teamPrice, teamSeason, chosenNext, freshTeamView, xgBlock} from './team.js?v=research-20261229e';
+import {mergeReferee, refereePage, refLine, refPrice, refSeasons, refFacts, cardsAMatch, freshRefView} from './referee.js?v=research-20261229e';
 
 const API = '/api/research';
 // The site's loaders (loaders.js, D112), with the old line if the kit or its styles are missing.
@@ -954,8 +954,8 @@ class SpixResearch extends HTMLElement {
     kitAdopted = Boolean(kit);
     root.innerHTML = loading('roll', 'Loading the Research Area');
     this.ready = Promise.all([
-      fetch(new URL('./content.html?v=research-20261229d', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
-      fetch(new URL('./research.css?v=research-20261229d', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
+      fetch(new URL('./content.html?v=research-20261229e', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
+      fetch(new URL('./research.css?v=research-20261229e', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
     ]).then(([html, css]) => {
       root.innerHTML = `<style>${css}</style>${html}`;
       this.controller = mountResearch(root, route => this.dispatchEvent(new CustomEvent('research-navigate', {bubbles: true, composed: true, detail: {route}})),

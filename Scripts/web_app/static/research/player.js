@@ -1,10 +1,10 @@
 // The player page (Research Area redesign, owner 28 Dec): the next match, then one bet at a time on a chart whose line
 // the bettor drags. Everything here comes from finished matches; Spix has no odds for player bets. The functions that
 // count are pure and tested; mountPlayer draws them and answers the clicks.
-import {escape} from './insight.js?v=research-20261229d';
-import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229d';
-import {ADDED, LOOK, firstHalf, lead, minutes, timesOf} from './times.js?v=research-20261229d';
-import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229d';
+import {escape} from './insight.js?v=research-20261229e';
+import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229e';
+import {ADDED, LOOK, firstHalf, lead, minutes, timesOf} from './times.js?v=research-20261229e';
+import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229e';
 export {rungs};
 
 const cards = v => v.cards ?? (v.yellow_cards == null && v.red_cards == null ? null : (v.yellow_cards || 0) + (v.red_cards || 0));
@@ -42,7 +42,7 @@ export function mergeLogs(profiles) {
 // player's own numbers, so the two charts never contradict each other.
 function ownTimes(m, id) {
   const times = id == null ? null : timesOf(m.events), agree = (list, n) => list && list.length === n ? list : null, booked = times?.cards?.filter(c => c.player === id);
-  return times && {goals: agree(times.goals.filter(g => g.player === id && g.kind !== 'own_goal'), m.values.goals || 0), assists: agree(times.goals.filter(g => g.assist === id), m.values.assists || 0), booked: agree(booked, amount(m.values, 'booked'))};
+  return times && {goals: agree(times.goals.filter(g => g.player === id && g.kind !== 'own_goal'), m.values.goals || 0), assists: agree(times.goals.filter(g => g.assist === id), m.values.assists || 0), booked: booked && (booked.length > 0) === (amount(m.values, 'booked') === 1) ? booked : null};
 }
 // The team's penalties in the match, scored or missed: {own: taken by the player, scored}.
 function penaltiesOf(m, id) {
@@ -56,10 +56,10 @@ export function playerFacts(profiles) {
   facts.push(of >= log.length ? `Started <b>${starts.length} of ${of}</b> ${of === 1 ? 'match' : 'matches'}` : `Started <b>${starts.length} of the ${log.length}</b> ${log.length === 1 ? 'match' : 'matches'} played`);
   if (starts.length >= 5) {
     const usual = starts.map(m => m.values.minutes).sort((a, b) => a - b)[Math.floor(starts.length / 2)];
-    facts.push(usual >= 88 ? 'Usually plays <b>the full match</b>' : `Usually off around <b>${usual} minutes</b>`);
+    facts.push(usual >= 85 ? 'Usually plays <b>the full match</b>' : `Usually off around <b>${usual} minutes</b>`);
   }
   const team = log.flatMap(m => m.penalties), own = team.filter(t => t.own);
-  if (own.length) facts.push(`${own.length * 2 > team.length ? 'Takes the penalties' : 'Penalties'}: <b>${own.filter(t => t.scored).length} of ${own.length}</b> scored`);
+  if (own.length) facts.push(`${own.length > 1 && own.length * 2 > team.length ? 'Takes the penalties' : 'Penalties'}: <b>${own.filter(t => t.scored).length} of ${own.length}</b> scored`);
   const shot = log.filter(m => m.values.shots != null && m.values.team_shots), sum = key => shot.reduce((n, m) => n + m.values[key], 0), share = Math.round(sum('shots') / sum('team_shots') * 100);
   if (shot.length >= 5 && share >= 10) facts.push(`Takes <b>${share}%</b> of the team's shots`);
   return facts;

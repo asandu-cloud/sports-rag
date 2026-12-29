@@ -1,11 +1,11 @@
 // The team page (D168, owner 29 Dec): the next matches, then one bet at a time from the season's matches in every
 // competition, with Spix's chance and price for the chosen line. Pure functions returning HTML; line.js mounts them.
-import {escape} from './insight.js?v=research-20261229d';
-import {crest, opensDay} from './upcoming.js?v=research-20261229d';
-import {TALL, height, clamp, rungs, segment, lineMark, DRAG_TIP} from './line.js?v=research-20261229d';
-import {ADDED, HALF, LOOK, firstHalf, halfWords, lead, minutes, timesOf} from './times.js?v=research-20261229d';
-import {nextMatch} from './player.js?v=research-20261229d';
-import {addLegDetail, matchPhase} from './match.js?v=research-20261229d';
+import {escape} from './insight.js?v=research-20261229e';
+import {crest, opensDay} from './upcoming.js?v=research-20261229e';
+import {TALL, height, clamp, rungs, segment, lineMark, DRAG_TIP} from './line.js?v=research-20261229e';
+import {ADDED, HALF, LOOK, firstHalf, halfWords, lead, minutes, timesOf} from './times.js?v=research-20261229e';
+import {nextMatch} from './player.js?v=research-20261229e';
+import {addLegDetail, matchPhase} from './match.js?v=research-20261229e';
 
 // `start` is the opening step for the whole match: 3 goals is "over 2.5".
 export const TEAM_BETS = {

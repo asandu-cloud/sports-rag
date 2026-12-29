@@ -6652,8 +6652,11 @@ share of the team's shots at 10% or more) in place of the two old chips; goals, 
 marked P; Passes as a new bet, ten at a time; goalkeepers open on Saves. A match whose minutes disagree with the player's
 own numbers (Bruno Fernandes has one such assist) is left out of the minutes. Dragging checked in a real browser.
 Task 3, the referee page: fouls per card and penalties given under the name; cards, and each side's cards, by half and by
-minute. Last season has no minutes, so those views say "Matches since August 2026 only". Research files
-`research-20261229d`.
+minute. Last season has no minutes, so those views say "Matches since August 2026 only".
+Task 4, checked against backend's D174 code (876bea5) on the Mac's records of 7 Dec: ten teams, ten players, one referee;
+26,256 page states drawn, no gap or contradiction, and every half adds up to the total beside it. Tidied from it: a player
+who usually lasts 85 minutes or more "plays the full match"; "Takes the penalties" needs two taken; a second yellow that
+comes as two cards stays in the bookings chart. Research files `research-20261229e`. 36 JS files pass; suite 4,135 passed.
 
 ### D170
 

@@ -54,8 +54,8 @@ Approaches: the minutes inside the chart (picked by the owner), or in a block of
 |---|---|---|---|
 | 1. The team page | Done | 1cdb441, a1614ef | 36 JS files, 48 static Python |
 | 2. The player and goalkeeper page | Done | 2990ff0, a131861 | 36 JS files, 48 static Python |
-| 3. The referee page | Done | 1b4897b, this one | 36 JS files, 48 static Python |
-| 4. Checked against D174 | Waiting for D174 | | |
+| 3. The referee page | Done | 1b4897b, a296e79 | 36 JS files, 48 static Python |
+| 4. Checked against D174 | Done | 3f886b4, this one | 36 JS files, 26,256 page states |
 
 ## Checks
 
