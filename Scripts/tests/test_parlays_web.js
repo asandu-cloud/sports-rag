@@ -1,5 +1,5 @@
 // The Parlays tab (D175, owner 30 Dec): one parlay at a time, a moving two-week window, and one tap to the slip. The days
-// are backend's replay of 16 to 29 Dec 2026 with the released rules, in D178's shape.
+// are backend's own answer (D178) for 16 to 29 Dec 2026, a replay with the released rules.
 const assert = require('node:assert/strict');
 process.env.TZ = 'Europe/Bucharest';
 const fs = require('node:fs');

@@ -6652,7 +6652,8 @@ on 13 January), but never add to the page's win count, and the page cannot brows
 before 13 January, the label question comes back to the owner.** Inside the window every parlay shows, won or lost. One tap puts the whole parlay in the slip, all of it or none (`slip.addAll`); a slip with other bets is
 asked about first: a new slip, or add to it (owner). Seven tab names fit one row from 820px. New files `parlays.js`,
 `parlays.css` (`parlays-20261230b`); app.js and style.css are `parlays-20261230a`. The match page's parlays come later (owner). Checked
-on the replay's days: desktop, tablet, phone, light, dark, every state, the slip.
+on the replay's days: desktop, tablet, phone, light, dark, every state, the slip. Then against backend's D178 (e2442f6)
+on six dates from 30 December to 13 January: 128 views, none broken, and on the 13th no replayed day is left.
 
 ### D176
 
