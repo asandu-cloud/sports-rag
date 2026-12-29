@@ -81,8 +81,9 @@ in the tracker before touching an older piece of work.
     next morning (owner: fine).
   - D173 sixteen more Research statistics (owner approved the renders 29 Dec) and their data D174: **released 29 Dec 17:40 EET**
     (owner). Display and read-only data only.
-  - D176 Prices tab in the Fixtures panel (owner approved the mockup 29 Dec; frontend building) and its data D177:
-    D177 merged at 444c278, not released. Read only over the odds archive, no new API requests.
+  - D176 Prices tab in the Fixtures panel (owner approved the mockup and build 29 Dec) and its data D177: both merged
+    (D176 at 2d0d201), release waiting for the owner. They go out and roll back together: without D177 the tab says
+    "Prices could not load". Read only over the odds archive, no new API requests.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
@@ -90,7 +91,7 @@ in the tracker before touching an older piece of work.
 - **Next dates.** API-Football: renew before about 2 Jan 2027, or the daily refresh fails on the free plan (as on
   30 Oct and 1 Dec). OpenAI shuts down `gpt-4o-mini` on 14 Jan 2027 (fallback model for Whale chat and the Discord
   commands). The Monday scorecard reports each week.
-- **Cache tags.** Cache tags are `matchday-20261229a` (style.css, app.js; D170), `picks-20261227a` (fixtures-tab.js; D163), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261229e` (the research files; D173), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
+- **Cache tags.** Cache tags are `matchday-20261229a` (style.css, app.js; D170), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js; D145), `prices-20261230a` (fixture-prices.js, fixtures-tab.js, fixtures-tab.css; D176), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261229e` (the research files; D173), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
 - **Update this block** in the same commit as the tracker whenever a stage goes live or the current project
   changes. Keep it short: move finished detail to `docs/status-history.md`.
 
