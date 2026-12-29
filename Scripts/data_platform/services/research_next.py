@@ -11,6 +11,7 @@ from typing import Any, Callable, List, Mapping, Optional
 
 from ..research_stats import normalize_research_row
 from .research_match import card_total, picks_of, referee_spellings
+from .research_events import rest
 from .research_profiles import POSITION_LABELS, add_known, iso, most_common_position, photo, starter
 from .research_upcoming import Read, kickoff_utc, match_entry, refs_for
 
@@ -47,10 +48,11 @@ class ResearchNextService:
             refs = refs_for(self.repo, session, [row["referee"]])
             opponent = self._opponent(session, player_id, club, row, now)
             referee = self._referee(session, row, refs.get(row["referee"]), now)
+            days = rest(self.repo, session, row)
         read = self.load_read(str(row["api_football_id"]))
         return {"schema_version": SCHEMA_VERSION,
-                "match": match_entry(row, refs, load_read=lambda _: read, now=now, outlook_hours=self.outlook_hours,
-                                     team_id=club["team_id"]),
+                "match": {**match_entry(row, refs, load_read=lambda _: read, now=now,
+                                        outlook_hours=self.outlook_hours, team_id=club["team_id"]), "rest": days},
                 "picks": picks_of(read), "opponent": opponent, "referee": referee}
 
     def _opponent(self, session, player_id, club, row, now) -> dict:

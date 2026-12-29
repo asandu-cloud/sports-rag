@@ -1,11 +1,12 @@
 """Narrow canonical SQLAlchemy queries for research; no CSVs or provider calls."""
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import and_, case, delete, func, insert, literal, or_, select
 from sqlalchemy.orm import aliased
 
 from ..db import session_scope
-from ..models import (Competition, Fixture, FixturePlayerStats, FixtureTeamStats,
+from ..models import (Competition, Fixture, FixtureEvent, FixturePlayerStats, FixtureTeamStats,
                       Player, ResearchPeerStat, ResearchProfileBuild,
                       ResearchRefereeAlias, Season, Team)
 from ..research_stats import (PLAYER_COUNT_FIELDS, PLAYER_MEASUREMENT_FIELDS,
@@ -14,6 +15,7 @@ from ..research_stats import (PLAYER_COUNT_FIELDS, PLAYER_MEASUREMENT_FIELDS,
 
 FINISHED = ("FT", "AET", "PEN")
 UNPLAYED = ("NS", "TBD")  # as the fixture schedule's reader
+CALLED_OFF = ("PST", "CANC", "ABD", "AWD", "WO")  # not a match the team played
 COMPETITION_PHASE = ("domestic leagues: regular season only; continental cups: league/group stage and "
                      "knockouts, excluding preliminary, qualifying and pre-group play-off rounds")
 
@@ -155,6 +157,62 @@ class ResearchRepository:
             self._season_year(year), f.status.in_(FINISHED), comparable_rounds(),
             or_(f.home_team_id.in_(ids), f.away_team_id.in_(ids)),
             select(FixturePlayerStats.id).where(FixturePlayerStats.fixture_id == f.id).exists()))
+
+    def match_events(self, session, fixture_ids):
+        """``{fixture id: its stored events in order}``, goals, cards and VAR decisions only (D174)."""
+        e, found = FixtureEvent, {}
+        q = select(e.fixture_id, e.event_type, e.detail, e.team_api_id, e.player_api_id, e.assist_api_id, e.elapsed,
+                   e.extra, e.comments)
+        q = q.where(e.fixture_id.in_(list(fixture_ids)), e.event_type.in_(("Goal", "Card", "Var")))
+        for row in session.execute(q.order_by(e.fixture_id, e.event_index)).mappings():
+            found.setdefault(row["fixture_id"], []).append(row)
+        without = set(fixture_ids) - set(found)  # a goalless match without a card still has its substitutions
+        for fixture_id in session.scalars(select(e.fixture_id).where(e.fixture_id.in_(list(without))).distinct()):
+            found[fixture_id] = [{"event_type": "none", "detail": None, "team_api_id": None, "player_api_id": None,
+                                  "assist_api_id": None, "elapsed": None, "extra": None, "comments": None}]
+        return found
+
+    def team_api_ids(self, session, team_ids):
+        return dict(session.execute(select(Team.id, Team.api_football_id).where(Team.id.in_(list(team_ids)))).all())
+
+    def side_stats(self, session, fixture_ids):
+        """``{(fixture id, team id): shots, saves and cards}`` where both sides have statistics, a missing count read
+        as 0 as on the team's page (D174)."""
+        t, found = FixtureTeamStats, {}
+        q = select(t.fixture_id, t.team_id, t.goalkeeper_saves, *[getattr(t, c) for c in TEAM_OBSERVATION_FIELDS])
+        for row in session.execute(q.where(t.fixture_id.in_(list(fixture_ids)))).mappings():
+            if any(row[c] is not None for c in TEAM_OBSERVATION_FIELDS):
+                found.setdefault(row["fixture_id"], {})[row["team_id"]] = {
+                    "shots": row["shots_total"] or 0, "saves": row["goalkeeper_saves"] or 0,
+                    "cards": (row["yellow_cards"] or 0) + (row["red_cards"] or 0)}
+        return {(fixture_id, team): values for fixture_id, sides in found.items() if len(sides) == 2
+                for team, values in sides.items()}
+
+    def keepers(self, session, fixture_ids):
+        """``{(fixture id, team id): how many goalkeepers played}`` (D174)."""
+        p = FixturePlayerStats
+        q = select(p.fixture_id, p.team_id, func.count()).where(p.fixture_id.in_(list(fixture_ids)), p.position == "G",
+                                                               p.minutes > 0)
+        return {(fixture_id, team): count for fixture_id, team, count in session.execute(
+            q.group_by(p.fixture_id, p.team_id))}
+
+    def matches_since(self, session, season_id, team_id, since):
+        """How many finished comparable-round matches the team has in the season from ``since`` on (D174)."""
+        f = Fixture
+        q = select(func.count()).select_from(f).join(Competition, Competition.id == f.competition_id)
+        return session.scalar(q.where(f.season_id == season_id, f.status.in_(FINISHED), comparable_rounds(),
+                                      or_(f.home_team_id == team_id, f.away_team_id == team_id),
+                                      f.kickoff_utc >= since))
+
+    def days_since_last_match(self, session, team_id, *, before, within):
+        """Calendar days (UTC) from the team's last match before ``before``, played or still to come, in any
+        competition and round; None when more than ``within`` (D174)."""
+        f = Fixture
+        last = session.scalar(select(func.max(f.kickoff_utc)).where(
+            or_(f.home_team_id == team_id, f.away_team_id == team_id), f.kickoff_utc < before,
+            f.kickoff_utc >= before - timedelta(days=within + 1), f.status.not_in(CALLED_OFF)))
+        days = (before.date() - last.date()).days if last else None
+        return days if days is not None and days <= within else None
 
     def players_in(self, session, fixture_ids, team_ids):
         """Players with minutes for one of these teams in these matches (D167). The teams are matched here, not in

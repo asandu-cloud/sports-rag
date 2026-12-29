@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 from .match_read_metrics import match_metrics
+from .research_events import rest
 from .research_profiles import _normalize_ref_name, iso, raw_referee_key
 
 SCHEMA_VERSION = "research-upcoming.v1"
@@ -138,8 +139,9 @@ class ResearchUpcomingService:
                 raise LookupError("Unknown team")
             rows = self.repo.upcoming(session, now=now, limit=limit, team_id=team_id)
             refs = self._refs(session, [row["referee"] for row in rows])
+            rests = [rest(self.repo, session, row) for row in rows]
         return {"schema_version": SCHEMA_VERSION, "subject": {"type": "team", "id": team_id, "name": subject["name"]},
-                "matches": [self._match(row, refs, now, team_id) for row in rows]}
+                "matches": [{**self._match(row, refs, now, team_id), "rest": days} for row, days in zip(rows, rests)]}
 
     def referee(self, referee_key: str, *, limit: int) -> dict:
         now = self.now()

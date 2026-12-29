@@ -22,8 +22,9 @@ from .. import fair_prices as fp
 from ..reference_price import audit_books
 from .match_read_metrics import match_metrics
 from ..research_stats import normalize_research_row
+from .research_events import log_events
 from .research_profiles import (add_known, iso, most_common_position, photo, raw_referee_key, referee_summary,
-                                referee_values, starter, team_summary)
+                                referee_values, starter, team_card_totals, team_summary)
 from .research_runs import PLAYER_RUNS, most_played_scope
 from .research_upcoming import Read, _figure, _time, kickoff_utc, match_entry, one_decimal, refs_for
 
@@ -91,8 +92,9 @@ def picks_of(read: Optional[Read]) -> List[Any]:
     return list(block.get("most_likely") or []) if isinstance(block, Mapping) else []
 
 
-def last_match(row: Mapping[str, Any]) -> dict:
-    """One of a team's last matches, from its side: ``ResearchRepository.team_recent``'s row."""
+def last_match(row: Mapping[str, Any], events=None) -> dict:
+    """One of a team's last matches, from its side: ``ResearchRepository.team_recent``'s row, with when its goals and
+    cards came (D174)."""
     row = normalize_research_row("team", row)
     return {"event_id": str(row["api_football_id"]), "date": iso(row["kickoff_utc"]),
             "competition": {"code": row["competition_code"], "name": row["competition_name"]},
@@ -104,7 +106,8 @@ def last_match(row: Mapping[str, Any]) -> dict:
             "cards_against": add_known(row.get("opponent_yellow_cards"), row.get("opponent_red_cards")),
             "corners_for": row.get("corners"), "corners_against": row.get("opponent_corners"),
             "goals_for": row["result_goals_for"], "goals_against": row["result_goals_against"],
-            "sot_for": row.get("shots_on"), "sot_against": row.get("opponent_shots_on")}
+            "sot_for": row.get("shots_on"), "sot_against": row.get("opponent_shots_on"),
+            "events": events}
 
 
 def likely_starters(squad_rows: Sequence[Mapping[str, Any]], limit: int = SHOOTERS) -> List[dict]:
@@ -306,9 +309,10 @@ class ResearchMatchService:
                 seasons[scope["season_id"]] = self.repo.team_rows(session, scope["season_id"])
             ranked = league_rank(seasons[scope["season_id"]], team_id)
             allowed = ranked and {"competition": {"code": scope["code"], "name": scope["name"]}, **ranked}
+        recent = self.repo.team_recent(session, team_id, before=before, limit=LAST_MATCHES)
+        events = log_events(self.repo, session, recent, team_card_totals)
         return {"team": {"id": team_id, **{k: row[f"{side}_{k}"] for k in ("name", "short_code", "logo_url")}},
-                "last_matches": [last_match(r) for r in self.repo.team_recent(session, team_id, before=before,
-                                                                              limit=LAST_MATCHES)],
+                "last_matches": [last_match(r, events[r["fixture_id"]]) for r in recent],
                 "booked": [{"player_id": r["player_id"], "name": r["name"], "yellow": int(r["yellow"]),
                             "red": int(r["red"]), "appearances": r["appearances"]}
                            for r in self.repo.booked(session, team_id, year=year, before=before, limit=BOOKED)],
