@@ -21,7 +21,7 @@ Approaches: the minutes inside the chart (picked by the owner), or in a block of
 
 ## Rules
 
-- Minutes exist from 1 July 2026 only. A match without them is left out of the halves and the minutes, never counted as 0,
+- Minutes exist from 4 August 2026 only (D174). A match without them is left out of the halves and the minutes, never counted as 0,
   and the switches hide when no match in the log has them.
 - Added time counts in 31–45 and 76–90. Extra time counts in the full match only.
 - An own goal belongs to the team it counted for. A player sent off for a second yellow is one red card.
@@ -53,9 +53,9 @@ Approaches: the minutes inside the chart (picked by the owner), or in a block of
 | Task | Status | Commits | Tests |
 |---|---|---|---|
 | 1. The team page | Done | 1cdb441, a1614ef | 36 JS files, 48 static Python |
-| 2. The player and goalkeeper page | Done | 2990ff0, this one | 36 JS files, 48 static Python |
-| 3. The referee page | In progress | | |
-| 4. Checked against D174 | Waiting | | |
+| 2. The player and goalkeeper page | Done | 2990ff0, a131861 | 36 JS files, 48 static Python |
+| 3. The referee page | Done | 1b4897b, this one | 36 JS files, 48 static Python |
+| 4. Checked against D174 | Waiting for D174 | | |
 
 ## Checks
 

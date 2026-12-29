@@ -1,10 +1,10 @@
 // The player page (Research Area redesign, owner 28 Dec): the next match, then one bet at a time on a chart whose line
 // the bettor drags. Everything here comes from finished matches; Spix has no odds for player bets. The functions that
 // count are pure and tested; mountPlayer draws them and answers the clicks.
-import {escape} from './insight.js?v=research-20261229c';
-import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229c';
-import {ADDED, LOOK, firstHalf, lead, minutes, timesOf} from './times.js?v=research-20261229c';
-import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229c';
+import {escape} from './insight.js?v=research-20261229d';
+import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229d';
+import {ADDED, LOOK, firstHalf, lead, minutes, timesOf} from './times.js?v=research-20261229d';
+import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229d';
 export {rungs};
 
 const cards = v => v.cards ?? (v.yellow_cards == null && v.red_cards == null ? null : (v.yellow_cards || 0) + (v.red_cards || 0));

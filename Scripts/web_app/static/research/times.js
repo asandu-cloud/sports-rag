@@ -1,8 +1,8 @@
 // When goals and cards came (D173, owner 29 Dec): a match's halves, and the chart by minute the team, player and referee
-// pages share. The minutes come with each match (`events`, D174) and start on 1 July 2026: a match without them is left
+// pages share. The minutes come with each match (`events`, D174) and start on 4 August 2026: a match without them is left
 // out, never counted as none. Added time counts with its half; extra time counts in the full match only.
-import {escape} from './insight.js?v=research-20261229c';
-import {segment, TALL} from './line.js?v=research-20261229c';
+import {escape} from './insight.js?v=research-20261229d';
+import {segment, TALL} from './line.js?v=research-20261229d';
 
 const BANDS = ['1–15', '16–30', '31–45', '46–60', '61–75', '76–90'];
 export const bandOf = minute => Math.max(0, Math.min(5, Math.floor((minute - 1) / 15)));

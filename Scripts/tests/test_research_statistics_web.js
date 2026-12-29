@@ -119,5 +119,22 @@ const without = profiles => profiles.map(p => ({...p, match_log: p.match_log.map
   const keeper = p.mergeLogs(fx.keeper);
   assert.equal(p.betsFor('G')[0], 'saves'); assert.ok(p.inView(keeper, 'saves').length === 10); assert.match(text(p.matchLine(keeper.at(-1), true)), /\d+ Minutes|Minutes \d+ Saves \d+/);
   assert.ok(!p.playerFacts(fx.keeper).some(f => /shots/.test(f)));
+
+  // ----- The referee page: this season has minutes, last season has none. -----
+  const refs = r.mergeReferee(fx.referee), rv = more => ({...r.freshRefView(), ...more}), rd = {log: refs, next: null}, dated = refs.filter(m => m.times?.cards);
+  assert.ok(dated.length >= 10 && dated.length < refs.filter(m => m.season.year === 2026).length + 1);
+  const [h1, h2] = ['1', '2'].map(half => r.refHalves(refs, rv({half}))); assert.equal(h1.length, dated.length);
+  h1.forEach((m, i) => { for (const key of ['cards', 'yellows', 'reds', 'home_cards', 'away_cards']) assert.equal(m.values[key] + h2[i].values[key], m.whole.values[key], `${m.date} ${key}`); });
+  assert.equal(r.refLine(refs, rv({half: '1'})).key, 'cards1'); assert.equal(r.refLine(refs, rv({look: 'minutes'})).step, null); assert.equal(r.refLine(refs, rv()).step, 4);
+  const part = text(r.refereePage(rd, rv({half: '1'}))), over = h1.slice(-10).filter(m => m.values.cards >= 2).length, end = h1.at(-1).whole.values;
+  assert.match(part, new RegExp(`${over} of 10 matches with over 1\\.5 cards in the first half`)); assert.match(part, new RegExp(` ${end.home_cards} ${end.home_fouls} .* ${end.away_cards} ${end.away_fouls} `), 'the tapped match shows all its cards');
+  assert.match(r.refPrice({log: refs, next: {}, match: fx.match}, rv({half: '2'})).none, /no chance for this bet/);
+  const mins = r.refereePage(rd, rv({look: 'minutes', period: '20'})), shownCards = dated.flatMap(m => m.times.cards);
+  assert.match(text(mins), new RegExp(`${shownCards.filter(w.firstHalf).length} of ${shownCards.length} cards came before half-time The first card had come by minute \\d+ in half`));
+  assert.match(text(r.refereePage(rd, rv({bet: 'home', look: 'minutes'}))), /matches with a card for the home team in minutes/);
+  assert.doesNotMatch(r.refereePage(rd, rv({bet: 'fouls', half: '1', look: 'minutes'})), /By minute|1st half/);
+  const lastSeason = {log: r.mergeReferee([fx.referee[0]]), next: null}; assert.doesNotMatch(r.refereePage(lastSeason, rv({half: '1', look: 'minutes'})), /By minute|1st half/);
+  const rf = r.refFacts(refs).map(text); assert.match(rf[0], /^A card for every \d+\.\d fouls$/); assert.match(rf[1], new RegExp(`^Gave a penalty in \\d+ of ${refs.filter(m => m.times).length} matches$`));
+  assert.equal(r.refFacts(lastSeason.log).length, 1); assert.deepEqual(r.refFacts([]), []);
   console.log('test_research_statistics_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });

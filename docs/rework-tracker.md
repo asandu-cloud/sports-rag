@@ -6651,7 +6651,9 @@ Task 2, the player and goalkeeper page: facts under the name (starts out of the 
 share of the team's shots at 10% or more) in place of the two old chips; goals, assists and bookings by minute, penalties
 marked P; Passes as a new bet, ten at a time; goalkeepers open on Saves. A match whose minutes disagree with the player's
 own numbers (Bruno Fernandes has one such assist) is left out of the minutes. Dragging checked in a real browser.
-Research files `research-20261229c`.
+Task 3, the referee page: fouls per card and penalties given under the name; cards, and each side's cards, by half and by
+minute. Last season has no minutes, so those views say "Matches since August 2026 only". Research files
+`research-20261229d`.
 
 ### D170
 
