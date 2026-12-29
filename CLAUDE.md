@@ -68,6 +68,10 @@ in the tracker before touching an older piece of work.
     then is kept 10 minutes.
   - D168 team and referee pages with their data D169, and D170 (Matchday fills rows, the main tabs no longer move):
     **released together 29 Dec 12:46 EET** (owner). Display and read-only data only: no pick, schema or `.env` change.
+  - D171 mixed parlays (owner approved the design 29 Dec, merged at 3f648eb, docs only): doubles and trebles across
+    matches, one strict-referee Over cards bet plus goals, result or handicap bets. The build runs hidden first, with
+    no switch or `.env` change until a release. Open beside it: stored card totals count staff and unused substitutes
+    (125 of 1,308 matches); the owner decides the fix.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
