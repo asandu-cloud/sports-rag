@@ -6690,6 +6690,23 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D178
+
+**D178 — The parlays tab's two weeks (30 Dec; owner's decisions through the frontend and the orchestrator; backend, for the
+frontend's D175).** `GET /api/parlays/recent` (`parlays-recent.v1`): today and the 14 days before it, oldest first, each a
+`parlays.v1` answer plus `replayed`. No rule, live record, switch or `.env` change.
+- **The record on the page starts on 16 December (owner).** 16 to 29 December are not live: the released rules run afterwards on
+  the odds archived by 11:30 each day, with each referee assumed named by then. They sit in
+  `services/mixed_parlays_replayed.json` with parlay ids below zero. They never enter `mixed_parlays.sqlite3`, its eight-week
+  report, the wins reel or the scorecard, and `/api/parlays` (`date`, `event_id`, `previous`, `next`) does not know them.
+- **No label on those days (owner, 30 Dec):** there are no real users yet, and the window drops them before members arrive.
+  Backend and frontend had both advised starting on 30 December: the rules were chosen, and the card weights fitted, on matches
+  up to 28 December, so these days look better than new ones will. The page leaves them out of its win count (`replayed`).
+  **The last replayed day leaves the page on 13 January 2027** (tested); opening to members before then would show them.
+- Each bet, here and in `/api/parlays`, now also has `chance`, `score` and `cards` (null until stored, or after extra time).
+- 29 December was missed live (the release came after 14:00), so its replay stands in; its results are added once stored.
+- 10 tests; suite 4,188 passed, 5 skipped; golden unchanged.
+
 ### D177
 
 **D177 — Every archived price for the Prices tab (29 Dec; owner approved the mockup; backend, for the frontend's D176).** Spec

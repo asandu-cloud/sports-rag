@@ -1,5 +1,5 @@
-"""``GET /api/parlays`` (tracker D171): the day's mixed parlays for the parlays tab and the match cards. Public, like
-the match cards' other picks.
+"""``GET /api/parlays`` (tracker D171): the day's mixed parlays for the parlays tab and the match cards, and
+``/api/parlays/recent`` (D178), the tab's two weeks. Public, like the match cards' other picks.
 
 Reads the parlays' own file and the odds archive read-only, and the matches' names in one short query inside
 ``read_gate()``. While the refresh writes, the names already known still serve; 503 when there are none.
@@ -57,28 +57,43 @@ def _facts(ids: List[int]) -> Dict[int, Dict[str, Any]]:
     return dict(found)
 
 
-@router.get("")
-def parlays(date: Optional[str] = None,
-            event_id: Annotated[Optional[str], Query(pattern=r"^\d{1,12}$")] = None) -> Dict[str, Any]:
-    """A day's mixed parlays (``parlays.v1``, Romanian day, today by default), or those one match is in."""
-    from data_platform.services.mixed_parlays_view import answer
+def _answer(key: Tuple, work_out) -> Dict[str, Any]:
+    """``work_out(now)``, kept for a minute."""
     from data_platform.services.refresh_coordination import RefreshBusy
 
-    if date is not None:
-        try:
-            date = Date.fromisoformat(date).isoformat()
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Use a date like 2026-12-30.")
-    now, key = _now(), (date, event_id)
+    now = _now()
     with _LOCK:
         kept = _CACHE.get(key)
     if kept and timedelta(0) <= now - kept[0] < TTL:
         return kept[1]
     try:
-        body = answer(PATH, now=now, archive=ARCHIVE, facts=_facts, day=date, event_id=event_id)
+        body = work_out(now)
     except RefreshBusy:
         raise HTTPException(status_code=503, detail=BUSY, headers={"Retry-After": "600"})
     with _LOCK:
         _CACHE[key] = (now, body)
         _trim(_CACHE)
     return body
+
+
+@router.get("")
+def parlays(date: Optional[str] = None,
+            event_id: Annotated[Optional[str], Query(pattern=r"^\d{1,12}$")] = None) -> Dict[str, Any]:
+    """A day's mixed parlays (``parlays.v1``, Romanian day, today by default), or those one match is in."""
+    from data_platform.services.mixed_parlays_view import answer
+
+    if date is not None:
+        try:
+            date = Date.fromisoformat(date).isoformat()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Use a date like 2026-12-30.")
+    return _answer((date, event_id), lambda now: answer(PATH, now=now, archive=ARCHIVE, facts=_facts, day=date,
+                                                        event_id=event_id))
+
+
+@router.get("/recent")
+def recent() -> Dict[str, Any]:
+    """Today's parlays and the 14 days' before it (``parlays-recent.v1``, D178)."""
+    from data_platform.services import mixed_parlays_view
+
+    return _answer(("recent",), lambda now: mixed_parlays_view.recent(PATH, now=now, archive=ARCHIVE, facts=_facts))

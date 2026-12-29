@@ -2,6 +2,10 @@
 
 Compiled from the record (``mixed_parlays_store``): the picks and their reasons as published, each match's names and
 kickoff as they stand now, and the typical odds as last archived. A day without parlays says why. No bookmaker is named.
+
+``recent`` is the parlays tab's two weeks (D178). Its days from 16 to 29 December 2026 come before the live record: the
+same rules run afterwards on the odds archived by 11:30 each day (owner, 30 Dec). They sit in their own file, are marked
+``replayed``, never enter the record or its report, and leave with the window: the last is gone on 13 January.
 """
 from __future__ import annotations
 
@@ -21,6 +25,9 @@ SCHEMA_VERSION = "parlays.v1"
 CARDS_COUNT = {"yellow": 1, "red": 2, "most": 3}
 CORE = {1: "moneyline", 5: "goals", 4: "spreads"}  # the bets the new markets' catalogue leaves to the first five
 MINIMUM = {kind: minimum for kind, _, minimum, _ in rules.KINDS}
+RECENT_VERSION, RECENT_DAYS = "parlays-recent.v1", 14  # before today
+REPLAYED = ("2026-12-16", "2026-12-29")  # first and last; nothing before the first is ever shown
+REPLAY_FILE = Path(__file__).with_name("mixed_parlays_replayed.json")
 Facts = Callable[[List[int]], Mapping[int, Mapping[str, Any]]]
 
 
@@ -50,21 +57,28 @@ def readable(reason: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def match_facts(session, fixture_ids: Iterable[int]) -> Dict[int, Dict[str, Any]]:
-    """Names, badges, league and kickoff by API-Football id, in one query. The caller holds the gate."""
+    """Names, badges, league and kickoff by API-Football id, and a finished match's score and cards as the bets settle
+    on them, None until stored. The caller holds the gate."""
     from sqlalchemy import select
     from sqlalchemy.orm import aliased
 
     from ..models import Competition, Fixture, Team
+    from .market_results import FINAL, stored_half_time_and_cards
 
     home, away = aliased(Team), aliased(Team)
+    pair = lambda values: dict(zip(("home", "away"), values)) if values and None not in values else None  # noqa: E731
     rows = session.execute(
         select(Fixture.api_football_id, Fixture.kickoff_utc, Competition.code, home.name, away.name, home.logo_url,
-               away.logo_url)
+               away.logo_url, Fixture.id, Fixture.status, Fixture.home_goals, Fixture.away_goals)
         .join(Competition, Competition.id == Fixture.competition_id).join(home, home.id == Fixture.home_team_id)
-        .join(away, away.id == Fixture.away_team_id).where(Fixture.api_football_id.in_(list(fixture_ids))))
+        .join(away, away.id == Fixture.away_team_id).where(Fixture.api_football_id.in_(list(fixture_ids)))).all()
+    ended = stored_half_time_and_cards(session, [row.id for row in rows if row.status in FINAL])
     return {number: {"kickoff": _utc(kickoff), "league": league, "home": home_name, "away": away_name,
-                     "home_logo": home_logo, "away_logo": away_logo}
-            for number, kickoff, league, home_name, away_name, home_logo, away_logo in rows}
+                     "home_logo": home_logo, "away_logo": away_logo,
+                     "score": pair((home_goals, away_goals)) if fixture_id in ended else None,
+                     "cards": pair((ended.get(fixture_id) or {}).get("cards"))}
+            for (number, kickoff, league, home_name, away_name, home_logo, away_logo, fixture_id, _, home_goals,
+                 away_goals) in rows}
 
 
 def _day_status(recorded: Optional[str], day: str, now: datetime) -> str:
@@ -119,7 +133,7 @@ def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optio
                              (asked, rules.VERSION)).fetchall()
         bets = [dict(bet) for bet in db.execute(
             "SELECT l.parlay_id, l.fixture_id, l.bet_id, l.selection, l.line, l.typical, b.kickoff_utc, b.reason_json, "
-            "b.odds_seen_at, b.result FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id JOIN bets b "
+            "b.odds_seen_at, b.result, b.chance FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id JOIN bets b "
             "ON b.day = p.day AND b.version = p.version AND b.fixture_id = l.fixture_id AND b.bet_id = l.bet_id "
             "WHERE p.day = ? AND p.version = ? ORDER BY l.parlay_id, l.position", (asked, rules.VERSION))]
     body.update(date=asked, day_status=_day_status(row["status"] if row else None, asked, now), **beside,
@@ -151,7 +165,8 @@ def _parlay(parlay, every_bet, matches, archive: Path, published: datetime, now:
             "home": match.get("home"), "away": match.get("away"), "home_logo": match.get("home_logo"),
             "away_logo": match.get("away_logo"), **names,
             "label": label(names, match.get("home") or "Home", match.get("away") or "Away"),
-            "typical_odds": round(bet["typical"], 2), "result": result,
+            "chance": round(bet["chance"], 4), "typical_odds": round(bet["typical"], 2), "result": result,
+            "score": match.get("score"), "cards": match.get("cards"),
             "also_in": sorted({other["parlay_id"] for other in every_bet if other["fixture_id"] == bet["fixture_id"]
                                and other["bet_id"] == bet["bet_id"]} - {parlay["id"]}),
             "reason": readable(json.loads(bet["reason_json"]))})
@@ -166,3 +181,41 @@ def _parlay(parlay, every_bet, matches, archive: Path, published: datetime, now:
             "typical_now": None if odds is None else round(odds, 2), "odds_seen_at": seen, "good_at": parlay["good_at"],
             "chance": round(parlay["chance"], 4),
             "settled_odds": None if parlay["settled_odds"] is None else round(parlay["settled_odds"], 2), "bets": items}
+
+
+# The last two weeks (D178) -----------------------------------------------------------------------------------------
+
+def replayed_days() -> List[Dict[str, Any]]:
+    return json.loads(REPLAY_FILE.read_text())
+
+
+def _picked_matches(path: Path, first: str, last: str) -> List[int]:
+    if not Path(path).exists():
+        return []
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'parlays'").fetchone():
+            return []
+        return [number for (number,) in db.execute(
+            "SELECT DISTINCT l.fixture_id FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id "
+            "WHERE p.version = ? AND p.day BETWEEN ? AND ? ORDER BY 1", (rules.VERSION, first, last))]
+
+
+def recent(path: Path, *, now: datetime, archive: Path, facts: Facts,
+           replayed: Callable[[], List[Dict[str, Any]]] = replayed_days) -> Dict[str, Any]:
+    """Today and the ``RECENT_DAYS`` days before it, oldest first: each day's ``parlays.v1`` answer with ``replayed``.
+    The matches are read once, and the replay only while the window holds one of its days. ``previous`` and ``next``
+    know the live record alone, as everywhere."""
+    today = now.astimezone(rules.ZONE).date()
+    days = [day for n in range(RECENT_DAYS, -1, -1) if (day := (today - timedelta(days=n)).isoformat()) >= REPLAYED[0]]
+    live = [day for day in days if day > REPLAYED[1]]
+    before = {day["date"]: day for day in replayed()} if len(live) < len(days) else {}
+    ids = _picked_matches(path, live[0], live[-1]) if live else []
+    known = facts(ids) if ids else {}
+    found = []
+    for day in days:
+        if day in live:
+            found.append({**answer(path, now=now, archive=archive, day=day,
+                                   facts=lambda asked: {i: known[i] for i in asked if i in known}), "replayed": False})
+        elif day in before:
+            found.append({**before[day], "previous": None, "next": None, "replayed": True})
+    return {"schema_version": RECENT_VERSION, "today": today.isoformat(), "days": found}
