@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 9792599, tag `prod-2026-12-29-1535` (29 Dec 17:35 EET; D171 `/api/parlays`, the referee's name,
-  the parlays record's nightly copy). Way back: d6ea3de, tag `prod-2026-12-29-1451`.
+- **Latest release:** 7d009da, tag `prod-2026-12-29-1541` (29 Dec 17:40 EET; D173–D174 sixteen more Research
+  statistics). Way back: 9792599, tag `prod-2026-12-29-1535`.
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -79,8 +79,8 @@ in the tracker before touching an older piece of work.
     The frontend waits for the owner's instructions before building it (the tab is D175). `GET /api/parlays` and the
     record's nightly copy (inside the 04:30 job, newest seven kept) were released 29 Dec 17:35 EET. Results settle the
     next morning (owner: fine).
-  - D173 sixteen more Research statistics (owner approved the renders 29 Dec) and their data D174: merged at 2129268,
-    release waiting for the owner. Display and read-only data only.
+  - D173 sixteen more Research statistics (owner approved the renders 29 Dec) and their data D174: **released 29 Dec 17:40 EET**
+    (owner). Display and read-only data only.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
