@@ -6722,7 +6722,7 @@ frontend's D175).** `GET /api/parlays/recent` (`parlays-recent.v1`): today and t
 - **Results as the matches end (30 Dec; owner: "go ahead").** A parlay's bets are graded from the live poller's last answer once
   their match is over, by the record's own grader, when the page is read; the parlay follows when all its matches have ended.
   It is `provisional` and nothing is stored: the morning's record has the last word. As in the Fixtures tab, the feed does not
-  say whether a booked substitute played, so a card result can change once. Tried on 29 December's six matches. 6 tests; suite
+  say whether a booked substitute played, so a card result can change once. Tried on 29 December's four matches. 6 tests; suite
   4,194 passed, 5 skipped. The daily run, the rules and the record are unchanged. Reverses "results the next morning" (29 Dec).
 - Each bet, here and in `/api/parlays`, now also has `chance`, `score` and `cards` (null until stored, or after extra time).
 - 29 December was missed live (the release came after 14:00), so its replay stands in; its results are added once stored.
