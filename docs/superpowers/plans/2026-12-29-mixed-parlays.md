@@ -60,9 +60,9 @@ The names start with `mixed_parlays`: `services/parlays.py` is the older parlay 
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The rules | Done | 022574e, this commit | 24 |
-| 2. The final exam | In progress | | |
-| 3. The replay | To do | | |
+| 1. The rules | Done | 022574e, 2b094dd | 24 |
+| 2. The final exam | Done: passed | 1b57af1, this commit | 4 |
+| 3. The replay | In progress | | |
 | 4. The store and the daily run | To do | | |
 | 5. Later odds, grading and the jobs | To do | | |
 | 6. The report | To do | | |

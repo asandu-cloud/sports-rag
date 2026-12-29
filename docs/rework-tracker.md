@@ -6704,6 +6704,11 @@ morning odds; seasons 2023–2025 untouched):
   player statistics.
 - **Build, task 1 done (29 Dec).** The rules, `services/mixed_parlays.py` (24 tests): strictness and runs from past matches,
   the card and other bets, the parlays and their "Good at". Pure and called by nothing yet.
+- **Task 2 done (29 Dec): the exam passed.** Seasons 2023–2025, never used before, opened once by
+  `ops/mixed_parlays_exam.py` after its code was committed (1b57af1): the goals run's effect on log goals beyond the average
+  odds is **−0.0644 [−0.1033, −0.0254]** on 21,422 sides (2012–2022 again with the production rules: −0.0590 [−0.0799,
+  −0.0381]). The bar was a range wholly below zero. The seasons are now used for this question; the command refuses a
+  second run. The card rule has no such exam: there are no older card odds.
 
 ### D168
 
