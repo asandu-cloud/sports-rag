@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** d6ea3de, tag `prod-2026-12-29-1451` (29 Dec 16:51 EET; D171 parlays recorded daily, nothing
-  shown). Way back: 5298371, tag `prod-2026-12-29-1338` (D172 card count).
+- **Latest release:** 9792599, tag `prod-2026-12-29-1535` (29 Dec 17:35 EET; D171 `/api/parlays`, the referee's name,
+  the parlays record's nightly copy). Way back: d6ea3de, tag `prod-2026-12-29-1451`.
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -76,8 +76,11 @@ in the tracker before touching an older piece of work.
     `Index/price_table.sqlite3.pre-d172` on the server, and tag `prod-2026-12-29-1046`.
   - D171 parlays: the daily pick and record (`Index/mixed_parlays.sqlite3`) merged at ef7bab9, released with the
     owner's OK 29 Dec. Owner, 29 Dec: no hidden trial; members see the tab once it is built, with no trial wording.
-    The frontend waits for the owner's instructions before building it. Still to come: `GET /api/parlays` and the file
-    in the nightly backup.
+    The frontend waits for the owner's instructions before building it (the tab is D175). `GET /api/parlays` and the
+    record's nightly copy (inside the 04:30 job, newest seven kept) were released 29 Dec 17:35 EET. Results settle the
+    next morning (owner: fine).
+  - D173 sixteen more Research statistics (owner approved the renders 29 Dec) and their data D174: merged at 2129268,
+    release waiting for the owner. Display and read-only data only.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
@@ -85,7 +88,7 @@ in the tracker before touching an older piece of work.
 - **Next dates.** API-Football: renew before about 2 Jan 2027, or the daily refresh fails on the free plan (as on
   30 Oct and 1 Dec). OpenAI shuts down `gpt-4o-mini` on 14 Jan 2027 (fallback model for Whale chat and the Discord
   commands). The Monday scorecard reports each week.
-- **Cache tags.** Cache tags are `matchday-20261229a` (style.css, app.js; D170), `picks-20261227a` (fixtures-tab.js; D163), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261229a` (the research files; D168), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
+- **Cache tags.** Cache tags are `matchday-20261229a` (style.css, app.js; D170), `picks-20261227a` (fixtures-tab.js; D163), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js, fixtures-tab.css; D145), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261229e` (the research files; D173), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
 - **Update this block** in the same commit as the tracker whenever a stage goes live or the current project
   changes. Keep it short: move finished detail to `docs/status-history.md`.
 
