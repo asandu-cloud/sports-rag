@@ -6741,6 +6741,17 @@ morning odds; seasons 2023–2025 untouched):
 - **Ready to release (needs the owner's OK).** Suite 4,135 passed, 5 skipped; golden unchanged; the replay still gives all 172
   parlays. No migration, switch, `.env` line or new server unit. Way back: revert the merge and release; nothing else reads
   the file. After the release, check the first `days` row past 11:00.
+- **Changed by the owner (29 Dec, through the orchestrator): no hidden trial, no eight-week wait.** The recording was released
+  at d6ea3de on 29 Dec; its first full day is 30 Dec. Members see the tab (D175) as soon as the frontend has built it, without
+  trial wording. The bars stay as a check the owner gets after eight weeks and 200 card bets. Design and plan updated.
+- **Task 7 (29 Dec): the nightly copy.** The 04:30 job first copies `Index/mixed_parlays.sqlite3` to `Index/backups/`, checked,
+  the newest seven kept, also on nights the big copy stands down. 4 tests. No root or `/etc` step.
+- **Task 8 (29 Dec): `GET /api/parlays` (`parlays.v1`)**, `services/mixed_parlays_view.py` and `routers/parlays.py`: a day's
+  parlays, or those one match is in, with names, reasons, the odds as last seen and the results. Public, like the match cards'
+  picks; no switch. 13 tests, and tried end to end on the Mac's 7 Dec copy (sample
+  `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.json`). The reasons had stored the referee's key instead of the
+  name; fixed, and rows from before the fix read "A Karaoglan". Results arrive with the next morning's refresh, not at full
+  time. Suite 4,152 passed, 5 skipped; golden unchanged; replay unchanged.
 
 ### D168
 

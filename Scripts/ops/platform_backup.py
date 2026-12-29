@@ -11,6 +11,10 @@ refresh holds the gate (the timer tries again the next night), and refuses with 
 copy would leave less free than the larger of 15 GB and the database size plus 2 GB (room to unpack a copy for a
 restore), when either check fails, or when zstd is missing. Restore with ``zstd -d``. The Mac fetches the newest copy
 with ``Scripts.ops.dev_copy``.
+
+First it copies the mixed parlays' record, ``Index/mixed_parlays.sqlite3`` (D171), to
+``Index/backups/mixed_parlays-YYYY-MM-DD.sqlite3``: small, plain, checked the same way, the newest seven kept. What was
+picked each day cannot be worked out again. It needs no gate, so it runs even when the big copy stands down.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 from typing import Callable
@@ -29,8 +34,9 @@ from typing import Callable
 from Scripts.ops.odds_archive import ROOT
 
 SOURCE = ROOT / "Index" / "platform.db"
+RECORD = ROOT / "Index" / "mixed_parlays.sqlite3"
 FOLDER = ROOT / "Index" / "backups"
-KEEP = 2
+KEEP, KEEP_RECORDS = 2, 7
 GB = 1024 ** 3
 MIN_FREE = 15 * GB
 RESTORE_ROOM = 2 * GB
@@ -121,17 +127,43 @@ def backup(source: Path, folder: Path, *, today: date, gate, free_bytes: Callabl
             "packed_gb": round(target.stat().st_size / GB, 2), "kept": [path.name for path in _copies(folder)]}
 
 
+def backup_record(source: Path, folder: Path, *, today: date, alert: Callable[[str], object]) -> dict:
+    """The mixed parlays' record, copied whole and checked before it takes its name."""
+    if not source.exists():
+        return {"status": "none"}
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{source.stem}-{today.isoformat()}{source.suffix}"
+    partial = folder / f"{target.name}.partial"
+    try:
+        _private_file(partial).close()
+        with closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True, timeout=5)) as src, \
+                closing(sqlite3.connect(partial)) as dst:
+            src.backup(dst)
+        if quick_check(partial) != "ok":
+            raise sqlite3.DatabaseError("quick_check")
+    except sqlite3.Error as exc:
+        partial.unlink(missing_ok=True)
+        alert(f"Spix nightly copy of the parlays record failed ({type(exc).__name__}). The previous copy is kept.")
+        return {"status": "failed"}
+    os.replace(partial, target)
+    copies = sorted(folder.glob(f"{source.stem}-????-??-??{source.suffix}"))
+    for old in copies[:-KEEP_RECORDS]:
+        old.unlink()
+    return {"status": "ok", "kept": len(copies[-KEEP_RECORDS:])}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--folder", type=Path, default=FOLDER)
     args = parser.parse_args(argv)
     from Scripts.data_platform.services import ops_alerts
     from Scripts.data_platform.services.refresh_coordination import data_access
+    record = backup_record(RECORD, args.folder, today=date.today(), alert=ops_alerts.notify)
     result = backup(SOURCE, args.folder, today=date.today(), gate=data_access,
                     free_bytes=lambda path: shutil.disk_usage(path).free, alert=ops_alerts.notify,
                     zstd=find_zstd())
-    print(json.dumps(result), flush=True)
-    return 0 if result["status"] in ("ok", "refresh_running") else 1
+    print(json.dumps({**result, "record": record}), flush=True)
+    return 0 if result["status"] in ("ok", "refresh_running") and record["status"] != "failed" else 1
 
 
 if __name__ == "__main__":

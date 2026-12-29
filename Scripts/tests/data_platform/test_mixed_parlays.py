@@ -210,8 +210,9 @@ def test_no_bets_gives_no_parlays():
 
 def test_reasons_carry_the_numbers_behind_them():
     form = {**CALM, "strictness": 0.40, "referee_average": 5.3, "referee_matches": 31, "league_cards": 4.1}
-    assert rules.card_bet(FX, cards(1.80), form).reason == {
-        "kind": "strict_referee", "referee": "ref", "average": 5.3, "league_average": 4.1, "matches": 31}
+    named = Fixture(1, KICKOFF, 39, 1, 2, "m-oliver-1a2b", "Michael Oliver")
+    assert rules.card_bet(named, cards(1.80), form).reason == {
+        "kind": "strict_referee", "referee": "Michael Oliver", "referee_key": "m-oliver-1a2b", "average": 5.3, "league_average": 4.1, "matches": 31}
     teams = {"home": {"scored": 2.5, "conceded": 1.0, "matches": 15, "scored_run": 2.0, "conceded_run": 0.1},
              "away": {"scored": 1.0, "conceded": 1.8, "matches": 14, "scored_run": 0.0, "conceded_run": 0.5}}
     team_goals = market(16, {"Over": 1.90, "Under": 1.88}, 1.5, {"Over": 1.98, "Under": 1.96})

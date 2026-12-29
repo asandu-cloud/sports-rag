@@ -68,7 +68,7 @@ Entry points
 
 ``mixed-parlays-day [--out PATH] [--dry-run]``
     Pick today's mixed parlays from the odds archived so far and record them once (``Index/mixed_parlays.sqlite3``,
-    D171). Shown nowhere. Runs by itself after the first ``sync-schedule`` past 11:00 Romanian time.
+    D171). Runs by itself after the first ``sync-schedule`` past 11:00 Romanian time.
 
 ``mixed-parlays-settle [--out PATH]``
     Grade the recorded mixed parlays and note their odds three hours on and at kickoff (D171), after the results.
@@ -1002,7 +1002,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, help="The price table's file; default Index/price_table.sqlite3")
     p.set_defaults(func=cmd_match_before_kickoff)
 
-    p = sub.add_parser("mixed-parlays-day", help="Pick and record today's mixed parlays once, shown nowhere (D171)")
+    p = sub.add_parser("mixed-parlays-day", help="Pick and record today's mixed parlays once (D171)")
     p.add_argument("--out", type=Path, help="The file to write; default Index/mixed_parlays.sqlite3")
     p.add_argument("--dry-run", action="store_true", help="Pick and count, write nothing")
     p.set_defaults(func=cmd_mixed_parlays_day)

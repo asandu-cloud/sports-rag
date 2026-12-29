@@ -1,0 +1,77 @@
+{
+ "schema_version": "parlays.v1",
+ "date": "2026-12-07",
+ "day_status": "published",
+ "published_at": "2026-12-07T09:05:00+00:00",
+ "cards_count": {
+  "yellow": 1,
+  "red": 2,
+  "most": 3
+ },
+ "previous": null,
+ "next": null,
+ "parlays": [
+  {
+   "id": 1,
+   "kind": "mixed_double",
+   "status": "open",
+   "typical_odds": 2.43,
+   "typical_now": 2.43,
+   "odds_seen_at": "2026-12-07T09:03:20.680647+00:00",
+   "good_at": 2.4,
+   "chance": 0.4257,
+   "settled_odds": null,
+   "bets": [
+    {
+     "event_id": "1584490",
+     "league": "SuperLig",
+     "kickoff": "2026-12-07T17:00:00+00:00",
+     "home": "Kasımpaşa",
+     "away": "Göztepe",
+     "home_logo": "https://media.api-sports.io/football/teams/1004.png",
+     "away_logo": "https://media.api-sports.io/football/teams/994.png",
+     "market": "cards",
+     "side": "over",
+     "line": 3.5,
+     "label": "Over 3.5 cards",
+     "typical_odds": 1.47,
+     "result": null,
+     "also_in": [],
+     "reason": {
+      "kind": "strict_referee",
+      "referee": "Atilla Karaoglan",
+      "referee_key": "a-karaoglan-d5361534",
+      "average": 5.54,
+      "league_average": 4.95,
+      "matches": 44
+     }
+    },
+    {
+     "event_id": "1570481",
+     "league": "LaLiga",
+     "kickoff": "2026-12-07T20:00:00+00:00",
+     "home": "Sevilla",
+     "away": "Malaga",
+     "home_logo": "https://media.api-sports.io/football/teams/536.png",
+     "away_logo": "https://media.api-sports.io/football/teams/535.png",
+     "market": "spreads",
+     "side": "away",
+     "line": 1.5,
+     "label": "Malaga +1.5",
+     "typical_odds": 1.65,
+     "result": null,
+     "also_in": [],
+     "reason": {
+      "kind": "scoring_run",
+      "team": "away",
+      "about": "conceded",
+      "scored": 0.86,
+      "conceded": 2.0,
+      "league_average": 1.45,
+      "matches": 14
+     }
+    }
+   ]
+  }
+ ]
+}

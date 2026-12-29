@@ -314,3 +314,40 @@ def test_the_runbook_uses_no_rsync_option_the_macs_rsync_lacks():
     commands = [line for line in lines if line.strip().startswith("rsync ")]
     assert len(commands) >= 7
     assert not [line for line in commands if "--info" in line or "--append-verify" in line]
+
+
+# The mixed parlays' record (D171): what was picked cannot be rebuilt, so it is copied every night too.
+def test_the_parlays_record_is_copied_checked_and_kept_a_week(tmp_path):
+    source, folder, alerts = database(tmp_path / "mixed_parlays.sqlite3"), tmp_path / "backups", []
+    for day in range(1, 10):
+        found = platform_backup.backup_record(source, folder, today=date(2027, 1, day), alert=alerts.append)
+    assert found == {"status": "ok", "kept": 7} and alerts == []
+    names = sorted(path.name for path in folder.iterdir())
+    assert names[0] == "mixed_parlays-2027-01-03.sqlite3" and names[-1] == "mixed_parlays-2027-01-09.sqlite3"
+    assert len(names) == 7 and count(folder / names[-1]) == 3
+    assert (folder / names[-1]).stat().st_mode & 0o777 == 0o600
+
+
+def test_no_parlays_record_yet_is_not_a_problem(tmp_path):
+    alerts = []
+    assert platform_backup.backup_record(tmp_path / "none.sqlite3", tmp_path / "b", today=date(2027, 1, 1),
+                                         alert=alerts.append) == {"status": "none"} and alerts == []
+
+
+def test_a_broken_parlays_record_alerts_and_keeps_the_older_copy(tmp_path):
+    source, folder, alerts = database(tmp_path / "mixed_parlays.sqlite3"), tmp_path / "backups", []
+    platform_backup.backup_record(source, folder, today=date(2027, 1, 1), alert=alerts.append)
+    source.write_bytes(b"not a database, but long enough to look at" * 40)
+    assert platform_backup.backup_record(source, folder, today=date(2027, 1, 2), alert=alerts.append)["status"] == "failed"
+    assert [path.name for path in folder.iterdir()] == ["mixed_parlays-2027-01-01.sqlite3"] and len(alerts) == 1
+
+
+def test_the_nightly_run_copies_the_record_even_when_the_big_copy_stands_down(tmp_path, monkeypatch, capsys):
+    from Scripts.data_platform.services import ops_alerts
+
+    record = database(tmp_path / "mixed_parlays.sqlite3")
+    monkeypatch.setattr(platform_backup, "RECORD", record)
+    monkeypatch.setattr(platform_backup, "backup", lambda *a, **k: {"status": "refresh_running"})
+    monkeypatch.setattr(ops_alerts, "notify", lambda text: pytest.fail(text))
+    assert platform_backup.main(["--folder", str(tmp_path / "b")]) == 0
+    assert '"record": {"status": "ok", "kept": 1}' in capsys.readouterr().out
