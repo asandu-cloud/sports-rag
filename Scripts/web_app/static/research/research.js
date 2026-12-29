@@ -1,13 +1,13 @@
-import {catalogues} from './data.js?v=research-20261229a';
-import {one, passes, hitCount, linesFor, defaultLine, statAnswer, headlineLead, upDown} from './insight.js?v=research-20261229a';
-import {railHTML} from './upcoming.js?v=research-20261229a';
-import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261229a';
-import {playedReport} from './played.js?v=research-20261229a';
-import {nextMatches, runsBlock} from './home.js?v=research-20261229a';
-import {nextMatch, seasonTable, seasonScopes, mergeLogs, mountPlayer, freshView} from './player.js?v=research-20261229a';
-import {mountPage} from './line.js?v=research-20261229a';
-import {mergeTeam, record, teamPage, teamLine, teamPrice, teamSeason, chosenNext, freshTeamView} from './team.js?v=research-20261229a';
-import {mergeReferee, refereePage, refLine, refPrice, refSeasons, cardsAMatch, freshRefView} from './referee.js?v=research-20261229a';
+import {catalogues} from './data.js?v=research-20261229b';
+import {one, passes, hitCount, linesFor, defaultLine, statAnswer, headlineLead, upDown} from './insight.js?v=research-20261229b';
+import {railHTML} from './upcoming.js?v=research-20261229b';
+import {MARKETS, SECTIONS, renderMatch, matchError, addLegDetail, opponentAllows} from './match.js?v=research-20261229b';
+import {playedReport} from './played.js?v=research-20261229b';
+import {nextMatches, runsBlock} from './home.js?v=research-20261229b';
+import {nextMatch, seasonTable, seasonScopes, mergeLogs, mountPlayer, freshView} from './player.js?v=research-20261229b';
+import {mountPage} from './line.js?v=research-20261229b';
+import {mergeTeam, record, teamPage, teamLine, teamPrice, teamSeason, chosenNext, freshTeamView, xgBlock} from './team.js?v=research-20261229b';
+import {mergeReferee, refereePage, refLine, refPrice, refSeasons, cardsAMatch, freshRefView} from './referee.js?v=research-20261229b';
 
 const API = '/api/research';
 // The site's loaders (loaders.js, D112), with the old line if the kit or its styles are missing.
@@ -393,13 +393,15 @@ function mountResearch(root, navigate, back = () => {}) {
       redraw();
     };
     const redraw = mountPage($('teamBets'), {view, onImages: wireImages, draw: () => teamPage(page, view), line: () => teamLine(page.log, view), actions: {
-      changed: (key, value) => { if (key === 'bet') rememberMarket(value); if (key === 'next') { draw(); loadMatch(page, value, draw); } },
+      changed: (key, value) => { if (key === 'bet') { view.band = null; rememberMarket(value); } if (key === 'next') { draw(); loadMatch(page, value, draw); } },
       leg: () => addLeg(teamPrice(page, view)?.leg),
       report: id => { const m = page.log.find(row => row.id === id); if (m) navigate(playedRoute('teams', state.id, m.scope, id, state.teamMarket)); }
     }});
     const season = () => {
       $('teamSeason').innerHTML = teamSeason(page.log, d.season.label, scopePicker(d));
       $('teamRecord').innerHTML = teamRecord(page.log);
+      const xg = xgBlock(page.log);
+      if (xg && $('teamXg')) { $('teamXg').innerHTML = xg.html; $('teamXgNote').textContent = `· ${xg.note}`; }
     };
     season();
     const rest = seasonProfiles(d).then(profiles => { if (stale() || profiles.length < 2) return; page.log = mergeTeam(profiles); draw(); season(); });
@@ -556,8 +558,8 @@ function mountResearch(root, navigate, back = () => {}) {
     return `<span class="chip">${t.won} won · ${t.drawn} drawn · ${t.lost} lost</span>${t.form.length ? `<span class="form" aria-label="Last ${t.form.length} results, oldest first: ${t.form.map(r => words[r]).join(', ')}">${t.form.map(r => `<b class="${r.toLowerCase()}">${r}</b>`).join('')}</span>` : ''}`;
   };
   function teamFolds(d) {
-    const fold = (title, note, html) => html ? `<details class="fold"><summary><span>${title} <small>· ${note}</small></span><span class="fold-go" aria-hidden="true">›</span></summary>${html}</details>` : '';
-    return `<div class="folds">${fold('Squad leaders', d.competition?.name || 'goals, shots, bookings', leadersCard(d))}${fold('Expected goals', `${d.competition?.name || ''}, by match`, lastTenCard(d))}</div>`;
+    const fold = (title, note, html, id = '') => html ? `<details class="fold"><summary><span>${title} <small${id ? ` id="${id}Note"` : ''}>· ${note}</small></span><span class="fold-go" aria-hidden="true">›</span></summary>${id ? `<div id="${id}"></div>` : ''}${html}</details>` : '';
+    return `<div class="folds">${fold('Squad leaders', d.competition?.name || 'goals, shots, bookings', leadersCard(d))}${fold('Goals and expected goals', `${d.competition?.name || ''}, by match`, lastTenCard(d), 'teamXg')}</div>`;
   }
 
   const seasonNow = () => { const now = new Date(); return now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1; };
@@ -951,8 +953,8 @@ class SpixResearch extends HTMLElement {
     kitAdopted = Boolean(kit);
     root.innerHTML = loading('roll', 'Loading the Research Area');
     this.ready = Promise.all([
-      fetch(new URL('./content.html?v=research-20261229a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
-      fetch(new URL('./research.css?v=research-20261229a', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
+      fetch(new URL('./content.html?v=research-20261229b', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research content unavailable'); return r.text(); }),
+      fetch(new URL('./research.css?v=research-20261229b', import.meta.url)).then(r => { if (!r.ok) throw new Error('Research styles unavailable'); return r.text(); })
     ]).then(([html, css]) => {
       root.innerHTML = `<style>${css}</style>${html}`;
       this.controller = mountResearch(root, route => this.dispatchEvent(new CustomEvent('research-navigate', {bubbles: true, composed: true, detail: {route}})),

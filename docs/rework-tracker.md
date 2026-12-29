@@ -6636,6 +6636,19 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+### D173
+
+**D173 — Research Area: sixteen more statistics, no new block (29 Dec; owner approved the renders: "LGTM lets go. start
+building"; frontend).** Spec and progress `docs/superpowers/specs/2026-12-29-research-statistics-design.md`; the data is
+D174's, and each part hides without it. The minutes sit inside the chart (owner), not in a block of their own.
+Task 1, the team page: goals and cards by half, with Spix's first-half and second-half chance and price for the match's
+goals; Clean sheet and Failed to score beside Both score; Win or draw and Win by 2+ beside Win, with their chances; the
+chart by minute, with who scored first and how those matches ended; the expected goals fold answers before it is opened
+(its chart by match stays inside); "Short rest" on the next match, only for a team with three days or fewer, because Spix
+does not store every cup. In a half, the tapped match and the second bet still speak of the whole match. Checked on
+Manchester United's real season (D174's fields filled by a local stand-in): desktop, phone, dark. Research files
+`research-20261229b`. Display only.
+
 ### D170
 
 **D170 — Matchday fills rows, and the main tabs stay still (29 Dec; owner approved the mockup: "Looks good. Lets push

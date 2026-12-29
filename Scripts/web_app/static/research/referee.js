@@ -1,11 +1,11 @@
 // The referee page (D168, owner 29 Dec): the next match with Spix's card lines, then one bet at a time on a chart made
 // of the cards shown, over this season and last. Pure functions returning HTML; line.js mounts them.
-import {escape} from './insight.js?v=research-20261229a';
-import {crest, opensDay} from './upcoming.js?v=research-20261229a';
-import {TALL, clamp, rungs, segment, DRAG_TIP} from './line.js?v=research-20261229a';
-import {nextBox} from './player.js?v=research-20261229a';
-import {addLegDetail} from './match.js?v=research-20261229a';
-import {barChart, code, dayOf, lineLimits, pct, plain, priceFor, priceRow} from './team.js?v=research-20261229a';
+import {escape} from './insight.js?v=research-20261229b';
+import {crest, opensDay} from './upcoming.js?v=research-20261229b';
+import {TALL, clamp, rungs, segment, DRAG_TIP} from './line.js?v=research-20261229b';
+import {nextBox} from './player.js?v=research-20261229b';
+import {addLegDetail} from './match.js?v=research-20261229b';
+import {barChart, code, dayOf, lineLimits, pct, plain, priceFor, priceRow} from './team.js?v=research-20261229b';
 
 export const REF_BETS = {
   cards: {label: 'Cards', key: 'cards', start: 4, say: 'cards'}, home: {label: 'Home team', key: 'home_cards', start: 2, say: 'cards for the home team'},

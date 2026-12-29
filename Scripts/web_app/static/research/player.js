@@ -1,9 +1,9 @@
 // The player page (Research Area redesign, owner 28 Dec): the next match, then one bet at a time on a chart whose line
 // the bettor drags. Everything here comes from finished matches; Spix has no odds for player bets. The functions that
 // count are pure and tested; mountPlayer draws them and answers the clicks.
-import {escape} from './insight.js?v=research-20261229a';
-import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229a';
-import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229a';
+import {escape} from './insight.js?v=research-20261229b';
+import {crest, whenText, opensDay} from './upcoming.js?v=research-20261229b';
+import {TALL, height, rungs, segment, lineMark, grabLine, keyStep, DRAG_TIP} from './line.js?v=research-20261229b';
 export {rungs};
 
 const cards = v => v.cards ?? (v.yellow_cards == null && v.red_cards == null ? null : (v.yellow_cards || 0) + (v.red_cards || 0));
@@ -61,8 +61,13 @@ const face = (src, name) => `<span class="pp-face" aria-hidden="true">${src ? `<
 const pct = x => `${Math.round(x * 100)}%`;
 
 // ----- The next match: Spix's picks when the read is out, otherwise what it expects or when it comes. -----
+// Three days' rest or fewer (D173). A longer rest is not shown: Spix does not store every cup.
+function shortRest(m) {
+  const tired = ['home', 'away'].filter(side => m.rest?.[side] != null && m.rest[side] <= 3).map(side => `${m[side].name} ${plural(m.rest[side], ['day', 'days'])}`);
+  return tired.length ? `<span class="pp-rest">Short rest: ${escape(tired.join(', '))}</span>` : '';
+}
 export function nextBox(m, right) {
-  return `<section class="pp-next" aria-label="Next match"><div class="pp-next-l"><p class="pp-when">Next match: ${escape(whenText(m.kickoff, ', '))}<span>${escape((m.competition?.name || '').replace(/^UEFA /, ''))}. ${m.referee?.name ? `Referee: ${escape(m.referee.name)}` : 'Referee not named yet'}</span></p>
+  return `<section class="pp-next" aria-label="Next match"><div class="pp-next-l"><p class="pp-when">Next match: ${escape(whenText(m.kickoff, ', '))}<span>${escape((m.competition?.name || '').replace(/^UEFA /, ''))}. ${m.referee?.name ? `Referee: ${escape(m.referee.name)}` : 'Referee not named yet'}</span>${shortRest(m)}</p>
     <div class="pp-teams">${[m.home, m.away].map(t => `<div class="cond">${crest(t)}<span>${escape(t.name)}</span></div>`).join('')}</div>
     <button type="button" class="pp-link" data-open-match="${escape(m.event_id)}">View match</button></div><div class="pp-next-r">${right}</div></section>`;
 }

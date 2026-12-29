@@ -98,6 +98,6 @@ const load = file => import(pathToFileURL(path.join(__dirname, '../web_app/stati
 
   const js = fs.readFileSync(path.join(__dirname, '../web_app/static/research/research.js'), 'utf8');
   assert.doesNotMatch(js, /rankCard|refereeFolds/, 'league ranks are gone from both pages (owner)');
-  assert.match(js, /fold\('Squad leaders'/); assert.match(js, /fold\('Expected goals'/);
+  assert.match(js, /fold\('Squad leaders'/); assert.match(js, /fold\('Goals and expected goals'/);
   console.log('test_research_team_page_web: ok');
 })().catch(error => { console.error(error); process.exit(1); });
