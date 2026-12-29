@@ -6702,6 +6702,45 @@ morning odds; seasons 2023–2025 untouched):
 - With the right count: referees t = 3.8 (Pinnacle t = 2.2), 368 card bets 63.3% won at 1.68, +6.3% [−0.8, +14.2];
   106 doubles 50.0% won, +12.2% [−8.3, +33.1]; 63 trebles 38.1% won, +24.5% [−16.6, +71.9]. The figures above used the
   player statistics.
+- **Build, task 1 done (29 Dec).** The rules, `services/mixed_parlays.py` (24 tests): strictness and runs from past matches,
+  the card and other bets, the parlays and their "Good at". Pure and called by nothing yet.
+- **Task 2 done (29 Dec): the exam passed.** Seasons 2023–2025, never used before, opened once by
+  `ops/mixed_parlays_exam.py` after its code was committed (1b57af1): the goals run's effect on log goals beyond the average
+  odds is **−0.0644 [−0.1033, −0.0254]** on 21,422 sides (2012–2022 again with the production rules: −0.0590 [−0.0799,
+  −0.0381]). The bar was a range wholly below zero. The seasons are now used for this question; the command refuses a
+  second run. The card rule has no such exam: there are no older card odds.
+- **Task 3 done (29 Dec): the replay matches.** `ops/mixed_parlays_replay.py` gives the production rules the test's stored
+  odds and statistics: **all 172 parlays are the same** (107 doubles, 65 trebles). Chances differ by at most 0.0002 (matches
+  that kick off together are read in another order). 255 of 255 other bets and 377 card bets are the same; the three
+  differences are one match moved from 7 to 8 Nov (one missing, one extra) and one whose own card statistics were never
+  stored, which the test needed and the rules do not.
+  The test was first run again with what the build settled: D172's card count, the Research Area's referee key, Romanian
+  days and averages from earlier days only. Its result then: 107 doubles, 53.3% won at 2.26, +18.1% [−2.0, +38.7]
+  (expected +5.5%); 65 trebles, 41.5% won at 3.32, +36.4% [−6.0, +84.1] (expected +6.2%); 378 card bets, 64.0% won,
+  +7.2% [+0.2, +14.1]. The expected returns are still the ones to plan on. The approved weights stay as they are.
+- **Task 4 done (29 Dec).** `services/mixed_parlays_store.py` and `mixed-parlays-day` (10 tests): one transaction a day in
+  `Index/mixed_parlays.sqlite3`, 11:00 to 14:00 Romanian time, "missed" after that. Odds archived more than 12 hours before
+  the run are not used (the archive runs every 3 hours, so older means it has stopped).
+- **Task 5 done (29 Dec).** The morning run follows `sync-schedule` once its lock is released and never changes that job's
+  answer. The daily refresh's `mixed_parlays_file` step (`mixed-parlays-settle`) grades the bets with the price table's
+  grader (D172's card count) and notes the typical odds three hours on and at the first kickoff. A match that went to extra
+  time leaves its parlay "ungraded": the platform holds no 90-minute score. 12 tests; suite 4,121 passed, 5 skipped; golden
+  unchanged.
+- **Task 6 done (29 Dec).** `python -m Scripts.ops.mixed_parlays_report` reads the hidden run against the design's bars (4
+  tests; suite 4,125 passed, 5 skipped). A dry run on the Mac's old copy (7 Dec) held the database's gate for 0.2 s and the
+  whole run took 0.6 s.
+- **Final review done (29 Dec, one fresh reviewer): nothing critical, seven faults fixed, each with a test that failed
+  first.** (1) A match moved to another Romanian day is void: before, a new date hid the postponement and the bet was graded
+  on the replayed match. (2) The later odds use only odds archived since publishing (up to four hours on, as a cycle takes a
+  little over three); a match not seen again is noted and left out of the bar, which could otherwise pass on the morning's own
+  odds. (3) No bar has a verdict before eight weeks and 200 card bets. Also: a price with no readable line no longer stops the
+  day; a half-made file no longer blocks the morning; a failed write is an error, not a finished day; a parlay with an
+  extra-time match is left out whether the rest won or lost. `stored_matches` now also gives the kickoff.
+- **Left open:** `Index/mixed_parlays.sqlite3` is not in the nightly backup, which covers `platform.db`. The record of what was
+  picked cannot be rebuilt if the server's disk is lost.
+- **Ready to release (needs the owner's OK).** Suite 4,135 passed, 5 skipped; golden unchanged; the replay still gives all 172
+  parlays. No migration, switch, `.env` line or new server unit. Way back: revert the merge and release; nothing else reads
+  the file. After the release, check the first `days` row past 11:00.
 
 ### D168
 
