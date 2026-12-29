@@ -47,7 +47,13 @@ assert.equal(env.plyOut('2026-07-01'), '11:00');
 // Each status of a parlay.
 const base = open.days.at(-1).parlays[0], foot = (more, legs = [], ask = false) => text(env.plyFull({ ...copy(base), ...more }, legs, ask));
 assert.match(foot({ status: 'odds_dropped', typical_now: 1.98 }), /Add to slip The odds have dropped to about 1\.98\. It was good at 2\.08 or higher\.$/); assert.match(foot({ status: 'odds_dropped', typical_now: null }), /Bookmakers no longer offer all of it/);
-assert.match(foot({ status: 'started' }), /Started at 20:00\. Results come the next morning\.$/); assert.doesNotMatch(foot({ status: 'started' }), /Add to slip/);
+assert.match(foot({ status: 'started' }), /Started at 20:00\. Each result comes soon after its match ends\.$/);
+// Results come match by match (backend, 30 Dec): the finished bets are marked while the parlay still runs, and a result
+// from the live feed says it is not final until the morning's record confirms it.
+const half = foot({ status: 'started', bets: base.bets.map((b, i) => (i ? b : { ...b, result: 'won', score: { home: 1, away: 0 }, cards: { home: 2, away: 3 } })) });
+assert.match(half, /Wrexham 1–0 Blackburn, 5 cards 1\.60 Won .* 1 of 2 bets in so far\. Each result comes soon after its match ends\.$/);
+assert.match(foot({ status: 'started', bets: base.bets.map((b, i) => (i ? b : { ...b, result: 'lost' })) }), /One bet has lost, so this parlay cannot win\.$/);
+assert.match(foot({ status: 'won', provisional: true }), /From the live feed, to be confirmed in the morning\.$/); assert.doesNotMatch(foot({ status: 'won', provisional: false }), /live feed/); assert.doesNotMatch(foot({ status: 'started', provisional: true }), /live feed/); assert.doesNotMatch(foot({ status: 'started' }), /Add to slip/);
 assert.match(foot({ status: 'void' }), /Void\. It had a 49% chance/); assert.match(foot({ status: 'ungraded' }), /Not settled\. A match went to extra time/); assert.match(foot({ status: 'won', settled_odds: 1.6 }), /about 1\.60/, 'a void bet lowers what it won at');
 const note = parlays => env.plyDayNote({ date: '2026-12-28', parlays }, '2026-12-29');
 assert.equal(note([{ status: 'started' }]), 'Results due'); assert.equal(env.plyDayNote({ date: '2026-12-29', parlays: [{ status: 'started' }] }, '2026-12-29'), 'Playing'); assert.equal(note([{ status: 'won' }, { status: 'void' }]), '1 of 2'); assert.equal(note([]), '–');
@@ -88,6 +94,11 @@ assert.equal(slip.addAll(legsOf(base)), false); assert.equal(slip.legs, before);
   let ok = false; global.fetch = async url => { assert.equal(url, '/api/parlays/recent'); return { ok, status: 503, json: async () => ({ ...open, today: '2026-12-29' }) }; };
   live._at = 0; await live._load(); assert.match(text(body.innerHTML), /West Ham/); live.data = undefined; await live._load(); assert.match(text(body.innerHTML), /Parlays could not load/);
   ok = true; live.data = undefined; await live._load(); assert.match(text(body.innerHTML), /West Ham/); clearTimeout(live._timer);
+
+  // While a parlay runs the page asks every minute, otherwise every five.
+  const waits = [], timer = global.setTimeout; global.setTimeout = (fn, ms) => { waits.push(ms); return 0; }; live._on = () => true;
+  const running = copy(open); running.days.at(-1).parlays[0].status = 'started'; live._at = Date.now();
+  live.data = open; await live._load(); live.data = running; await live._load(); global.setTimeout = timer; assert.deepEqual(waits, [300000, 61000]);
 
   // The shell: its own tab after Matchday, its page and address, and the care line.
   assert.match(html, /nav-name">Matchday<\/span><\/button>\s*<button class="nav-link app-nav hidden" data-view="parlays"/); assert.match(html, /mobileMenu\.go\('parlays'\)/); assert.match(html, /id="viewParlays"/);

@@ -6654,6 +6654,9 @@ asked about first: a new slip, or add to it (owner). Seven tab names fit one row
 `parlays.css` (`parlays-20261230b`); app.js and style.css are `parlays-20261230a`. The match page's parlays come later (owner). Checked
 on the replay's days: desktop, tablet, phone, light, dark, every state, the slip. Then against backend's D178 (e2442f6)
 on six dates from 30 December to 13 January: 128 views, none broken, and on the 13th no replayed day is left.
+**Follow-up, 30 Dec (owner asked backend for quicker results):** finished bets are marked while a parlay still runs, "1 of 3
+bets in so far"; a lost bet says the parlay cannot win; a `provisional` result says the morning confirms it. The page asks
+every minute while a parlay runs. `parlays.js` is `parlays-20261230c`. Works with today's data too.
 
 ### D176
 
