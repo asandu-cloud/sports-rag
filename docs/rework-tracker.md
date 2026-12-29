@@ -6636,6 +6636,20 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+### D170
+
+**D170 — Matchday fills rows, and the main tabs stay still (29 Dec; owner approved the mockup: "Looks good. Lets push
+this to prod"; frontend).** The all-leagues board gave each league its own column, so one league left two thirds of the page
+empty; 31 of 104 matchdays since 14 Aug had one or two leagues. Now `boardRows` (app.js) places matches left to right: a
+big league uses the full width, short leagues share a row and never split, a longer one may start beside a short one and
+carry on below, with its name again in grey. 17 Dec (18 Conference League matches) goes from 5.2 screens to 1.8. Leagues
+keep their order, except that a short one may come forward to fill a gap. With too few matches for one row (one or two on
+the full page) the cards widen and show all of Spix's picks. The same rows serve a single league; phones and the Live tab
+look as before. Places are worked out again when the width changes (window, slip), without redrawing. The tabs' names no
+longer roll under the pointer: they turn accent, and a test keeps later tabs still. Display only. Checked on the server's
+matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
+style.css and app.js `matchday-20261229a`. 35 JS files pass.
+
 ### D168
 
 **D168 — Research Area: the team and referee pages (29 Dec; owner approved the mockup: "looks good. go ahead"; frontend).**

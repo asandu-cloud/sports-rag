@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#0246A4">
   <script>try{var t=localStorage.getItem('spix-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}try{var q=new URLSearchParams(location.search).get('logo');if(q==='old'||q==='new')sessionStorage.setItem('spix-logo',q);if(sessionStorage.getItem('spix-logo')==='old')document.documentElement.dataset.logo='old';}catch(e){}</script>
   <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=matchday-20261227a">
+  <link rel="stylesheet" href="/static/style.css?v=matchday-20261229a">
   <link rel="stylesheet" href="/static/timetable.css?v=tt-20261204b">
   <link rel="stylesheet" href="/static/landing.css?v=wins-20261112a">
   <link rel="stylesheet" href="/static/home-hero.css?v=home-20261113a">
@@ -42,12 +42,12 @@
         <a class="nav-link landing-nav" href="/static/methodology.html">Methodology</a>
         <a class="nav-link landing-nav" href="#pricing">Membership</a>
         <!-- App nav links -->
-        <button class="nav-link app-nav hidden" data-view="scores" onclick="app.switchTab('scores')"><span class="nav-roll"><span>Fixtures</span></span></button>
-        <button class="nav-link app-nav hidden" data-view="fixtures" onclick="app.switchTab('fixtures')"><span class="nav-roll"><span>Matchday</span></span></button>
-        <button class="nav-link app-nav hidden" data-view="research" onclick="app.switchTab('research')"><span class="nav-roll"><span>Research Area</span></span></button>
-        <button class="nav-link app-nav hidden" data-view="assistant" onclick="app.switchTab('assistant')"><span class="nav-roll"><span>Research Assistant</span></span></button>
-        <button class="nav-link app-nav hidden" data-view="best-bets" onclick="app.switchTab('best-bets')"><span class="nav-roll"><span>Best Bets</span></span></button>
-        <button class="nav-link app-nav hidden" data-view="tracked" onclick="app.switchTab('tracked')"><span class="nav-roll"><span>Tracked</span></span><span class="tk-count hidden" id="trackedCount"></span></button>
+        <button class="nav-link app-nav hidden" data-view="scores" onclick="app.switchTab('scores')"><span class="nav-name">Fixtures</span></button>
+        <button class="nav-link app-nav hidden" data-view="fixtures" onclick="app.switchTab('fixtures')"><span class="nav-name">Matchday</span></button>
+        <button class="nav-link app-nav hidden" data-view="research" onclick="app.switchTab('research')"><span class="nav-name">Research Area</span></button>
+        <button class="nav-link app-nav hidden" data-view="assistant" onclick="app.switchTab('assistant')"><span class="nav-name">Research Assistant</span></button>
+        <button class="nav-link app-nav hidden" data-view="best-bets" onclick="app.switchTab('best-bets')"><span class="nav-name">Best Bets</span></button>
+        <button class="nav-link app-nav hidden" data-view="tracked" onclick="app.switchTab('tracked')"><span class="nav-name">Tracked</span><span class="tk-count hidden" id="trackedCount"></span></button>
       </nav>
       <div class="topbar-right">
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
@@ -443,7 +443,7 @@
   <script src="/static/lineups.js?v=lineups-20261203a"></script>
   <script type="module" src="/static/research/research.js?v=research-20261229a"></script>
   <script src="/static/timetable.js?v=tt-20261204a"></script>
-  <script src="/static/app.js?v=matchday-20261227a"></script>
+  <script src="/static/app.js?v=matchday-20261229a"></script>
   <script src="/static/fixtures-tab.js?v=picks-20261227a"></script>
   <script src="/static/home-hero.js?v=home-20261217a"></script>
   <script src="/static/home-wins.js?v=wins-20261227a"></script>

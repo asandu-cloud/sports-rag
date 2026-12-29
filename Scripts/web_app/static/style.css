@@ -382,12 +382,9 @@ html[data-logo="old"] .logo-word { display: none; }
     height: var(--tt-bar); background: transparent;
   }
   body[data-page="app"] .topbar .nav-link.app-nav.active::after { background: var(--accent); }
-  /* The name and its cobalt copy (a text shadow one line below) roll up together inside an 18 px window. */
-  .nav-roll { display: block; height: 18px; line-height: 18px; overflow: hidden; }
-  .nav-roll > span { display: block; text-shadow: 0 18px 0 var(--accent-l); transition: transform .15s cubic-bezier(.2, .7, .2, 1); }
-  body[data-page="app"] .topbar .nav-link.active .nav-roll > span { text-shadow: 0 18px 0 var(--text); }
+  .nav-name { display: block; line-height: 18px; }
   body[data-page="app"] .topbar .nav-link.app-nav:focus-visible { outline: none; }
-  body[data-page="app"] .topbar .nav-link.app-nav:focus-visible .nav-roll { outline: 2px solid var(--accent); outline-offset: 4px; }
+  body[data-page="app"] .topbar .nav-link.app-nav:focus-visible .nav-name { outline: 2px solid var(--accent); outline-offset: 4px; }
   body[data-page="app"] .topbar .theme-toggle:hover { color: var(--tb-fg); background: none; }
   /* The slip: an outline while empty, mint cream once it holds a bet. */
   body[data-page="app"] .topbar .slip-toggle {
@@ -416,11 +413,8 @@ html[data-logo="old"] .logo-word { display: none; }
 @media (min-width: 820px) and (max-width: 979px) {
   body[data-page="app"] .nav { gap: 24px; }
 }
+/* A tab only lights up under the pointer; its name never moves (owner, 29 Dec, D170). New tabs follow this. */
 @media (min-width: 820px) and (hover: hover) {
-  body[data-page="app"] .topbar .nav-link.app-nav:hover .nav-roll > span { transform: translateY(-18px); }
-}
-@media (min-width: 820px) and (hover: hover) and (prefers-reduced-motion: reduce) {
-  body[data-page="app"] .topbar .nav-link.app-nav:hover .nav-roll > span { transform: none; }
   body[data-page="app"] .topbar .nav-link.app-nav:hover { color: var(--accent-l); }
   body[data-page="app"] .topbar .nav-link.app-nav.active:hover { color: var(--text); }
 }
@@ -743,14 +737,11 @@ html[data-logo="old"] .logo-word { display: none; }
 .league-scroll-button:hover:not(:disabled) { color: var(--text); background: var(--hover-wash); }
 .league-scroll-button:disabled { opacity: .35; cursor: default; }
 
-/* -- League groups flow into columns so short leagues sit side by side -- */
-#fixturesContainer { column-width: 360px; column-gap: 24px; }
-#fixturesContainer > :not(.league-group) { column-span: all; }
-/* One filtered league on desktop: its cards fill rows instead of one column.
-   Phones keep the single-column flow. */
+/* -- The board fills rows left to right (D170). From two columns up app.js gives every heading and card its place
+   (boardRows): a big league uses the full width, short leagues share a row. One column (phones) and the Live tab need
+   no places. -- */
 @media (min-width: 769px) {
-  #fixturesContainer.is-single-league { columns: auto; }
-  #fixturesContainer.is-single-league .league-group {
+  #fixturesContainer.is-live .league-group {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 20px 24px;
   }
@@ -758,9 +749,19 @@ html[data-logo="old"] .logo-word { display: none; }
 .league-group {
   display: grid;
   gap: 16px;
-  break-inside: avoid;
   padding-bottom: 32px;
 }
+#fixturesContainer.is-rows {
+  display: grid; grid-template-columns: repeat(var(--board-cols), minmax(0, 1fr)); gap: 20px 24px;
+  padding-bottom: 32px;
+}
+#fixturesContainer.is-rows > :not(.league-group) { grid-column: 1 / -1; grid-row: 1; }
+#fixturesContainer.is-rows .league-group { display: contents; }
+#fixturesContainer.is-rows .league-header.is-lower { margin-top: 12px; }
+/* A league that carries on under a shared row says its name again, quieter. */
+.league-header.is-again { border-bottom-color: var(--border-soft); }
+.is-again .league-name { color: var(--text3); font-weight: 700; }
+.is-again .league-crest { opacity: .65; }
 .league-header {
   grid-column: 1 / -1;
   display: flex;
@@ -1565,6 +1566,18 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-board-pick { margin: 0; font-size: 19px; font-weight: 750; font-stretch: 87%; line-height: 1.2; color: var(--text); }
 .recs-board-chance { margin: 2px 0 0; font-size: 15px; color: var(--text2); }
 .recs-board-chance b { font-weight: 700; color: var(--text); }
+/* A day with too few matches for one row (D170): wider cards that list all of Spix's picks. */
+.recs-board-more { display: none; }
+.is-quiet .recs-board-more { display: flex; }
+.is-quiet .recs-label .recs-board-more { display: inline; }
+.is-quiet .recs-board-choice { margin: 0; padding-block: 10px; }
+.is-quiet .recs-board-choice.recs-board-more { border-top: 1px solid var(--border); }
+.is-quiet .recs-board-match { padding: 24px 24px 22px; }
+.is-quiet .recs-board-bet { padding: 18px 24px 4px; }
+.is-quiet .recs-board-team > :not(.match-card-emblem) { font-size: 30px; }
+.is-quiet .recs-board-team .match-card-emblem { width: 40px; height: 40px; flex-basis: 40px; }
+.is-quiet.is-one .recs-board-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.is-quiet.is-one .recs-board-match { align-content: center; }
 /* D125: the odds tile, one line in the lime marker. */
 .recs-odds { flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 10px; background: var(--marker); color: #111316; line-height: 1.2; }
 .recs-odds-l { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
