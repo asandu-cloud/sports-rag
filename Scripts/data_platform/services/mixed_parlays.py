@@ -66,7 +66,8 @@ class Fixture:
     competition: int
     home: int
     away: int
-    referee: Optional[str]
+    referee: Optional[str]  # the Research Area's key, as ``Past.referee``
+    referee_name: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -306,7 +307,8 @@ def card_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any],
         if _playable(typical) and chance * typical >= MIN_CARD_VALUE \
                 and (best is None or chance * typical > best.chance * best.typical):
             best = Bet(fixture.fixture_id, "card", CARDS, "Over", line, market, chance, typical, len(offers),
-                       {"kind": "strict_referee", "referee": fixture.referee, "average": form.get("referee_average"),
+                       {"kind": "strict_referee", "referee": fixture.referee_name, "referee_key": fixture.referee,
+                        "average": form.get("referee_average"),
                         "league_average": form.get("league_cards"), "matches": form.get("referee_matches")})
     return best
 

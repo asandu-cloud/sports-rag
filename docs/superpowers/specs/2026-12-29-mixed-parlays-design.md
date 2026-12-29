@@ -1,6 +1,8 @@
 # Mixed parlays: design (D171, backend)
 
-**Status:** approved by the owner 29 Dec 2026 ("YES AND YES"). Nothing is built. Corrected the same day, before any
+**Status:** approved by the owner 29 Dec 2026 ("YES AND YES"), built and recording since the release of 29 Dec
+(d6ea3de). **Changed by the owner the same day: no hidden trial.** Members see the tab as soon as it is built, with no
+trial wording; the eight weeks first planned here are dropped. Corrected the same day, before any
 build: the card count (see "Counting cards"), so the card weights and the evidence moved a little, and the daily run
 now starts after the schedule job lets go of the database.
 The owner said yes to the approach on 29 Dec, from https://claude.ai/artifact/QfvY3pvwPYz2Lp5cT3DFMy ("Spix Mixed
@@ -17,7 +19,7 @@ Parlays", version 2). This covers the backend. The tab's look is the frontend's,
 
 - Doubles and trebles from different matches, expected to pay more than break-even at typical odds.
 - A reason on every bet that a casual bettor can read and disagree with.
-- A hidden run on new matches before any member sees one.
+- An honest record: every parlay published stays in it, losers too.
 
 **Not in this:** same-match parlays (none was good at typical odds), four bets or more, stakes, and naming or linking a
 bookmaker. **It would be a failure if** the tab filled empty days with weaker parlays, promised a profit, or hid losers.
@@ -90,7 +92,7 @@ At typical morning odds, 9 October to 28 December, 1,310 matches, 65 match days:
   yellow before a second-yellow red (86 matches of 1,308), and the events alone include staff and unused substitutes.
   The first test used the statistics; these figures use the right count.
 
-## How it runs while hidden
+## How it runs
 
 - **When.** Once a day, straight after the first hourly schedule job (`sync-schedule`) that ends after 11:00 Romanian
   time. That job locks the database, so this starts only once the lock is released. For
@@ -106,12 +108,14 @@ At typical morning odds, 9 October to 28 December, 1,310 matches, 65 match days:
   another day drops out and the odds are worked out again.
 - **Later odds.** The same step notes the typical odds about three hours after publishing and at the first kickoff, from
   odds archived since publishing. When the archive did not see a match again, that is noted and left out of the bar.
-- **Not shown anywhere.** No API, page, match card, dashboard or Telegram change. No published pick moves.
+- **Backed up** every night with `platform.db` (04:30, the newest seven copies kept).
+- **No published pick moves:** Spix's picks and Value are untouched.
 
-New code: `services/mixed_parlays.py` (rules, pure), `services/mixed_parlays_store.py` (file, daily run, grading) and a report,
+New code: `services/mixed_parlays.py` (rules, pure), `services/mixed_parlays_store.py` (file, daily run, grading),
+`services/mixed_parlays_view.py` with `routers/parlays.py` (what the site shows) and a report,
 `python -m Scripts.ops.mixed_parlays_report`.
 
-## Before the hidden run
+## Checks before the release (both passed, 29 Dec)
 
 1. **Replay.** The production code must give the same parlays (106 doubles and 63 trebles, before D172) from the stored odds, using the test's
    month-by-month card weights. Two known differences are allowed and listed: referee names are matched with the Research
@@ -120,40 +124,51 @@ New code: `services/mixed_parlays.py` (rules, pure), `services/mixed_parlays_sto
    changes afterwards. Pass: the goals-run effect is negative with its whole 95% range below zero. If it fails, the other bets
    lose their reason and the design comes back to the owner. The card rule cannot be examined there (no card odds).
 
-## Going live
+## Watching it once members see it
 
-After eight weeks, or 200 card bets if later, the report goes to the owner. It gives no verdict before then:
+There is no trial, so the rules are not proven when members first see them. `python -m Scripts.ops.mixed_parlays_report`
+reads the record against bars set beforehand. It gives no verdict before eight weeks and 200 card bets: reading it weekly
+and acting on a good or bad week would make the bars worthless.
 
 - **Card bets won at least 3 points more often than the market chance.** The rules predict about 6. The bar is half of
   that. With 200 bets, luck gives about a 1 in 6 chance of missing it when the rule is right, and about a 1 in 5
   chance of passing it when the rule is worthless.
 - **The referee was named in time** for at least 80% of the matches with card odds.
-- **Typical odds held:** three hours later, at least three quarters of the parlays still meet break-even.
+- **Typical odds held:** about three hours later, at least three quarters of the parlays still meet break-even.
 - **Parlay returns are shown but do not decide.** About 70 doubles is too few to prove or disprove 5%.
 
-The owner then decides. Releasing needs the frontend's tab, a switch (asked for through the orchestrator) and the
-owner's OK with a written way back (D159). Card weights change only as a new version with its own hidden run.
+The report goes to the owner then. If card bets are at the market chance or below over any 200 in a row, the owner is told
+and the recommendation is to take the tab down. Card weights change only as a new version. Way back: the frontend hides
+the tab, or the release is rolled back (D159); there is no switch (owner, 29 Dec).
 
-**After release** the weekly report keeps the same figures. If card bets fall to the market chance or below over any 200
-in a row, the owner is told and the recommendation is to switch the tab off.
+## The data for the frontend (`parlays.v1`, built 29 Dec)
 
-## The data for the frontend (built at release, `parlays.v1`)
-
-`GET /api/parlays?date=` and, on a match's card, the parlays it is in:
+`GET /api/parlays` is today's (Romanian day), `?date=2026-12-30` another day, `?event_id=1557532` the parlays one match is in,
+for its card. Public, like the match cards' other picks. Kept for a minute; 503 with `Retry-After` while the daily refresh
+writes, unless the matches are already known.
+A real answer (7 Dec): `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.json`.
 
 ```
-{"schema_version": "parlays.v1", "date", "published_at", "cards_count": {"yellow": 1, "red": 2, "most": 3},
- "parlays": [{"id", "kind": "mixed_double" | "mixed_treble", "status", "typical_odds", "good_at", "chance",
-   "odds_seen_at", "bets": [{"event_id", "kickoff", "home", "away", "market", "side", "line", "label", "typical_odds",
-     "result", "also_in": [ids],
-     "reason": {"kind": "strict_referee", "referee", "average", "league_average", "matches"}
-             | {"kind": "scoring_run", "team", "scored", "conceded", "league_average", "matches"}}]}]}
+{"schema_version": "parlays.v1", "date", "day_status", "published_at", "previous", "next",
+ "cards_count": {"yellow": 1, "red": 2, "most": 3},
+ "parlays": [{"id", "kind": "mixed_double" | "mixed_treble", "status", "chance", "typical_odds", "typical_now",
+   "odds_seen_at", "good_at", "settled_odds", "bets": [{"event_id", "league", "kickoff", "home", "away", "home_logo",
+     "away_logo", "market", "side", "line", "label", "typical_odds", "result", "also_in": [parlay ids],
+     "reason": {"kind": "strict_referee", "referee", "referee_key", "average", "league_average", "matches"}
+             | {"kind": "scoring_run", "team": "home" | "away", "about": "scored" | "conceded", "scored", "conceded",
+                "league_average", "matches"}}]}]}
 ```
 
-- `status`: `open`, `odds_dropped` (typical odds under `good_at`), `started` (first kickoff), `won`, `lost`, `void`.
-- `average` compares each past match with its own league, so a referee who changed leagues is described correctly.
+- `day_status`: `not_yet` (picked after 11:00), `published`, `nothing` (nothing good enough today), `missed`, `no_record`.
+- `previous` and `next`: the nearest days with parlays, for browsing the record.
+- `status`: `open`, `odds_dropped` (as last seen, below what makes it good, or no longer offered), `started`, `won`, `lost`,
+  `void`, `ungraded` (a match went to extra time, and no 90-minute score is stored).
+- `typical_odds` as published, `typical_now` as last archived; only an open parlay has a `typical_now`.
+- `result` per bet: `won`, `lost`, `void` or null. **Results come with the next morning's refresh**, not at full time.
+- `reason.referee` is the referee's name; `average` compares each past match with its own league, so a referee who changed
+  leagues is described correctly.
+- `market`, `side`, `line` are the slip's own, and `label` is the card's own wording.
 - Words follow the identity: "about" on the total, the chance once ("about 1 in 2"), no profit claims, 18+ and help line.
-- `parlays: []` means nothing was good enough that day.
 
 ## Left to the builder
 

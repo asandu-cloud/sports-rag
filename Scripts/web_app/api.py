@@ -211,6 +211,14 @@ try:
 except Exception as _fixtures_tab_exc:
     log.warning("Fixtures tab router not mounted: %s", _fixtures_tab_exc)
 
+# The mixed parlays (D171) read their own file and the odds archive read-only, and names inside read_gate().
+try:
+    from web_app.routers.parlays import router as parlays_router
+    app.include_router(parlays_router)
+    log.info("Parlays router mounted at /api/parlays")
+except Exception as _parlays_exc:
+    log.warning("Parlays router not mounted: %s", _parlays_exc)
+
 # The home page's wins reel (D99) reads only the file the daily refresh writes, never platform.db.
 try:
     from web_app.routers.home import router as home_router

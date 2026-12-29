@@ -1,5 +1,5 @@
-"""The mixed parlays' report for the go-live decision (tracker D171): what the hidden run recorded, against the bars
-the design set before it started.
+"""The mixed parlays' report for the owner (tracker D171): what was recorded, against the bars the design set before the
+first day.
 
 - Card bets won at least 3 points more often than the market chance, from 200 settled bets.
 - The referee was named in time for at least 80% of the matches with card odds.

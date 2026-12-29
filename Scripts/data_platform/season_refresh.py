@@ -285,7 +285,7 @@ def build_refresh_plan(
             accepted_exit_codes=(0, 1),
         ))
 
-    # The hidden mixed parlays (D171): their results and later odds, in their own file.
+    # The mixed parlays (D171): their results and later odds, in their own file.
     plan.append(RefreshStage(
         name="mixed_parlays_file",
         description="Best effort: settle the recorded mixed parlays.",

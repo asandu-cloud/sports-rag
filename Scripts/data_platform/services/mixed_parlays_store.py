@@ -1,4 +1,4 @@
-"""The mixed parlays' own file and morning run (tracker D171), shown nowhere while the hidden run lasts.
+"""The mixed parlays' own file and morning run (tracker D171); ``mixed_parlays_view`` compiles what the site shows.
 
 Once a day, on the first schedule sync that ends after 11:00 Romanian time, the rules (``mixed_parlays``) pick from the
 odds archived so far and everything they picked is written to ``Index/mixed_parlays.sqlite3`` in one transaction. A day
@@ -87,6 +87,8 @@ def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.
     from sqlalchemy.orm import aliased
 
     from ..models import Fixture, FixtureTeamStats
+    from ..repositories.research import ResearchRepository
+    from .research_upcoming import refs_for
 
     home, away = aliased(FixtureTeamStats), aliased(FixtureTeamStats)
     played = session.execute(
@@ -104,6 +106,8 @@ def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.
                Fixture.kickoff_utc < _utc(start + timedelta(days=1)))
         .order_by(Fixture.kickoff_utc, Fixture.api_football_id)).all()
     keys = rules.referee_keys(row.referee for row in (*played, *today))
+    names = {raw: ref["name"] for raw, ref in refs_for(ResearchRepository(), session,
+                                                       [row.referee for row in today]).items()}
 
     def pair(one, other):
         return None if None in (one, other) else (one, other)
@@ -115,7 +119,8 @@ def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.
         past.append(rules.Past(number, rules.local_day(_utc(kickoff)), league, home_id, away_id, keys.get(referee),
                                pair(goals_home, goals_away), pair(on_home, on_away),
                                cards and (cards[0] + 2 * (red_home or 0), cards[1] + 2 * (red_away or 0))))
-    return past, [rules.Fixture(number, _utc(kickoff), league, home_id, away_id, keys.get(referee))
+    return past, [rules.Fixture(number, _utc(kickoff), league, home_id, away_id, keys.get(referee),
+                                names.get(referee))
                   for number, kickoff, league, home_id, away_id, referee in today]
 
 

@@ -144,6 +144,7 @@ def test_only_the_days_matches_and_only_with_half_an_hour_to_go(run):
         past, today = store.day_inputs(session, now=NINE)
         assert [f.fixture_id for f in today] == [501, 502]  # 503 is the 27th in Romania
         assert [f.fixture_id for f in store.day_inputs(session, now=KICKOFF - timedelta(minutes=20))[1]] == [502]
+        assert [f.referee_name for f in today] == ["Michael Oliver", None]  # as the match card names him
     [match] = past
     assert (match.fixture_id, match.day, match.goals, match.on_target, match.cards) == (400, "2026-12-19", (2, 1), (5, 3), (4, 1))
     assert match.referee == today[0].referee is not None and today[1].referee is None  # "M. Oliver, England" is the same man
