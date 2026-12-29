@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 7d1cb83, tag `prod-2026-12-29-2156` (29 Dec 23:56 EET; Tracked renamed Tracking). Way back:
-  b121964, tag `prod-2026-12-29-2129` (D176–D177 the Prices tab; before it, 7d009da brings the old price tables back).
+- **Latest release:** e74fcd4, tag `prod-2026-12-29-2346` (30 Dec 01:45 EET; D175 Parlays tab with D178). Way back:
+  7d1cb83, tag `prod-2026-12-29-2156` (Tracked renamed Tracking).
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -84,8 +84,8 @@ in the tracker before touching an older piece of work.
   - D176 Prices tab in the Fixtures panel (owner approved the mockup and build 29 Dec) and its data D177: **released
     29 Dec 23:29 EET** (owner); a match's history takes 0.1–0.3 s on the server, then is kept. They go out and roll back together: without D177 the tab says
     "Prices could not load". Read only over the odds archive, no new API requests.
-  - D175 Parlays tab (owner's instructions 30 Dec) with its data D178 `/api/parlays/recent`: merged, release waiting
-    for the owner; they go out and roll back together. 16–29 Dec are replayed, unlabelled (owner: no members before
+  - D175 Parlays tab (owner's instructions 30 Dec) with its data D178 `/api/parlays/recent`: **released 30 Dec 01:45 EET**
+    (owner); they go out and roll back together. 30 Dec is the first live day. 16–29 Dec are replayed, unlabelled (owner: no members before
     they leave the window on **13 Jan**; ask again if members get in sooner), and kept out of every count.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
