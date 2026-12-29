@@ -64,8 +64,8 @@ The names start with `mixed_parlays`: `services/parlays.py` is the older parlay 
 | 2. The final exam | Done: passed | 1b57af1, 6d2b942 | 4 |
 | 3. The replay | Done: matches | 728ee50 | 1 |
 | 4. The store and the daily run | Done | 8be64b5 | 10 |
-| 5. Later odds, grading and the jobs | Done | this commit | 12 |
-| 6. The report | In progress | | |
+| 5. Later odds, grading and the jobs | Done | 10b7629 | 12 |
+| 6. The report | Done | this commit | 4 |
 
 Tasks 2 and 3 are gates. If either fails, stop and take it to the owner.
 

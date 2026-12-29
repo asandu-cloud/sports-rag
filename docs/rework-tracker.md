@@ -6726,6 +6726,9 @@ morning odds; seasons 2023–2025 untouched):
   grader (D172's card count) and notes the typical odds three hours on and at the first kickoff. A match that went to extra
   time leaves its parlay "ungraded": the platform holds no 90-minute score. 12 tests; suite 4,121 passed, 5 skipped; golden
   unchanged.
+- **Task 6 done (29 Dec).** `python -m Scripts.ops.mixed_parlays_report` reads the hidden run against the design's bars (4
+  tests; suite 4,125 passed, 5 skipped). A dry run on the Mac's old copy (7 Dec) held the database's gate for 0.2 s and the
+  whole run took 0.6 s.
 
 ### D168
 
