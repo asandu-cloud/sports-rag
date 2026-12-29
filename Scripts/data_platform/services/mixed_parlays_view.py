@@ -3,6 +3,10 @@
 Compiled from the record (``mixed_parlays_store``): the picks and their reasons as published, each match's names and
 kickoff as they stand now, and the typical odds as last archived. A day without parlays says why. No bookmaker is named.
 
+Results are the record's, written by the morning's refresh. Until then a match that has ended is graded here from the
+live feed's last answer, by the same grader, as the Fixtures tab does (owner, 30 Dec): such a parlay is ``provisional``,
+nothing is stored, and the record has the last word.
+
 ``recent`` is the parlays tab's two weeks (D178). Its days from 16 to 29 December 2026 come before the live record: the
 same rules run afterwards on the odds archived by 11:30 each day (owner, 30 Dec). They sit in their own file, are marked
 ``replayed``, never enter the record or its report, and leave with the window: the last is gone on 13 January.
@@ -10,6 +14,7 @@ same rules run afterwards on the odds archived by 11:30 each day (owner, 30 Dec)
 from __future__ import annotations
 
 import json
+import logging
 import math
 import sqlite3
 from contextlib import closing
@@ -19,7 +24,7 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
 from .. import new_markets, recommendations
 from . import mixed_parlays as rules
-from .mixed_parlays_store import CLOSES, _moved, _utc, quotes_before
+from .mixed_parlays_store import CLOSES, _moved, _outcome, _utc, quotes_before
 
 SCHEMA_VERSION = "parlays.v1"
 CARDS_COUNT = {"yellow": 1, "red": 2, "most": 3}
@@ -29,6 +34,7 @@ RECENT_VERSION, RECENT_DAYS = "parlays-recent.v1", 14  # before today
 REPLAYED = ("2026-12-16", "2026-12-29")  # first and last; nothing before the first is ever shown
 REPLAY_FILE = Path(__file__).with_name("mixed_parlays_replayed.json")
 Facts = Callable[[List[int]], Mapping[int, Mapping[str, Any]]]
+logger = logging.getLogger(__name__)
 
 
 def option(bet_id: int, selection: str, line: Optional[float]) -> Dict[str, Any]:
@@ -81,6 +87,26 @@ def match_facts(session, fixture_ids: Iterable[int]) -> Dict[int, Dict[str, Any]
                  away_goals) in rows}
 
 
+def live_result(bet: Mapping[str, Any], live: Optional[Mapping[str, Any]]) -> Optional[Dict[str, Any]]:
+    """``{result, score, cards}`` of a bet whose match the live feed says is over, or None. ``unknown`` after extra time:
+    the record will hold no 90-minute score either."""
+    from .fixtures_tab import answer_half_time_and_cards
+    from .market_results import EXTRA_TIME, FINAL, VOID, grade
+
+    status = str((((live or {}).get("fixture") or {}).get("status") or {}).get("short") or "").upper()
+    if status not in FINAL | EXTRA_TIME | VOID:
+        return None
+    goals, teams = live.get("goals") or {}, live.get("teams") or {}
+    found = answer_half_time_and_cards(live, *((teams.get(side) or {}).get("id") for side in ("home", "away")))
+    result = grade(bet["bet_id"], bet["selection"], bet["line"], None, {
+        "status": status, "home_goals": goals.get("home"), "away_goals": goals.get("away"), **found})
+    if result == "unknown" and status in FINAL:
+        return None  # a card count or half-time score the feed does not give yet
+    ended = status in FINAL
+    return {"result": result, "score": {side: goals.get(side) for side in ("home", "away")} if ended else None,
+            "cards": dict(zip(("home", "away"), found["cards"])) if ended and found.get("cards") else None}
+
+
 def _day_status(recorded: Optional[str], day: str, now: datetime) -> str:
     local = now.astimezone(rules.ZONE)
     today = local.date().isoformat()
@@ -108,9 +134,10 @@ def _odds_now(archive: Path, bets: List[Dict[str, Any]], published: datetime, no
 
 
 def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optional[str] = None,
-           event_id: Optional[str] = None) -> Dict[str, Any]:
+           event_id: Optional[str] = None, live: Optional[Facts] = None) -> Dict[str, Any]:
     """One day's parlays (today's by default), or with ``event_id`` the parlays that match is in on the latest day it
-    was picked. ``facts`` gives ``match_facts`` for the ids it is asked; it is not called when there are none."""
+    was picked. ``facts`` gives ``match_facts`` for the ids it is asked; it is not called when there are none. ``live``
+    gives the live feed's last answers, for matches under way or over whose bets the record has not settled."""
     asked = day or rules.local_day(now)
     body = {"schema_version": SCHEMA_VERSION, "date": asked, "day_status": _day_status(None, asked, now),
             "published_at": None, "cards_count": dict(CARDS_COUNT), "previous": None, "next": None, "parlays": []}
@@ -145,18 +172,35 @@ def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optio
         return body
     shown = {parlay["id"] for parlay in parlays}
     matches = facts(sorted({bet["fixture_id"] for bet in bets if bet["parlay_id"] in shown}))
-    body["parlays"] = [_parlay(parlay, bets, matches, archive, datetime.fromisoformat(row["published_at"]), now)
+    unsettled = {parlay["id"] for parlay in parlays if parlay["status"] == "open"}
+    under_way = sorted({bet["fixture_id"] for bet in bets if bet["parlay_id"] in unsettled and bet["result"] is None
+                        and _kickoff(bet, matches) <= now and not _moved(bet["kickoff_utc"], matches.get(bet["fixture_id"]))})
+    answers: Mapping[int, Any] = {}
+    if live and under_way:
+        try:
+            answers = live(under_way)
+        except Exception as exc:  # the morning's record still comes
+            logger.warning("Live results for the parlays unavailable: %s", type(exc).__name__)
+    body["parlays"] = [_parlay(parlay, bets, matches, answers, archive, datetime.fromisoformat(row["published_at"]), now)
                        for parlay in parlays]
     return body
 
 
-def _parlay(parlay, every_bet, matches, archive: Path, published: datetime, now: datetime) -> Dict[str, Any]:
+def _kickoff(bet: Mapping[str, Any], matches) -> datetime:
+    return (matches.get(bet["fixture_id"]) or {}).get("kickoff") or datetime.fromisoformat(bet["kickoff_utc"])
+
+
+def _parlay(parlay, every_bet, matches, answers, archive: Path, published: datetime, now: datetime) -> Dict[str, Any]:
     bets = [bet for bet in every_bet if bet["parlay_id"] == parlay["id"]]
-    kickoffs, items = [], []
+    kickoffs, items, results, provisional = [], [], [], False
     for bet in bets:
         match = matches.get(bet["fixture_id"]) or {}
-        kickoff = match.get("kickoff") or datetime.fromisoformat(bet["kickoff_utc"])
+        kickoff = _kickoff(bet, matches)
         result = bet["result"] or ("void" if _moved(bet["kickoff_utc"], match) else None)
+        ended = live_result(bet, answers.get(bet["fixture_id"])) if result is None else None
+        if ended:
+            result, provisional = ended["result"], True
+        results.append((result, bet["typical"]))
         if result != "void":
             kickoffs.append(kickoff)
         names = option(bet["bet_id"], bet["selection"], bet["line"])
@@ -165,13 +209,17 @@ def _parlay(parlay, every_bet, matches, archive: Path, published: datetime, now:
             "home": match.get("home"), "away": match.get("away"), "home_logo": match.get("home_logo"),
             "away_logo": match.get("away_logo"), **names,
             "label": label(names, match.get("home") or "Home", match.get("away") or "Away"),
-            "chance": round(bet["chance"], 4), "typical_odds": round(bet["typical"], 2), "result": result,
-            "score": match.get("score"), "cards": match.get("cards"),
+            "chance": round(bet["chance"], 4), "typical_odds": round(bet["typical"], 2), "result": None if result == "unknown" else result,
+            "score": match.get("score") or (ended or {}).get("score"),
+            "cards": match.get("cards") or (ended or {}).get("cards"),
             "also_in": sorted({other["parlay_id"] for other in every_bet if other["fixture_id"] == bet["fixture_id"]
                                and other["bet_id"] == bet["bet_id"]} - {parlay["id"]}),
             "reason": readable(json.loads(bet["reason_json"]))})
-    status, odds, seen = parlay["status"], None, min(bet["odds_seen_at"] for bet in bets)
-    if status == "open" and any(kickoff <= now for kickoff in kickoffs):
+    status, settled, odds, seen = parlay["status"], parlay["settled_odds"], None, min(bet["odds_seen_at"] for bet in bets)
+    outcome = _outcome(results) if status == "open" and provisional else None
+    if outcome:
+        status, settled = outcome
+    elif status == "open" and any(kickoff <= now for kickoff in kickoffs):
         status = "started"
     elif status == "open":
         odds, seen = _odds_now(archive, bets, published, now)
@@ -180,7 +228,8 @@ def _parlay(parlay, every_bet, matches, archive: Path, published: datetime, now:
     return {"id": parlay["id"], "kind": parlay["kind"], "status": status, "typical_odds": round(parlay["typical"], 2),
             "typical_now": None if odds is None else round(odds, 2), "odds_seen_at": seen, "good_at": parlay["good_at"],
             "chance": round(parlay["chance"], 4),
-            "settled_odds": None if parlay["settled_odds"] is None else round(parlay["settled_odds"], 2), "bets": items}
+            "settled_odds": None if settled is None else round(settled, 2), "provisional": bool(outcome),
+            "bets": items}
 
 
 # The last two weeks (D178) -----------------------------------------------------------------------------------------
@@ -201,20 +250,21 @@ def _picked_matches(path: Path, first: str, last: str) -> List[int]:
 
 
 def recent(path: Path, *, now: datetime, archive: Path, facts: Facts,
-           replayed: Callable[[], List[Dict[str, Any]]] = replayed_days) -> Dict[str, Any]:
+           replayed: Callable[[], List[Dict[str, Any]]] = replayed_days, live: Optional[Facts] = None
+           ) -> Dict[str, Any]:
     """Today and the ``RECENT_DAYS`` days before it, oldest first: each day's ``parlays.v1`` answer with ``replayed``.
     The matches are read once, and the replay only while the window holds one of its days. ``previous`` and ``next``
     know the live record alone, as everywhere."""
     today = now.astimezone(rules.ZONE).date()
     days = [day for n in range(RECENT_DAYS, -1, -1) if (day := (today - timedelta(days=n)).isoformat()) >= REPLAYED[0]]
-    live = [day for day in days if day > REPLAYED[1]]
-    before = {day["date"]: day for day in replayed()} if len(live) < len(days) else {}
-    ids = _picked_matches(path, live[0], live[-1]) if live else []
+    recorded = [day for day in days if day > REPLAYED[1]]
+    before = {day["date"]: day for day in replayed()} if len(recorded) < len(days) else {}
+    ids = _picked_matches(path, recorded[0], recorded[-1]) if recorded else []
     known = facts(ids) if ids else {}
     found = []
     for day in days:
-        if day in live:
-            found.append({**answer(path, now=now, archive=archive, day=day,
+        if day in recorded:
+            found.append({**answer(path, now=now, archive=archive, day=day, live=live,
                                    facts=lambda asked: {i: known[i] for i in asked if i in known}), "replayed": False})
         elif day in before:
             found.append({**before[day], "previous": None, "next": None, "replayed": True})

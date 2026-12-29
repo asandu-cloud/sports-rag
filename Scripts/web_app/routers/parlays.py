@@ -37,6 +37,13 @@ def _read_facts(ids: List[int]) -> Dict[int, Dict[str, Any]]:
         return match_facts(session, ids)
 
 
+def _live(ids: List[int]) -> Dict[int, Dict[str, Any]]:
+    """The live poller's last answer for these matches, from its own file, as the Fixtures tab reads it."""
+    from web_app.routers.fixtures_tab import _answers
+
+    return {int(event_id): answer for event_id, answer in _answers([str(number) for number in ids]).items()}
+
+
 def _trim(kept: OrderedDict) -> None:
     while len(kept) > KEPT:
         kept.popitem(last=False)
@@ -88,7 +95,7 @@ def parlays(date: Optional[str] = None,
         except ValueError:
             raise HTTPException(status_code=400, detail="Use a date like 2026-12-30.")
     return _answer((date, event_id), lambda now: answer(PATH, now=now, archive=ARCHIVE, facts=_facts, day=date,
-                                                        event_id=event_id))
+                                                        event_id=event_id, live=_live))
 
 
 @router.get("/recent")
@@ -96,4 +103,5 @@ def recent() -> Dict[str, Any]:
     """Today's parlays and the 14 days' before it (``parlays-recent.v1``, D178)."""
     from data_platform.services import mixed_parlays_view
 
-    return _answer(("recent",), lambda now: mixed_parlays_view.recent(PATH, now=now, archive=ARCHIVE, facts=_facts))
+    return _answer(("recent",), lambda now: mixed_parlays_view.recent(PATH, now=now, archive=ARCHIVE, facts=_facts,
+                                                                     live=_live))

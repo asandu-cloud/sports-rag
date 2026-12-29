@@ -34,7 +34,7 @@ def test_a_published_day(run):
     bets = parlay.pop("bets")
     assert parlay == {"id": 1, "kind": "mixed_double", "status": "open", "typical_odds": 2.25, "typical_now": 2.25,
                       "odds_seen_at": (NINE - timedelta(hours=1)).isoformat(), "good_at": 2.09, "chance": 0.49,
-                      "settled_odds": None}
+                      "settled_odds": None, "provisional": False}
     assert bets[0] == {"event_id": "501", "league": "EPL", "kickoff": KICKOFF.isoformat(), "home": "Alpha",
                        "away": "Beta", "home_logo": "a.png", "away_logo": None, "market": "cards", "side": "over",
                        "line": 3.5, "label": "Over 3.5 cards", "chance": 0.7, "typical_odds": 1.5, "result": None,
@@ -144,6 +144,88 @@ def test_a_finished_match_brings_its_score_and_cards(played):
         assert found["score"] == {"home": 2, "away": 1} and found["cards"] == {"home": 1, "away": 0}
         done.status = "AET"; session.commit()
         assert view.match_facts(session, [400])[400]["score"] is None  # not the 90 minutes the bets settle on
+
+
+# Results as the matches end (30 Dec) ------------------------------------------------------------------------------------
+
+def booking(team, player):
+    return {"type": "Card", "detail": "Yellow Card", "time": {"elapsed": 40}, "team": {"id": team}, "player": {"id": player}}
+
+
+def ended(goals, *, status="FT", bookings=(), half=(0, 0)):
+    """The live feed's last answer for a match of team 1 against team 2."""
+    return {"fixture": {"status": {"short": status}}, "teams": {"home": {"id": 1}, "away": {"id": 2}},
+            "goals": dict(zip(("home", "away"), goals)), "score": {"halftime": dict(zip(("home", "away"), half))},
+            "events": [booking(1, n) for n in range(bookings)] if isinstance(bookings, int) else list(bookings),
+            "statistics": []}
+
+
+def live(run, feed, hours=6, **asked):
+    [parlay] = shown(run, KICKOFF + timedelta(hours=hours), live=lambda ids: {i: feed[i] for i in ids if i in feed},
+                     **asked)["parlays"]
+    return parlay
+
+
+def test_a_bet_is_marked_when_its_match_ends_and_the_parlay_when_all_have(run):
+    run()
+    first = live(run, {501: ended((2, 0), bookings=4), 502: ended((0, 0), status="2H")}, hours=2.5)
+    assert [bet["result"] for bet in first["bets"]] == ["won", None]
+    assert (first["status"], first["provisional"], first["settled_odds"]) == ("started", False, None)
+    assert first["bets"][0]["score"] == {"home": 2, "away": 0} and first["bets"][0]["cards"] == {"home": 4, "away": 0}
+    assert first["bets"][1]["score"] is None
+    both = live(run, {501: ended((2, 0), bookings=4), 502: ended((1, 1))})
+    assert (both["status"], both["provisional"], both["settled_odds"]) == ("won", True, 2.25)
+    lost = live(run, {501: ended((2, 0), bookings=3), 502: ended((1, 1))})
+    assert (lost["status"], lost["settled_odds"]) == ("lost", 0.0)
+
+
+def test_called_off_and_extra_time_read_as_the_record_will(run):
+    run()
+    off = live(run, {501: ended((None, None), status="PST"), 502: ended((1, 1))})
+    assert [bet["result"] for bet in off["bets"]] == ["void", "won"] and off["settled_odds"] == 1.5
+    extra = live(run, {501: ended((2, 0), bookings=4), 502: ended((2, 1), status="AET")})
+    assert extra["status"] == "ungraded" and extra["bets"][1]["result"] is None and extra["bets"][1]["score"] is None
+
+
+def test_the_record_has_the_last_word(run):
+    run()
+    settle(run, loader(f501={"cards": (2, 1)}))
+    parlay = live(run, {501: ended((2, 0), bookings=4), 502: ended((1, 1))}, hours=12, day="2026-12-26")
+    assert (parlay["status"], parlay["provisional"], parlay["bets"][0]["result"]) == ("lost", False, "lost")
+
+
+def test_the_live_feed_is_asked_only_for_what_is_still_open(run):
+    run()
+    asked = []
+    shown(run, KICKOFF - timedelta(hours=1), live=lambda ids: asked.append(ids) or {})
+    assert asked == []  # nothing has kicked off
+    shown(run, KICKOFF + timedelta(hours=1), live=lambda ids: asked.append(ids) or {})
+    assert asked == [[501]]  # 502 starts two hours later
+    settle(run, loader())
+    shown(run, KICKOFF + timedelta(hours=9), day="2026-12-26", live=lambda ids: asked.append(ids) or {})
+    assert asked == [[501]]
+
+
+def test_without_the_live_feed_the_parlay_waits_for_the_morning(run):
+    run()
+
+    def down(ids):
+        raise OSError("the feed's file is away")
+    [parlay] = shown(run, KICKOFF + timedelta(hours=6), live=down)["parlays"]
+    assert parlay["status"] == "started" and parlay["provisional"] is False
+
+
+def test_the_recent_days_get_live_results_too(run):
+    run()
+    monkey = view.REPLAYED
+    try:
+        view.REPLAYED = ("2026-12-16", "2026-12-20")
+        found = view.recent(run.path, now=KICKOFF + timedelta(hours=6), archive=run.archive,
+                            facts=lambda ids: {i: MATCHES[i] for i in ids}, replayed=lambda: [],
+                            live=lambda ids: {501: ended((2, 0), bookings=4), 502: ended((1, 1))})
+    finally:
+        view.REPLAYED = monkey
+    assert found["days"][-1]["parlays"][0]["status"] == "won"
 
 
 # The last two weeks (D178) --------------------------------------------------------------------------------------------
