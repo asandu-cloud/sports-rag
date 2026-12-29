@@ -1736,17 +1736,18 @@ const router = {
     const ready = page === 'app' ? (tab === 'research'
       ? customElements.whenDefined('spix-research').then(() => document.querySelector('spix-research').showRoute(next.researchRoute || 'players', { backToBoard: Boolean(next.fromBoard) }))
       : tab === 'assistant' ? window.spixAssistant.show() : tab === 'tracked' ? window.spixTracker.show()
-      : tab === 'scores' ? (window.spixFixtures ? window.spixFixtures.show() : Promise.resolve()) : appModule.init()) : Promise.resolve();
+      : tab === 'scores' ? (window.spixFixtures ? window.spixFixtures.show() : Promise.resolve())
+      : tab === 'parlays' ? (window.spixParlays ? window.spixParlays.show() : Promise.resolve()) : appModule.init()) : Promise.resolve();
     if (tab === 'research') appModule.researchRoute = next.researchRoute || 'players';
     appModule.currentTab = tab;
-    const viewId = { fixtures: 'viewFixtures', 'best-bets': 'viewBestBets', research: 'viewResearch', assistant: 'viewAssistant', tracked: 'viewTracked', scores: 'viewScores', match: 'viewMatch' }[tab];
+    const viewId = { fixtures: 'viewFixtures', 'best-bets': 'viewBestBets', research: 'viewResearch', assistant: 'viewAssistant', tracked: 'viewTracked', scores: 'viewScores', parlays: 'viewParlays', match: 'viewMatch' }[tab];
     document.querySelectorAll('.app-view').forEach(el => el.classList.toggle('hidden', el.id !== viewId));
     document.querySelectorAll('[data-view]').forEach(el => {
       const active = el.dataset.view === tab;
       el.classList.toggle('active', active);
       if (active) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
-    const url = page === 'app' ? '/app' + (tab === 'best-bets' ? '#best-bets' : tab === 'research' ? '#research/' + next.researchRoute : tab === 'assistant' ? '#assistant' : tab === 'tracked' ? '#tracked' : tab === 'scores' ? '#fixtures' : '') : '/';
+    const url = page === 'app' ? '/app' + (tab === 'best-bets' ? '#best-bets' : tab === 'research' ? '#research/' + next.researchRoute : tab === 'assistant' ? '#assistant' : tab === 'tracked' ? '#tracked' : tab === 'scores' ? '#fixtures' : tab === 'parlays' ? '#parlays' : '') : '/';
     if (!restored) history[previous ? 'pushState' : 'replaceState'](next, '', url + (previous ? '' : location.search));
     const view = document.getElementById(page === 'app' ? viewId : 'landingPage');
     ui.enter(view, restored ? -1 : 1);
@@ -2059,6 +2060,21 @@ const slip = {
     return true;
   },
 
+  // A whole parlay at once (D175): all of its legs or none. `fresh` empties the slip first. Legs already in it stay.
+  addAll(legs, { fresh = false } = {}) {
+    const before = this.legs;
+    if (fresh) this.legs = [];
+    for (const args of legs) {
+      if (this.legs.some(l => l.key === `${args[0]}|${args[1]}`)) continue;
+      if (this.add(...args) !== null) continue;
+      this.legs = before; // refused: the slip says why, and is as it was
+      this._render();
+      this._update();
+      return false;
+    }
+    return true;
+  },
+
   _notice(text) {
     this.notice = text;
     this._render();
@@ -2157,6 +2173,7 @@ const slip = {
     if (bar) bar.classList.toggle('hidden', n === 0);
     this.researchBar();
     globalThis.spixTracker?.onSlipChange(); // D143; globalThis so the slip also runs outside a browser (tests)
+    globalThis.spixParlays?.onSlipChange(); // D175
   },
 
   _calcPayout() {
@@ -4300,7 +4317,7 @@ const initialPath = window.location.pathname.replace(/\/+$/, '') || '/';
 const initialAnchor = initialPath === '/app' ? '' : location.hash;
 appModule._previewOn(); // D84: remember ?preview= before the first page change drops the query
 router.go(initialPath === '/app' ? 'app' : 'landing',
-  location.hash.startsWith('#research') ? 'research' : location.hash === '#best-bets' ? 'best-bets' : location.hash === '#assistant' ? 'assistant' : location.hash === '#tracked' ? 'tracked' : location.hash === '#fixtures' ? 'scores' : 'fixtures', null,
+  location.hash.startsWith('#research') ? 'research' : location.hash === '#best-bets' ? 'best-bets' : location.hash === '#assistant' ? 'assistant' : location.hash === '#tracked' ? 'tracked' : location.hash === '#fixtures' ? 'scores' : location.hash === '#parlays' ? 'parlays' : 'fixtures', null,
   location.hash.startsWith('#research/') ? location.hash.slice('#research/'.length) : 'players');
 
 if (initialAnchor && document.getElementById(initialAnchor.slice(1))) {

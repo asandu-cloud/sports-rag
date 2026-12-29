@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#0246A4">
   <script>try{var t=localStorage.getItem('spix-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}try{var q=new URLSearchParams(location.search).get('logo');if(q==='old'||q==='new')sessionStorage.setItem('spix-logo',q);if(sessionStorage.getItem('spix-logo')==='old')document.documentElement.dataset.logo='old';}catch(e){}</script>
   <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=matchday-20261229a">
+  <link rel="stylesheet" href="/static/style.css?v=parlays-20261230a">
   <link rel="stylesheet" href="/static/timetable.css?v=tt-20261204b">
   <link rel="stylesheet" href="/static/landing.css?v=wins-20261112a">
   <link rel="stylesheet" href="/static/home-hero.css?v=home-20261113a">
@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/static/loaders.css?v=loaders-20261227a">
   <link rel="stylesheet" href="/static/lineups.css?v=lineups-20261203a">
   <link rel="stylesheet" href="/static/fixtures-tab.css?v=prices-20261230a">
+  <link rel="stylesheet" href="/static/parlays.css?v=parlays-20261230b">
 </head>
 <body>
 
@@ -44,6 +45,7 @@
         <!-- App nav links -->
         <button class="nav-link app-nav hidden" data-view="scores" onclick="app.switchTab('scores')"><span class="nav-name">Fixtures</span></button>
         <button class="nav-link app-nav hidden" data-view="fixtures" onclick="app.switchTab('fixtures')"><span class="nav-name">Matchday</span></button>
+        <button class="nav-link app-nav hidden" data-view="parlays" onclick="app.switchTab('parlays')"><span class="nav-name">Parlays</span></button>
         <button class="nav-link app-nav hidden" data-view="research" onclick="app.switchTab('research')"><span class="nav-name">Research Area</span></button>
         <button class="nav-link app-nav hidden" data-view="assistant" onclick="app.switchTab('assistant')"><span class="nav-name">Research Assistant</span></button>
         <button class="nav-link app-nav hidden" data-view="best-bets" onclick="app.switchTab('best-bets')"><span class="nav-name">Best Bets</span></button>
@@ -275,6 +277,16 @@
           </div>
         </section>
 
+        <!-- Parlays (D175): today and the 14 days before it, one parlay at a time (parlays.js) -->
+        <section class="app-view hidden" id="viewParlays" aria-labelledby="parlaysTitle">
+          <div class="page-header">
+            <h1 class="page-title" id="parlaysTitle">Parlays</h1>
+            <p class="page-subtitle">Doubles and trebles from different matches, picked once a day.</p>
+          </div>
+          <div class="ply-page" id="parlaysBody"></div>
+          <p class="ply-care">Chances come from statistical models, not certainties. Odds are what bookmakers typically pay, and they change. Cards: a yellow is 1, a red 2, at most 3 a player. 18+ · Betting involves risk. <a href="https://www.gamcare.org.uk/get-support/" target="_blank" rel="noopener">Get help from GamCare</a></p>
+        </section>
+
         <section class="app-view hidden" id="viewTracked" aria-labelledby="trackedTitle">
           <div class="page-header tk-head">
             <div>
@@ -398,6 +410,7 @@
     <nav class="mobile-menu-nav" aria-label="Matchday sections">
       <button class="mobile-menu-link" type="button" data-view="scores" onclick="mobileMenu.go('scores')"><span>Fixtures</span><small>Every match by day, live scores and results</small></button>
       <button class="mobile-menu-link" type="button" data-view="fixtures" onclick="mobileMenu.go('fixtures')"><span>Matchday</span><small>Every match on the board, with its Match Read</small></button>
+      <button class="mobile-menu-link" type="button" data-view="parlays" onclick="mobileMenu.go('parlays')"><span>Parlays</span><small>Doubles and trebles from different matches</small></button>
       <button class="mobile-menu-link" type="button" data-view="research" onclick="mobileMenu.go('research')"><span>Research Area</span><small>Players, teams and referees</small></button>
       <button class="mobile-menu-link" type="button" data-view="assistant" onclick="mobileMenu.go('assistant')"><span>Research Assistant</span><small>Ask about a team, player or referee</small></button>
       <button class="mobile-menu-link" type="button" data-view="best-bets" onclick="mobileMenu.go('best-bets')"><span>Best Bets</span><small>Up to five of the clearest reads</small></button>
@@ -443,7 +456,8 @@
   <script src="/static/lineups.js?v=lineups-20261203a"></script>
   <script type="module" src="/static/research/research.js?v=research-20261229e"></script>
   <script src="/static/timetable.js?v=tt-20261204a"></script>
-  <script src="/static/app.js?v=tracking-20261230a"></script>
+  <script src="/static/app.js?v=parlays-20261230a"></script>
+  <script src="/static/parlays.js?v=parlays-20261230b"></script>
   <script src="/static/fixture-prices.js?v=prices-20261230a"></script>
   <script src="/static/fixtures-tab.js?v=prices-20261230a"></script>
   <script src="/static/home-hero.js?v=home-20261217a"></script>

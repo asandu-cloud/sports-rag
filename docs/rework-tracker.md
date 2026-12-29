@@ -6639,6 +6639,22 @@ under Live); the board now asks the schedule for the whole day to know this, and
 The loading outline has the new card's shape. Display only. Checked on real cards for 27 and 29 Dec: desktop, tablet,
 phone, dark. style.css and app.js `matchday-20261227a`, loaders `loaders-20261227a`. 32 JS files pass.
 
+### D175
+
+**D175 — The Parlays tab (30 Dec; owner chose "One at a time" of three mockups: "You will build one at a time";
+frontend).** Spec `docs/superpowers/specs/2026-12-30-parlays-tab-design.md`; the parlays are D171's and the days D178's,
+and it needs D178 to show anything. Its own tab after Matchday (`#parlays`): today and the 14 days before it, the day's list,
+one parlay in full with its reasons as bars. **The owner's record decision:** it starts on 16 December and is a moving
+window ("not keep showcasing the older bets, as the model behind it might change when we find new edge"). Backend and
+frontend had advised starting on 30 December, because 16 to 29 December are a replay on matches that helped choose the
+rules. They show without a label (owner, through the orchestrator: no real users yet, and the last of them leaves the window
+on 13 January), but never add to the page's win count, and the page cannot browse outside the window. **If members get in
+before 13 January, the label question comes back to the owner.** Inside the window every parlay shows, won or lost. One tap puts the whole parlay in the slip, all of it or none (`slip.addAll`); a slip with other bets is
+asked about first: a new slip, or add to it (owner). Seven tab names fit one row from 820px. New files `parlays.js`,
+`parlays.css` (`parlays-20261230b`); app.js and style.css are `parlays-20261230a`. The match page's parlays come later (owner). Checked
+on the replay's days: desktop, tablet, phone, light, dark, every state, the slip. Then against backend's D178 (e2442f6)
+on six dates from 30 December to 13 January: 128 views, none broken, and on the 13th no replayed day is left.
+
 ### D176
 
 **D176 — Fixtures tab: the Prices tab with every market (30 Dec; owner approved the mockup: "dropdown version looks
