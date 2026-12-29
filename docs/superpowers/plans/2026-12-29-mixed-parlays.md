@@ -58,7 +58,7 @@ call it: `sync-schedule` once its lock is released, and a best-effort step in th
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The rules | To do | | |
+| 1. The rules | In progress | | |
 | 2. The final exam | To do | | |
 | 3. The replay | To do | | |
 | 4. The store and the daily run | To do | | |
