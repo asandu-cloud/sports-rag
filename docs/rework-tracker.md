@@ -6653,7 +6653,7 @@ style.css and app.js `matchday-20261229a`. 35 JS files pass.
 ### D171
 
 **D171 — Mixed parlays (29 Dec; owner asked for a parlays tab, no bookmaker named, not cards only; backend).** Design
-`docs/superpowers/specs/2026-12-29-mixed-parlays-design.md`, waiting for the owner's approval; nothing built, no pick,
+`docs/superpowers/specs/2026-12-29-mixed-parlays-design.md`, approved by the owner 29 Dec; nothing built, no pick,
 switch or `.env` change. Doubles and trebles from different matches: one Over cards bet with a strict referee, and goals,
 result or handicap bets against scoring runs. Findings behind it (throwaway tests, 1,310 matches since 9 Oct, archived
 morning odds; seasons 2023–2025 untouched):
@@ -6668,9 +6668,16 @@ morning odds; seasons 2023–2025 untouched):
 - Together: 103 doubles, 48.5% won at 2.29, +9.7% [−9.5, +28.1] (expected +5.4%); 62 trebles +27.5% [−15.1, +73.6]
   (expected +6.1%). Not proven, so it runs hidden first.
 - Combined same-match prices return −6% at the best one per match.
-- **Open, separate:** stored card totals (`market_results.from_events`) count bookings of people off the pitch and disagree
-  with player statistics on 2.4% of card bets; blanket Over cards goes from +1.5% to −2.0% on the player count. Betano,
-  Superbet and Unibet count only players on the pitch. Card results already shown may be affected.
+- **Approved 29 Dec (owner).** Plan `docs/superpowers/plans/2026-12-29-mixed-parlays.md`.
+- **Card count checked the same day (read only, 1,308 matches).** Neither count was right. Match events
+  (`_card_points`, used by `from_events` and the bet tracker) include staff and unused substitutes: 125 matches too high.
+  Player statistics leave out the yellow before a second-yellow red: 86 matches too low. Right: events, for players who
+  played. Betano, Superbet and Unibet count that way (yellow 1, red 2, at most 3 a player). All 9 card picks shown before
+  kickoff were graded correctly; 1.1–1.5% of the graded card bets in the price table (bets 80, 82, 83), which feed
+  Priced like this, flip. **The fix waits for the owner.**
+- With the right count: referees t = 3.8 (Pinnacle t = 2.2), 368 card bets 63.3% won at 1.68, +6.3% [−0.8, +14.2];
+  106 doubles 50.0% won, +12.2% [−8.3, +33.1]; 63 trebles 38.1% won, +24.5% [−16.6, +71.9]. The figures above used the
+  player statistics.
 
 ### D168
 

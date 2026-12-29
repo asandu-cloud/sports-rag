@@ -1,6 +1,8 @@
 # Mixed parlays: design (D171, backend)
 
-**Status:** written 29 Dec 2026 for the owner's approval. Nothing is built.
+**Status:** approved by the owner 29 Dec 2026 ("YES AND YES"). Nothing is built. Corrected the same day, before any
+build: the card count (see "Counting cards"), so the card weights and the evidence moved a little, and the daily run
+now starts after the schedule job lets go of the database.
 The owner said yes to the approach on 29 Dec, from https://claude.ai/artifact/QfvY3pvwPYz2Lp5cT3DFMy ("Spix Mixed
 Parlays", version 2). This covers the backend. The tab's look is the frontend's, later, under its own D-number.
 
@@ -31,7 +33,7 @@ bookmaker. **It would be a failure if** the tab filled empty days with weaker pa
 ## The two reasons
 
 1. **Strict referees.** The odds barely account for how many cards a referee shows. On 1,002 matches this season the
-   effect is t = 3.6 beyond typical morning odds, and t = 2.1 beyond Pinnacle's (637 matches). It is there in October,
+   effect is t = 3.8 beyond typical morning odds, and t = 2.2 beyond Pinnacle's (637 matches). It is there in October,
    November and December. Past strictness predicted cards in every season since 2019.
 2. **Scoring runs cool down.** Teams on a scoring run score less than the odds expect, and the reverse. Learned on
    2012–2022 (t = −5.4), then tried once on this season: 254 bets, 69% won at 1.51, +3.0% [−4.1, +10.7].
@@ -47,7 +49,7 @@ One bet per match in each pool, the one furthest above break-even. Break-even me
 - *Strictness* = the sum, over the referee's last 60 matches, of cards minus the competition's average (its last 400
   matches; 4.3 with fewer than 40), divided by (matches + 25). At least 10 matches. Yellow 1, red 2.
 - *Market chance* = each bookmaker's Over and Under with the margin removed in proportion, averaged, without Pinnacle.
-- *Chance*: log-odds of the market chance + 0.1233 + 0.5145 × strictness. Kept at break-even or better.
+- *Chance*: log-odds of the market chance + 0.1321 + 0.5345 × strictness. Kept at break-even or better.
 
 **Other bets.** Result, double chance, goals, team goals, first-half goals and handicap (bets 1, 12, 5, 16, 17, 6, 4).
 - *Market chance* = the middle of Pinnacle's fair chance and the other bookmakers' average fair chance (power method).
@@ -75,19 +77,23 @@ At typical morning odds, 9 October to 28 December, 1,310 matches, 65 match days:
 
 | Kind | Parlays | Won | Expected to win | Odds | Expected return | Return | Likely range |
 |---|---|---|---|---|---|---|---|
-| Mixed double | 103 | 48.5% | 46.8% | 2.29 | +5.4% | +9.7% | −9.5% to +28.1% |
-| Mixed treble | 62 | 38.7% | 33.1% | 3.34 | +6.1% | +27.5% | −15.1% to +73.6% |
+| Mixed double | 106 | 50.0% | 47.1% | 2.28 | +5.6% | +12.2% | −8.3% to +33.1% |
+| Mixed treble | 63 | 38.1% | 33.3% | 3.32 | +6.4% | +24.5% | −16.6% to +71.9% |
 
 - Many ideas were tried the same day, and the 1% limit was set after seeing this season. New matches will do worse.
 - The card adjustment was judged on each month with weights from the other two. The weights above use all three.
 - About half of the card bets had one bookmaker's price as the typical price.
 - **Counting cards.** Betano, Superbet and Unibet count as Spix does: yellow 1, red 2, at most 3 a player, nobody off the
   pitch (xbets.ro, Newsweek România). Betfair counts a red as 1. Bet365, 1xBet and Pinnacle are not confirmed: their
-  rules pages could not be read. With a red as 1, the doubles returned about +5% in the test.
+  rules pages could not be read. With a red as 1, the doubles returned about +6% in the test.
+- **Where the count comes from:** match events, for players who played. API-Football's player statistics leave out the
+  yellow before a second-yellow red (86 matches of 1,308), and the events alone include staff and unused substitutes.
+  The first test used the statistics; these figures use the right count.
 
 ## How it runs while hidden
 
-- **When.** The hourly schedule job (`sync-schedule`) runs it once a day, on its first run after 11:00 Romanian time, for
+- **When.** Once a day, straight after the first hourly schedule job (`sync-schedule`) that ends after 11:00 Romanian
+  time. That job locks the database, so this starts only once the lock is released. For
   matches kicking off at least 30 minutes later. It is best effort: a failure is logged and never fails the job. No new
   server unit, API request, `.env` line or switch.
 - **What it reads.** Odds from the archive (every 3 hours), read only. Matches, referees and team statistics from
@@ -95,8 +101,8 @@ At typical morning odds, 9 October to 28 December, 1,310 matches, 65 match days:
   day it cannot finish by 14:00 is recorded as missed, never filled in later.
 - **What it writes.** Its own file, `Index/parlays.sqlite3`: every bet in both pools, every parlay, the rule version, the
   odds time, and for each match whether the referee was named by then. Published rows are never changed.
-- **Results.** The daily refresh grades them after `market_results_file`. Cards are counted from the player statistics,
-  players on the pitch only. A postponed match drops out and the odds are worked out again.
+- **Results.** The daily refresh grades them after `market_results_file`. Cards are counted from the match
+  events, for players who played. A postponed match drops out and the odds are worked out again.
 - **Later odds.** The same step notes the typical odds three hours after publishing and at kickoff, from the archive.
 - **Not shown anywhere.** No API, page, match card, dashboard or Telegram change. No published pick moves.
 
@@ -105,7 +111,7 @@ New code: `services/parlays.py` (rules, pure), `services/parlays_store.py` (file
 
 ## Before the hidden run
 
-1. **Replay.** The production code must give the same 103 doubles and 62 trebles from the stored odds, using the test's
+1. **Replay.** The production code must give the same 106 doubles and 63 trebles from the stored odds, using the test's
    month-by-month card weights. Two known differences are allowed and listed: referee names are matched with the Research
    Area's key, and any match whose statistics changed since.
 2. **One final exam for scoring runs.** Seasons 2023–2025 have never been used to choose these rules. One run, no
@@ -154,5 +160,6 @@ matches.
 
 ## Found on the way, separate from this
 
-Spix's stored card totals come from match events and include bookings of people not on the pitch. They disagree with the
-player statistics on about 1 card bet in 40 (2.4%). It affects card results already shown, so it gets its own look.
+Spix's stored card totals come from match events and include staff and unused substitutes: 125 of 1,308 matches are too
+high, and 1.1–1.5% of the graded card bets in the price table flip. None of the 9 card picks shown before kickoff was
+graded wrongly. The fix is the owner's decision and is not part of this work; the parlays use their own correct count.
