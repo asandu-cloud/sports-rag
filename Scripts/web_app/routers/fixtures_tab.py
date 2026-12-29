@@ -14,7 +14,7 @@ from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, List, Mapping, Optional, Tuple
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Response
 
 logger = logging.getLogger("web_app.fixtures_tab")
 router = APIRouter(prefix="/api/fixtures-tab", tags=["fixtures-tab"])
@@ -26,6 +26,7 @@ BUSY = "The daily data refresh is running. Try again in a few minutes."
 _CACHE: Dict[str, Tuple[datetime, List[Dict[str, Any]]]] = {}
 _TALLIES: "OrderedDict[str, Dict[str, int]]" = OrderedDict()  # a final match's tally never changes
 _LOCK = threading.Lock()
+_KICKOFFS: "OrderedDict[str, str]" = OrderedDict()  # for the Prices tab while the refresh writes
 _FEED = None
 _ARCHIVE = None
 
@@ -281,6 +282,10 @@ def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, An
                                         bookings=base.get("bookings")))}
     half_time, cards = (dict(zip(("home", "away"), pair)) if pair else None
                         for pair in ((facts or {}).get("ht"), (facts or {}).get("cards")))
+    if answer and facts is None and item["status"] not in NOT_STARTED:  # from half-time on, while the match goes on
+        halves = (answer.get("score") or {}).get("halftime") or {}
+        if None not in (halves.get("home"), halves.get("away")):
+            half_time = {side: halves[side] for side in ("home", "away")}
     found = _match_read(reads, now, event_id)
     read, picks = None, []
     if found is not None:
@@ -295,3 +300,48 @@ def match(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Dict[str, An
                                                             "corners": None},
                        "history": prices.get("history") or [], "as_of": prices.get("as_of"),
                        "frozen": prices.get("frozen")}}
+
+
+def _read_kickoff(event_id: str) -> Optional[str]:
+    """A stored match's kickoff, or None when Spix does not know the match."""
+    from data_platform.db import session_scope
+    from data_platform.models import Fixture
+    from data_platform.services import refresh_coordination
+
+    with refresh_coordination.read_gate(), session_scope() as session:
+        found = session.query(Fixture.kickoff_utc).filter(Fixture.api_football_id == int(event_id)).scalar()
+    if found is None:
+        return None
+    return (found.replace(tzinfo=timezone.utc) if found.tzinfo is None else found.astimezone(timezone.utc)).isoformat()
+
+
+@router.get("/match/{event_id}/prices")
+def match_prices(event_id: Annotated[str, Path(pattern=r"^\d{1,12}$")]) -> Response:
+    """Every archived price of a match up to kickoff, all 19 markets with their lines (``fixture-prices.v1``, D177)."""
+    global _ARCHIVE
+    from data_platform.services.fixture_prices import Archive
+    from data_platform.services.refresh_coordination import RefreshBusy
+
+    now = _now()
+    try:
+        kickoff = _read_kickoff(event_id)
+        if kickoff is None:
+            raise HTTPException(status_code=404, detail="Spix doesn't know this match.")
+        with _LOCK:
+            _KICKOFFS[event_id] = kickoff
+            while len(_KICKOFFS) > TALLIES_KEPT:
+                _KICKOFFS.popitem(last=False)
+    except RefreshBusy:
+        kickoff = _KICKOFFS.get(event_id)
+        if kickoff is None:
+            raise HTTPException(status_code=503, detail=BUSY, headers={"Retry-After": "600"})
+    if not now.date() - WINDOW <= datetime.fromisoformat(kickoff).date() <= now.date() + WINDOW:
+        raise HTTPException(status_code=404, detail="This match is outside the Fixtures tab's days.")
+    try:
+        _ARCHIVE = _ARCHIVE or Archive()
+        answer = _ARCHIVE.every_price(event_id, kickoff, now_iso=now.isoformat())
+    except Exception as exc:
+        logger.warning("Fixtures tab price history unavailable: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="The prices can't be read right now. Try again in a minute.",
+                            headers={"Retry-After": "60"})
+    return Response(content=answer, media_type="application/json")

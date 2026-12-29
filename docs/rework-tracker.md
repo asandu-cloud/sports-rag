@@ -6672,6 +6672,21 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D177
+
+**D177 — Every archived price for the Prices tab (29 Dec; owner approved the mockup; backend, for the frontend's D176).** Spec
+`docs/superpowers/specs/2026-12-30-fixture-prices-design.md` (frontend's branch), its section "Data". Read only over the odds
+archive: no pick, schema, switch, `.env` change or API request.
+- **`GET /api/fixtures-tab/match/{event_id}/prices`** (`fixture-prices.v1`, `fixture_prices.Archive.every_price`): every archived
+  update up to kickoff and all 19 markets, half lines and a handicap's 0, each side as its changes only `[time index, middle,
+  lowest, highest, bookmakers]`. A bookmaker counts where it prices every side. Handicaps go by the home side's line. 404 as
+  the match route; 503 while the refresh writes unless the kickoff is known, and when the archive cannot be read.
+- **Kept in memory** per match until a new update comes (100 matches); a match that has kicked off gets no more. On the Mac's
+  copy (22 to 23 updates): 0.11 to 0.13 s the first time, 1 ms after, 31 to 44 kB, about 7 kB gzipped.
+- **`half_time`** on the match route now also shows from half-time on while the match goes on, from the live answer.
+- `prices.markets` and `prices.history` stay until the frontend's page no longer uses them.
+- 13 tests; suite 4,178 passed, 5 skipped; golden unchanged.
+
 ### D174
 
 **D174 — The data for sixteen more Research statistics (29 Dec; owner approved the renders; backend, for the frontend's
