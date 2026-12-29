@@ -312,10 +312,11 @@ def _minute(item: Mapping[str, Any]) -> Tuple[int, int]:
 
 
 def from_events(events: Sequence[Mapping[str, Any]], *, home: int, away: int, home_goals: int,
-                away_goals: int) -> Dict[str, Any]:
+                away_goals: int, bookings: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Half-time score, first and last scorer and cards on Spix's count from a match's events (API-Football shape).
     Halves and scorers only when the goals in the events add up to the full-time score (an own goal may be filed
-    under either team; the filing that adds up is used). Cards only when the match has events."""
+    under either team; the filing that adds up is used). Cards only when the match has events; ``bookings`` says
+    which of them are people who played (``bet_tracker_rules._card_points``)."""
     from .bet_tracker_rules import _card_points
 
     goals = sorted(((_minute(e), index, e) for index, e in enumerate(events)
@@ -341,7 +342,7 @@ def from_events(events: Sequence[Mapping[str, Any]], *, home: int, away: int, ho
                 found.update(ht=tuple(halves["1h"]), first_scorer=scorers[0] if scorers else None,
                              last_scorer=scorers[-1] if scorers else None)
                 break
-    points = _card_points(list(events)) if events else None
+    points = _card_points(list(events), **(bookings or {})) if events else None
     if points is not None:
         per_team = {str(home): 0, str(away): 0}
         for (team, _player), value in points.items():
@@ -354,13 +355,40 @@ def from_events(events: Sequence[Mapping[str, Any]], *, home: int, away: int, ho
 PLAYER_FIELDS = ("goals", "assists", "shots_total", "shots_on", "fouls_committed")
 
 
-def half_time_and_cards(events: Any, *, home: Any, away: Any, home_goals: Any, away_goals: Any) -> Dict[str, Any]:
+def half_time_and_cards(events: Any, *, home: Any, away: Any, home_goals: Any, away_goals: Any,
+                        bookings: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """The two facts the half and cards markets grade on, ``ht`` and ``cards`` as (home, away): None when the events
     do not give one, so its picks wait."""
     if not events or None in (home, away, home_goals, away_goals):
         return {"ht": None, "cards": None}
-    found = from_events(events, home=home, away=away, home_goals=home_goals, away_goals=away_goals)
+    found = from_events(events, home=home, away=away, home_goals=home_goals, away_goals=away_goals, bookings=bookings)
     return {"ht": found.get("ht"), "cards": found.get("cards")}
+
+
+def stored_bookings(session: Any, fixture_ids: Iterable[int]) -> Dict[int, Dict[str, Any]]:
+    """``from_events``' ``bookings`` of each stored match (internal ids): both teams' own card totals, and the players
+    listed without a minute, once anyone has one. The caller holds the gate."""
+    from sqlalchemy import select
+
+    from ..models import FixturePlayerStats, FixtureTeamStats, Player, Team
+
+    ids = list(fixture_ids)
+    booked: Dict[int, Dict[int, Tuple[Any, Any]]] = {}
+    minutes: Dict[int, Dict[Any, Any]] = {}
+    if ids:
+        for fixture_id, team, yellow, red in session.execute(
+                select(FixtureTeamStats.fixture_id, Team.api_football_id, FixtureTeamStats.yellow_cards,
+                       FixtureTeamStats.red_cards).join(Team, Team.id == FixtureTeamStats.team_id)
+                .where(FixtureTeamStats.fixture_id.in_(ids))):
+            booked.setdefault(fixture_id, {})[team] = (yellow, red)
+        for fixture_id, player, played in session.execute(
+                select(FixturePlayerStats.fixture_id, Player.api_football_id, FixturePlayerStats.minutes)
+                .join(Player, Player.id == FixturePlayerStats.player_id)
+                .where(FixturePlayerStats.fixture_id.in_(ids))):
+            minutes.setdefault(fixture_id, {})[player] = played
+    return {fixture_id: {"booked": booked.get(fixture_id, {}),
+                         "unused": {player for player, played in minutes.get(fixture_id, {}).items() if not played}
+                         if any(minutes.get(fixture_id, {}).values()) else set()} for fixture_id in ids}
 
 
 def stored_half_time_and_cards(session: Any, fixture_ids: Iterable[int]) -> Dict[int, Dict[str, Any]]:
@@ -383,8 +411,10 @@ def stored_half_time_and_cards(session: Any, fixture_ids: Iterable[int]) -> Dict
                                   Fixture.away_goals)
                            .join(home, home.id == Fixture.home_team_id).join(away, away.id == Fixture.away_team_id)
                            .where(Fixture.id.in_(ids)))
+    bookings = stored_bookings(session, ids)
     return {fixture_id: half_time_and_cards(events.get(fixture_id), home=home_id, away=away_id,
-                                            home_goals=home_goals, away_goals=away_goals)
+                                            home_goals=home_goals, away_goals=away_goals,
+                                            bookings=bookings[fixture_id])
             for fixture_id, home_id, away_id, home_goals, away_goals in rows}
 
 
@@ -429,6 +459,7 @@ def stored_matches(fixture_ids: Iterable[int], *, session_factory=None, gate=Non
                                    .where(FixtureEvent.fixture_id.in_(list(internal)))
                                    .order_by(FixtureEvent.fixture_id, FixtureEvent.event_index)):
             events.setdefault(row.fixture_id, []).append(row.raw_json or {})
+        bookings = stored_bookings(session, internal)
         players: Dict[int, List[Dict[str, Any]]] = {}
         for row in session.execute(
                 select(FixturePlayerStats.fixture_id, FixturePlayerStats.team_id, FixturePlayerStats.minutes,
@@ -449,7 +480,8 @@ def stored_matches(fixture_ids: Iterable[int], *, session_factory=None, gate=Non
             match["corners"] = tuple(pair)
         if match["home_goals"] is not None and match["away_goals"] is not None:
             match.update(from_events(events.get(fixture_id, []), home=home_api, away=away_api,
-                                     home_goals=match["home_goals"], away_goals=match["away_goals"]))
+                                     home_goals=match["home_goals"], away_goals=match["away_goals"],
+                                     bookings=bookings[fixture_id]))
         if players.get(fixture_id):
             match["players"] = players[fixture_id]
     return found
@@ -484,3 +516,37 @@ def grade_pending(path: Path, loader: Callable[[List[int]], Mapping[int, Mapping
             added["matches"] += 1
             added["results"] += len(rows)
     return added
+
+
+CARD_BETS = (*CARD_TOTALS, 81)
+
+
+def regrade_cards(path: Path, loader: Callable[[List[int]], Mapping[int, Mapping[str, Any]]]) -> Dict[str, int]:
+    """Grade the card bets of every graded match again (29 Dec: only people who played are counted) and update the
+    results that change; nothing else moves. A bet never graded stays ``unknown``: this corrects results, it does not
+    add any. A match with no card count now keeps its grades (``left``)."""
+    counts = {"matches": 0, "checked": 0, "changed": 0, "matches_changed": 0, "left": 0}
+    marks = ",".join("?" * len(CARD_BETS))
+    with closing(sqlite3.connect(str(path))) as db:
+        found: Dict[int, List[Any]] = {}
+        for rowid, fixture_id, *bet in db.execute(
+                f"SELECT rowid, fixture_id, bet_id, selection, line, player, result FROM results "
+                f"WHERE bet_id IN ({marks}) AND result != 'unknown' ORDER BY fixture_id", CARD_BETS):
+            found.setdefault(fixture_id, []).append((rowid, bet))
+        facts = loader(list(found)) or {} if found else {}
+        changes = []
+        for fixture_id, rows in found.items():
+            counts["matches"] += 1
+            counts["checked"] += len(rows)
+            match = facts.get(fixture_id)
+            if not match or (match.get("status") in FINAL and not match.get("cards")):
+                counts["left"] += 1
+                continue
+            new = [(result, rowid) for rowid, (bet_id, selection, line, player, old) in rows
+                   if (result := grade(bet_id, selection, line, player, match)) != old]
+            changes += new
+            counts["matches_changed"] += bool(new)
+        with db:
+            db.executemany("UPDATE results SET result = ? WHERE rowid = ?", changes)
+        counts["changed"] = len(changes)
+    return counts

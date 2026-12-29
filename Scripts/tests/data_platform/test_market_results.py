@@ -122,6 +122,17 @@ def test_halves_scorers_and_cards_come_from_the_events():
     assert facts["cards"] == (2, 1)  # red 2, yellow 1
 
 
+def test_only_people_who_played_are_booked():
+    from data_platform.services.market_results import half_time_and_cards
+
+    events = [event(30, "Card", "Yellow Card", 1, 11), event(60, "Card", "Yellow Card", 1),
+              event(70, "Card", "Yellow Card", 2, 29), event(80, "Card", "Yellow Card", 2, 40)]
+    facts = half_time_and_cards(events, home=1, away=2, home_goals=0, away_goals=0,
+                                bookings={"booked": {1: (1, 0), 2: (2, 0)}, "unused": {29}})
+    assert facts["cards"] == (1, 1)  # out: the home coach and the away substitute who never came on
+    assert half_time_and_cards(events, home=1, away=2, home_goals=0, away_goals=0)["cards"] == (1, 2)
+
+
 def test_events_that_disagree_with_the_score_give_no_halves():
     from data_platform.services.market_results import from_events
 
@@ -153,12 +164,16 @@ def test_stored_matches_reads_score_corners_events_and_players_who_played(sessio
                     away_team_id=beta.id, status="FT", home_goals=1, away_goals=0, kickoff_utc=now)
         s.add(f); s.flush()
         s.add_all([FixtureTeamStats(fixture_id=f.id, team_id=alpha.id, opponent_team_id=beta.id, is_home=True,
-                                    corners=7),
+                                    corners=7, yellow_cards=1, red_cards=0),
                    FixtureTeamStats(fixture_id=f.id, team_id=beta.id, opponent_team_id=alpha.id, is_home=False,
                                     corners=2),
                    FixtureEvent(fixture_id=f.id, event_index=0, team_api_id=1, player_api_id=11, elapsed=50,
                                 event_type="Goal", detail="Normal Goal", fetched_at=now,
                                 raw_json=event(50, "Goal", "Normal Goal", 1, 11)),
+                   *[FixtureEvent(fixture_id=f.id, event_index=index, team_api_id=1, player_api_id=player, elapsed=60,
+                                  event_type="Card", detail="Yellow Card", fetched_at=now,
+                                  raw_json=event(60, "Card", "Yellow Card", 1, player))
+                     for index, player in ((1, 11), (2, 19), (3, None))],  # Saka, the unused substitute, the coach
                    FixturePlayerStats(fixture_id=f.id, player_id=saka.id, team_id=alpha.id, minutes=90, goals=1,
                                       assists=0, shots_total=3, shots_on=2, fouls_committed=1),
                    FixturePlayerStats(fixture_id=f.id, player_id=bench.id, team_id=alpha.id, minutes=None),
@@ -168,11 +183,37 @@ def test_stored_matches_reads_score_corners_events_and_players_who_played(sessio
     assert list(found) == [501]
     match = found[501]
     assert (match["status"], match["home_goals"], match["corners"], match["ht"]) == ("FT", 1, (7, 2), (0, 0))
-    assert match["first_scorer"] == 11 and match["cards"] == (0, 0)
+    assert match["first_scorer"] == 11 and match["cards"] == (1, 0)
     assert match["players"] == [{"api_id": 11, "name": "B. Saka", "side": "home", "goals": 1, "assists": 0,
                                  "shots_total": 3, "shots_on": 2, "fouls_committed": 1},
                                 {"api_id": 23, "name": "K. Sub", "side": "away", "goals": 0, "assists": 0,
                                  "shots_total": 0, "shots_on": 0, "fouls_committed": 0}]  # the API leaves zeros empty
+
+
+def test_card_results_are_graded_again_and_nothing_else_moves(tmp_path):
+    import sqlite3
+
+    from data_platform.services import market_results, price_table
+
+    path = tmp_path / "p.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript(price_table.SCHEMA + market_results.SCHEMA)
+        db.executemany("INSERT INTO results VALUES (?, ?, ?, ?, ?, ?)", [
+            (501, 80, "Over", 3.5, None, "won"), (501, 80, "Under", 3.5, None, "lost"),
+            (501, 82, "Over", 1.5, None, "won"), (501, 5, "Over", 2.5, None, "lost"),
+            (501, 81, "Home", -0.5, None, "unknown"),
+            (502, 80, "Over", 3.5, None, "won")])
+        db.executemany("INSERT INTO graded VALUES (?, 'FT', 'then', 4, 0)", [(501,), (502,)])
+    match = {"status": "FT", "home_goals": 1, "away_goals": 0, "cards": (2, 1)}
+    counts = market_results.regrade_cards(path, lambda ids: {501: match, 502: {**match, "cards": None}})
+    assert counts == {"matches": 2, "checked": 4, "changed": 2, "matches_changed": 1, "left": 1}
+    with sqlite3.connect(path) as db:
+        rows = db.execute("SELECT fixture_id, bet_id, selection, result FROM results ORDER BY fixture_id, bet_id, "
+                          "selection").fetchall()
+        assert db.execute("SELECT DISTINCT graded_at FROM graded").fetchall() == [("then",)]
+    assert rows == [(501, 5, "Over", "lost"), (501, 80, "Over", "lost"), (501, 80, "Under", "won"),
+                    (501, 81, "Home", "unknown"), (501, 82, "Over", "won"), (502, 80, "Over", "won")]  # no count for 502: its grades stay
+    assert market_results.regrade_cards(path, lambda ids: {501: match})["changed"] == 0
 
 
 def test_the_command_grades_with_the_gated_loader_and_a_failure_is_a_warning(tmp_path, monkeypatch, capsys):

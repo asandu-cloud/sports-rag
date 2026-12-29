@@ -104,6 +104,9 @@ def _row(match: Mapping[str, Any], minute: int, status: str, own_goal_for_event_
     statistics = [] if None in corners else [
         {"team": {"id": match["home_id"]}, "statistics": [{"type": "Corner Kicks", "value": corners[0]}]},
         {"team": {"id": match["away_id"]}, "statistics": [{"type": "Corner Kicks", "value": corners[1]}]}]
+    if status == "FT":  # the stored card totals are the final ones: they tell a player's card from a coach's
+        for side, (yellow, red) in zip(statistics, match["provider_cards"]):
+            side["statistics"] += [{"type": "Yellow Cards", "value": yellow}, {"type": "Red Cards", "value": red}]
     return {"fixture": {"id": int(match["event_id"]), "date": _kickoff(match["kickoff"]).isoformat(),
                         "status": {"short": status, "elapsed": minute}},
             "teams": {"home": {"id": match["home_id"], "name": match["home"]},
@@ -148,7 +151,9 @@ def replay(match: Mapping[str, Any], *, own_goal_for_event_team: bool, folder: P
              "corners_home": match["corners"][0], "corners_away": match["corners"][1],
              "ht": _score_at(match, 45, own_goal_for_event_team=own_goal_for_event_team),
              "cards": from_events(match["events"], home=match["home_id"], away=match["away_id"],
-                                  home_goals=match["goals"][0], away_goals=match["goals"][1]).get("cards")}
+                                  home_goals=match["goals"][0], away_goals=match["goals"][1],
+                                  bookings={"booked": dict(zip((match["home_id"], match["away_id"]),
+                                                               match["provider_cards"]))}).get("cards")}
     new = {market for market, _, _ in NEW_LEGS}
     checks = []
     for leg in bet["legs"]:

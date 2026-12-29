@@ -31,10 +31,42 @@ def test_cards_use_spix_count_yellow_1_red_2_at_most_3_per_player():
 
     events = [card(10, 1, 7), card(30, 1, 7, "Red Card"),          # second yellow: 1 + 2 = 3
               card(40, 2, 8, "Red Card"),                            # straight red: 2
-              card(50, 2, 9), card(60, 2, None),                     # a card with no player id still counts
+              card(50, 2, 9), card(60, 2, None),                     # no player id: counts, the team's yellows have it
               card(95, 1, 10)]                                       # extra time is not counted
-    state = match_state(row(status="ET", minute=95, events=events))
+    state = match_state(with_cards(row(status="ET", minute=95, events=events), home=(2, 1), away=(2, 1)))
     assert state["cards"] == (3, 4)
+
+
+def with_cards(answer, home, away):
+    for side, (yellow, red) in zip(answer["statistics"], (home, away)):
+        side["statistics"] += [{"type": "Yellow Cards", "value": yellow}, {"type": "Red Cards", "value": red}]
+    return answer
+
+
+def test_a_coachs_card_does_not_count():
+    """The feed gives a coach's booking no player id, and the team's own total leaves it out (Aston Villa v Brentford,
+    10 Oct). A real player the feed could not name is in the total (Espanyol v Getafe, 30 Nov)."""
+    from data_platform.services.bet_tracker_rules import match_state
+
+    events = [card(20, 1, 7), card(30, 1, None), card(40, 2, None), card(50, 2, None, "Red Card")]
+    assert match_state(with_cards(row(events=events), home=(1, None), away=(1, 0)))["cards"] == (1, 1)
+    assert match_state(row(events=events))["cards"] == (1, 0)          # the totals are not in yet
+    assert match_state(row(events=events, stats=False))["cards"] == (1, 0)
+
+
+def test_an_unused_substitutes_card_does_not_count():
+    from data_platform.services.bet_tracker_rules import match_state
+
+    def player(number, minutes):
+        return {"player": {"id": number}, "statistics": [{"games": {"minutes": minutes}}]}
+
+    came_on = {"time": {"elapsed": 58}, "team": {"id": 1}, "type": "subst", "player": {"id": 7}, "assist": {"id": 12}}
+    events = [card(30, 1, 7), card(50, 1, 11), came_on, card(59, 1, 12), card(59, 1, 13)]
+    answer = {**row(events=events), "players": [{"team": {"id": 1}, "players": [
+        player(7, 58), player(11, None), player(12, None)]}]}          # 12 has just come on; 13 is not listed
+    assert match_state(answer)["cards"] == (3, 0)
+    nobody = {**answer, "players": [{"team": {"id": 1}, "players": [player(7, None), player(11, None)]}]}
+    assert match_state(nobody)["cards"] == (4, 0)                      # no minutes at all yet: nothing to go by
 
 
 def test_stoppage_time_counts_and_a_cancelled_red_comes_off():
