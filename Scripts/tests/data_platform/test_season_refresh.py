@@ -37,6 +37,7 @@ def test_default_plan_refreshes_every_public_domestic_league_in_both_active_path
         "market_results_file",
         "match_before_kickoff_file",
         "shadow_picks_file",
+        "mixed_parlays_file",
         "research_ranks",
         "platform_health",
     ]
@@ -88,6 +89,7 @@ def test_new_league_plan_uses_canonical_features_not_legacy_output_scripts():
         "market_results_file",
         "match_before_kickoff_file",
         "shadow_picks_file",
+        "mixed_parlays_file",
         "research_ranks",
         "platform_health",
     ]
@@ -396,3 +398,14 @@ def test_step_waits_for_the_new_markets_switch(monkeypatch):
         monkeypatch.setenv("SPIX_NEW_MARKETS", value)
         names = [stage.name for stage in build_refresh_plan(season=2026, competitions=resolve_competitions(None))]
         assert "priced_markets_file" not in names and "priced_history_file" in names
+
+
+def test_the_mixed_parlays_settle_after_the_results(monkeypatch):
+    from data_platform.season_refresh import build_refresh_plan, resolve_competitions
+
+    plan = build_refresh_plan(season=2026, competitions=resolve_competitions(None))
+    names = [stage.name for stage in plan]
+    assert names.index("market_results_file") < names.index("mixed_parlays_file") < names.index("platform_health")  # D171
+    stage = plan[names.index("mixed_parlays_file")]
+    assert stage.command[1:] == ("-m", "Scripts.data_platform", "mixed-parlays-settle")
+    assert stage.accepted_exit_codes == (0, 1)

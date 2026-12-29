@@ -18,7 +18,7 @@ call it: `sync-schedule` once its lock is released, and a best-effort step in th
 | What | Value |
 |---|---|
 | `main` before this work | `b3299d6` |
-| Way back | Revert the merge and release; `Index/parlays.sqlite3` is read by nothing else and can stay |
+| Way back | Revert the merge and release; `Index/mixed_parlays.sqlite3` is read by nothing else and can stay |
 | Switches, `.env`, migrations, server units | None |
 
 ## Global Constraints
@@ -45,25 +45,28 @@ call it: `sync-schedule` once its lock is released, and a best-effort step in th
 
 | File | Holds |
 |---|---|
-| Create `Scripts/data_platform/services/parlays.py` | The rules. Pure: no files, clock or database |
-| Create `Scripts/data_platform/services/parlays_store.py` | `Index/parlays.sqlite3`, reading, the daily run, later odds, grading |
-| Create `Scripts/ops/parlays_exam.py` | The one-time exam on 2023–2025 |
-| Create `Scripts/ops/parlays_replay.py` | The replay against `Research/mixed-parlays-2026-12-29/` |
-| Create `Scripts/ops/parlays_report.py` | The report for the go-live decision |
-| Modify `Scripts/data_platform/cli.py` | `parlays-day`, `parlays-grade`, and the call after `sync-schedule` |
-| Modify `Scripts/data_platform/season_refresh.py` | Stage `parlays_file` after `market_results_file` |
-| Create tests | `test_parlays.py`, `test_parlays_store.py` in `Scripts/tests/data_platform/`; `Scripts/tests/test_parlays_ops.py` |
+| Create `Scripts/data_platform/services/mixed_parlays.py` | The rules. Pure: no files, clock or database |
+| Create `Scripts/data_platform/services/mixed_parlays_store.py` | `Index/mixed_parlays.sqlite3`, reading, the daily run, later odds, grading |
+| Create `Scripts/ops/mixed_parlays_exam.py` | The one-time exam on 2023–2025 |
+| Create `Scripts/ops/mixed_parlays_replay.py` | The replay against `Research/mixed-parlays-2026-12-29/` |
+| Create `Scripts/ops/mixed_parlays_report.py` | The report for the go-live decision |
+| Modify `Scripts/data_platform/cli.py` | `mixed-parlays-day`, `mixed-parlays-settle`, and the call after `sync-schedule` |
+| Modify `Scripts/data_platform/season_refresh.py` | Stage `mixed_parlays_file` after `market_results_file` |
+| Create tests | `test_mixed_parlays.py`, `test_mixed_parlays_store.py` in `Scripts/tests/data_platform/`; `Scripts/tests/test_mixed_parlays_ops.py` |
+
+The names start with `mixed_parlays`: `services/parlays.py` is the older parlay session service and stays untouched.
 
 ## Progress
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
-| 1. The rules | To do | | |
-| 2. The final exam | To do | | |
-| 3. The replay | To do | | |
-| 4. The store and the daily run | To do | | |
-| 5. Later odds, grading and the jobs | To do | | |
-| 6. The report | To do | | |
+| 1. The rules | Done | 022574e, 2b094dd | 24 |
+| 2. The final exam | Done: passed | 1b57af1, 6d2b942 | 4 |
+| 3. The replay | Done: matches | 728ee50 | 1 |
+| 4. The store and the daily run | Done | 8be64b5 | 10 |
+| 5. Later odds, grading and the jobs | Done | 10b7629 | 12 |
+| 6. The report | Done | 1b46d82 | 4 |
+| Final review (fresh reviewer) | Done: 3 important and 4 small faults fixed | this commit | 10 more |
 
 Tasks 2 and 3 are gates. If either fails, stop and take it to the owner.
 
@@ -71,7 +74,7 @@ Tasks 2 and 3 are gates. If either fails, stop and take it to the owner.
 
 ### Task 1: The rules
 
-**Files:** Create `services/parlays.py`; test `test_parlays.py`.
+**Files:** Create `services/mixed_parlays.py`; test `test_mixed_parlays.py`.
 
 **Interfaces — Produces:**
 
@@ -151,15 +154,15 @@ def test_good_at_is_rounded_up():
 def test_no_bets_gives_no_parlays(): assert parlays([], []) == []
 ```
 
-- [ ] **Step 2:** Run `.venv/bin/python -m pytest Scripts/tests/data_platform/test_parlays.py -q`. Expected: import error.
-- [ ] **Step 3: Implement** `parlays.py`. Use `devig.power` for the other bets and a proportional split for cards. The other
+- [ ] **Step 2:** Run `.venv/bin/python -m pytest Scripts/tests/data_platform/test_mixed_parlays.py -q`. Expected: import error.
+- [ ] **Step 3: Implement** `mixed_parlays.py`. Use `devig.power` for the other bets and a proportional split for cards. The other
   bets passed to `parlays` are cut to the ten likeliest.
 - [ ] **Step 4:** Run the same command. Expected: all pass.
 - [ ] **Step 5:** Commit.
 
 ### Task 2: The final exam (a gate, run once)
 
-**Files:** Create `Scripts/ops/parlays_exam.py`; test `test_parlays_ops.py`.
+**Files:** Create `Scripts/ops/mixed_parlays_exam.py`; test `test_mixed_parlays_ops.py`.
 
 **Interfaces — Consumes:** `form`, `expected_goals`. **Produces:** `run_effect(rows) -> dict(effect, low, high, matches)`
 where a row is (goals scored, market's expected goals, is_home, goals run, on-target run), one per side.
@@ -182,12 +185,12 @@ def test_exam_refuses_a_second_run(tmp_path): ... # result file exists → Syste
   `Research/mixed-parlays-2026-12-29/exam.json`. Expected goals come from the average odds (`Market average`, before
   closing), as in the test.
 - [ ] **Step 4:** Run the tests; expected: pass. Commit the code before the exam is run.
-- [ ] **Step 5: Run the exam once:** `.venv/bin/python -m Scripts.ops.parlays_exam`. Pass: `high < 0`.
+- [ ] **Step 5: Run the exam once:** `.venv/bin/python -m Scripts.ops.mixed_parlays_exam`. Pass: `high < 0`.
 - [ ] **Step 6:** Log the result in the tracker, whatever it is, and commit. If it fails, stop: the design goes back to the owner.
 
 ### Task 3: The replay (a gate)
 
-**Files:** Create `Scripts/ops/parlays_replay.py`; test `test_parlays_ops.py`.
+**Files:** Create `Scripts/ops/mixed_parlays_replay.py`; test `test_mixed_parlays_ops.py`.
 
 **Interfaces — Consumes:** Task 1. **Produces:** `compare(ours, theirs) -> dict(same, missing, extra)` on
 (day, kind, sorted fixture ids).
@@ -196,20 +199,20 @@ def test_exam_refuses_a_second_run(tmp_path): ... # result file exists → Syste
 - [ ] **Step 2: Implement.** Read the stored morning odds (`am.csv.gz`), team statistics (`stats.csv.gz`) and the test's
   corrected parlays (copy `n_mix.pkl` there first). Use the test's month weights through `card_bet(weights=…)`, and print the
   counts, each difference and its cause.
-- [ ] **Step 3: Run** `.venv/bin/python -m Scripts.ops.parlays_replay` against the test rerun with D172's count, every
+- [ ] **Step 3: Run** `.venv/bin/python -m Scripts.ops.mixed_parlays_replay` against the test rerun with D172's count, every
   difference explained by a referee's name or a changed statistic. Anything else is a bug to find first.
 - [ ] **Step 4:** Tests pass; log the outcome in the tracker; commit.
 
 ### Task 4: The store and the daily run
 
-**Files:** Create `services/parlays_store.py`; modify `cli.py` (`parlays-day [--date] [--dry-run]`); test
-`test_parlays_store.py`.
+**Files:** Create `services/mixed_parlays_store.py`; modify `cli.py` (`mixed-parlays-day [--date] [--dry-run]`); test
+`test_mixed_parlays_store.py`.
 
 **Interfaces — Consumes:** Task 1; `price_table.parse`, `price_table._values`; `research_profiles.raw_referee_key`;
 `refresh_coordination.read_gate`. **Produces:**
 
 ```python
-DEFAULT_PATH = ROOT / "Index" / "parlays.sqlite3"
+DEFAULT_PATH = ROOT / "Index" / "mixed_parlays.sqlite3"
 def morning_quotes(archive: Path, fixture_ids, *, before: datetime) -> tuple[list[Quote], dict[int, str]]  # + odds time
 def day_inputs(session, *, day: date, now: datetime) -> tuple[list[Past], list[Fixture]]
 def run_day(path, *, now, archive, session_factory, gate=read_gate) -> dict   # {"status": ..., "parlays": n, "bets": n}
@@ -235,21 +238,21 @@ def test_a_busy_gate_writes_nothing_and_is_tried_again(): ...  # RefreshBusy →
 def test_after_two_a_day_is_missed_not_filled_in(): ...
 def test_an_unnamed_referee_is_counted_and_gives_no_card_bet(): ...  # days.referees_named < matches
 def test_nothing_good_enough_is_recorded_as_a_normal_day(): ...      # status "nothing", 0 parlays
-def test_the_arithmetic_runs_outside_the_gate(): ...           # gate flag is False when parlays.form is called
+def test_the_arithmetic_runs_outside_the_gate(): ...           # gate flag is False when mixed_parlays.form is called
 ```
 
 - [ ] **Step 2:** Run; expected: import error. **Step 3: Implement.** One transaction writes a whole day.
-- [ ] **Step 4:** Tests pass. Then `parlays-day --dry-run` on the server's data is **not** run here; it waits for the release.
+- [ ] **Step 4:** Tests pass. Then `mixed-parlays-day --dry-run` on the server's data is **not** run here; it waits for the release.
 - [ ] **Step 5:** Commit.
 
 ### Task 5: Later odds, grading and the jobs
 
-**Files:** Modify `parlays_store.py`, `cli.py`, `season_refresh.py`; tests `test_parlays_store.py`,
+**Files:** Modify `mixed_parlays_store.py`, `cli.py`, `season_refresh.py`; tests `test_mixed_parlays_store.py`,
 `test_season_refresh.py`.
 
 **Interfaces — Consumes:** Task 4; `market_results.stored_matches`, `market_results.grade`.
-**Produces:** `grade(path, *, now, archive, session_factory, gate) -> dict`; command `parlays-grade`; stage
-`parlays_file`.
+**Produces:** `grade(path, *, now, archive, session_factory, gate) -> dict`; command `mixed-parlays-settle`; stage
+`mixed_parlays_file`.
 
 - [ ] **Step 1: Failing tests**
 
@@ -267,7 +270,7 @@ def test_parlays_stage_follows_market_results(): ...               # accepted_ex
 ```
 
 - [ ] **Step 2:** Run; expected: failures. **Step 3: Implement.** In `cli.main`, after the locked block of a
-  successful `sync-schedule`, call `parlays_store.run_day` inside `try/except Exception`, logging the exception type only.
+  successful `sync-schedule`, call `mixed_parlays_store.run_day` inside `try/except Exception`, logging the exception type only.
   Not in a dry run.
 - [ ] **Step 4:** Full suite `.venv/bin/python -m pytest Scripts/tests`; golden check with every switch inline. Expected:
   pass and unchanged.
@@ -275,7 +278,7 @@ def test_parlays_stage_follows_market_results(): ...               # accepted_ex
 
 ### Task 6: The report
 
-**Files:** Create `Scripts/ops/parlays_report.py`; test `test_parlays_ops.py`; update the tracker.
+**Files:** Create `Scripts/ops/mixed_parlays_report.py`; test `test_mixed_parlays_ops.py`; update the tracker.
 
 **Interfaces — Consumes:** the store's tables. **Produces:** `summary(path, *, version) -> dict`, and a text report.
 

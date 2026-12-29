@@ -99,15 +99,17 @@ At typical morning odds, 9 October to 28 December, 1,310 matches, 65 match days:
 - **What it reads.** Odds from the archive (every 3 hours), read only. Matches, referees and team statistics from
   `platform.db`, in one short read inside `read_gate()`. While the refresh writes, it waits for the next hourly run. A
   day it cannot finish by 14:00 is recorded as missed, never filled in later.
-- **What it writes.** Its own file, `Index/parlays.sqlite3`: every bet in both pools, every parlay, the rule version, the
+- **What it writes.** Its own file, `Index/mixed_parlays.sqlite3`: every bet in both pools, every parlay, the rule version, the
   odds time, and for each match whether the referee was named by then. Published rows are never changed.
 - **Results.** The daily refresh grades them after `market_results_file`. Cards are counted from the match
-  events, for players who played. A postponed match drops out and the odds are worked out again.
-- **Later odds.** The same step notes the typical odds three hours after publishing and at kickoff, from the archive.
+  events, for players who played. A match postponed or moved to
+  another day drops out and the odds are worked out again.
+- **Later odds.** The same step notes the typical odds about three hours after publishing and at the first kickoff, from
+  odds archived since publishing. When the archive did not see a match again, that is noted and left out of the bar.
 - **Not shown anywhere.** No API, page, match card, dashboard or Telegram change. No published pick moves.
 
-New code: `services/parlays.py` (rules, pure), `services/parlays_store.py` (file, daily run, grading) and a report,
-`python -m Scripts.ops.parlays_report`.
+New code: `services/mixed_parlays.py` (rules, pure), `services/mixed_parlays_store.py` (file, daily run, grading) and a report,
+`python -m Scripts.ops.mixed_parlays_report`.
 
 ## Before the hidden run
 
@@ -120,7 +122,7 @@ New code: `services/parlays.py` (rules, pure), `services/parlays_store.py` (file
 
 ## Going live
 
-After eight weeks, or 200 card bets if later, the report goes to the owner:
+After eight weeks, or 200 card bets if later, the report goes to the owner. It gives no verdict before then:
 
 - **Card bets won at least 3 points more often than the market chance.** The rules predict about 6. The bar is half of
   that. With 200 bets, luck gives about a 1 in 6 chance of missing it when the rule is right, and about a 1 in 5

@@ -74,8 +74,10 @@ in the tracker before touching an older piece of work.
   - D172 cards count only people who played: **released 29 Dec 15:38 EET**, and the past card results were
     re-settled on the server at 16:41 EET (502 of 36,212 changed, in 92 matches). Way back: the copy
     `Index/price_table.sqlite3.pre-d172` on the server, and tag `prod-2026-12-29-1046`.
-  - D171's hidden parlays build waits on the backend branch, unmerged: the owner wants the frontend tab built before
-    it is released.
+  - D171 parlays: the daily pick and record (`Index/mixed_parlays.sqlite3`) merged at ef7bab9, released with the
+    owner's OK 29 Dec. Owner, 29 Dec: no hidden trial; members see the tab once it is built, with no trial wording.
+    The frontend waits for the owner's instructions before building it. Still to come: `GET /api/parlays` and the file
+    in the nightly backup.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
