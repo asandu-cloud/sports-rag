@@ -6709,6 +6709,15 @@ morning odds; seasons 2023–2025 untouched):
   odds is **−0.0644 [−0.1033, −0.0254]** on 21,422 sides (2012–2022 again with the production rules: −0.0590 [−0.0799,
   −0.0381]). The bar was a range wholly below zero. The seasons are now used for this question; the command refuses a
   second run. The card rule has no such exam: there are no older card odds.
+- **Task 3 done (29 Dec): the replay matches.** `ops/mixed_parlays_replay.py` gives the production rules the test's stored
+  odds and statistics: **all 172 parlays are the same** (107 doubles, 65 trebles). Chances differ by at most 0.0002 (matches
+  that kick off together are read in another order). 255 of 255 other bets and 377 card bets are the same; the three
+  differences are one match moved from 7 to 8 Nov (one missing, one extra) and one whose own card statistics were never
+  stored, which the test needed and the rules do not.
+  The test was first run again with what the build settled: D172's card count, the Research Area's referee key, Romanian
+  days and averages from earlier days only. Its result then: 107 doubles, 53.3% won at 2.26, +18.1% [−2.0, +38.7]
+  (expected +5.5%); 65 trebles, 41.5% won at 3.32, +36.4% [−6.0, +84.1] (expected +6.2%); 378 card bets, 64.0% won,
+  +7.2% [+0.2, +14.1]. The expected returns are still the ones to plan on. The approved weights stay as they are.
 
 ### D168
 

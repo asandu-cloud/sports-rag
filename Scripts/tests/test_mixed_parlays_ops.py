@@ -46,3 +46,12 @@ def test_the_exam_stops_before_the_locked_seasons_when_it_cannot_repeat_the_old_
     with pytest.raises(SystemExit, match="2012"):
         exam.main(["--out", str(tmp_path / "exam.json"), "--history", "x"])
     assert asked == [(2012, 2022)] and not (tmp_path / "exam.json").exists()
+
+
+def test_compare_reports_missing_and_extra():
+    from Scripts.ops.mixed_parlays_replay import compare
+
+    ours = [("2026-12-26", "mixed_double", (1, 2)), ("2026-12-26", "mixed_double", (3, 4))]
+    theirs = [("2026-12-26", "mixed_double", (1, 2)), ("2026-12-26", "mixed_treble", (3, 4, 5))]
+    assert compare(ours, theirs) == {"same": 1, "missing": [("2026-12-26", "mixed_treble", (3, 4, 5))],
+                                     "extra": [("2026-12-26", "mixed_double", (3, 4))]}
