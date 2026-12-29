@@ -190,3 +190,41 @@ def test_an_answer_is_worked_out_once_until_a_new_update(history, monkeypatch):
     assert every(history) == first and every(history, now="2027-01-01T00:00:00+00:00") == first
     with pytest.raises(pytest.fail.Exception):
         every(history, now="2026-11-30T12:00:00+00:00")  # another moment, other updates
+
+
+def test_a_match_never_waits_behind_another_matchs_history(history, monkeypatch):
+    """Two matches at once, and a kept answer while one is worked out; one match asked twice is worked out once."""
+    import threading
+
+    every(history)  # match 99 is kept
+    real, started, release, worked = history._every_update, threading.Event(), threading.Event(), []
+
+    def slow(db, sha, event_id):
+        worked.append(event_id)
+        if event_id == 99:
+            started.set()
+            assert release.wait(5)
+        return real(db, sha, event_id)
+    monkeypatch.setattr(history, "_every_update", slow)
+    earlier = "2026-11-29T12:00:00+00:00"  # another moment: one update to work out again
+    busy = [threading.Thread(target=every, args=(history, earlier)) for _ in range(2)]
+    [thread.start() for thread in busy]
+    assert started.wait(5)
+    other = threading.Thread(target=every, args=(history,), kwargs={"event": "5"})
+    other.start(); other.join(2)
+    assert not other.is_alive()  # match 5 did not wait for 99
+    release.set()
+    [thread.join(5) for thread in busy]
+    assert worked == [99] and every(history, earlier)["frozen"] is False
+
+
+def test_a_kept_answer_does_not_wait_for_a_newer_one(history):
+    """Holding the match's own lock, as while its next answer is worked out."""
+    import threading
+
+    kept = every(history)
+    found = []
+    with history._history_locks["99"]:
+        reader = threading.Thread(target=lambda: found.append(every(history)))
+        reader.start(); reader.join(2)
+        assert found == [kept]

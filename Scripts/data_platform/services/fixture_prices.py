@@ -18,6 +18,7 @@ import sqlite3
 import statistics
 import threading
 from collections import OrderedDict
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
@@ -152,7 +153,7 @@ class Archive:
         self._bodies: "OrderedDict[str, Dict[int, list]]" = OrderedDict()
         self._lock = threading.Lock()
         self._histories: "OrderedDict[str, tuple]" = OrderedDict()  # event id -> (its last update, frozen, the answer)
-        self._history_lock = threading.Lock()  # one history is worked out at a time: half a second of reading
+        self._history_locks: Dict[str, threading.Lock] = {}  # one per match being worked out: half a second of reading
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(f"file:{self.path}?mode=ro", uri=True, timeout=2)
@@ -249,30 +250,46 @@ class Archive:
         lowest, highest, bookmakers]`` for every line that the last update prices on every side. Kept until the match
         has a new update; a match that has kicked off gets no more."""
         frozen = _at(now_iso) >= _at(kickoff)
-        with self._history_lock, self._connect() as db:
+        with closing(self._connect()) as db:
             snapshots = self._snapshots(db, int(event_id), kickoff, now_iso)
             stamp = (snapshots[-1] if snapshots else None, kickoff, frozen)
+            kept = self._kept_history(event_id, stamp)
+            if kept is not None:
+                return kept
+            with self._lock:
+                own = self._history_locks.setdefault(event_id, threading.Lock())
+            with own:  # the same match asked twice at once is worked out once; other matches do not wait
+                kept = self._kept_history(event_id, stamp)
+                if kept is None:
+                    kept = self._work_out_history(db, event_id, kickoff, frozen, snapshots)
+                    with self._lock:
+                        self._histories[event_id] = (stamp, kept)
+                        while len(self._histories) > CACHED_HISTORIES:
+                            self._history_locks.pop(self._histories.popitem(last=False)[0], None)
+        return kept
+
+    def _kept_history(self, event_id: str, stamp: tuple) -> Optional[bytes]:
+        with self._lock:
             kept = self._histories.get(event_id)
-            if kept and kept[0] == stamp:
-                self._histories.move_to_end(event_id)
-                return kept[1]
-            changes: Dict[tuple, Dict[str, list]] = {}
-            last: Dict[tuple, Any] = {}
-            for index, (_, sha) in enumerate(snapshots):
-                last = self._every_update(db, sha, int(event_id))
-                for key, sides in last.items():
-                    for side, price in sides.items():
-                        moves = changes.setdefault(key, {}).setdefault(side, [])
-                        if not moves or tuple(moves[-1][1:]) != price:
-                            moves.append([index, *price])
-            markets: Dict[str, Dict[str, Any]] = {}
-            for market in new_markets.WIDE_ORDER:
-                for line in sorted((line for name, line in last if name == market), key=lambda line: line or 0):
-                    markets.setdefault(market, {})[_line_key(line)] = changes[market, line]
-            answer = json.dumps({"schema_version": HISTORY_VERSION, "event_id": str(event_id), "kickoff": kickoff,
-                                 "frozen": frozen, "times": [updated_at for updated_at, _ in snapshots],
-                                 "markets": markets}, separators=(",", ":")).encode()
-            self._histories[event_id] = (stamp, answer)
-            while len(self._histories) > CACHED_HISTORIES:
-                self._histories.popitem(last=False)
-        return answer
+            if kept is None or kept[0] != stamp:
+                return None
+            self._histories.move_to_end(event_id)
+            return kept[1]
+
+    def _work_out_history(self, db, event_id: str, kickoff: str, frozen: bool, snapshots: Sequence[tuple]) -> bytes:
+        changes: Dict[tuple, Dict[str, list]] = {}
+        last: Dict[tuple, Any] = {}
+        for index, (_, sha) in enumerate(snapshots):
+            last = self._every_update(db, sha, int(event_id))
+            for key, sides in last.items():
+                for side, price in sides.items():
+                    moves = changes.setdefault(key, {}).setdefault(side, [])
+                    if not moves or tuple(moves[-1][1:]) != price:
+                        moves.append([index, *price])
+        markets: Dict[str, Dict[str, Any]] = {}
+        for market in new_markets.WIDE_ORDER:
+            for line in sorted((line for name, line in last if name == market), key=lambda line: line or 0):
+                markets.setdefault(market, {})[_line_key(line)] = changes[market, line]
+        return json.dumps({"schema_version": HISTORY_VERSION, "event_id": str(event_id), "kickoff": kickoff,
+                           "frozen": frozen, "times": [updated_at for updated_at, _ in snapshots],
+                           "markets": markets}, separators=(",", ":")).encode()

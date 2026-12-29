@@ -6683,6 +6683,8 @@ archive: no pick, schema, switch, `.env` change or API request.
   the match route; 503 while the refresh writes unless the kickoff is known, and when the archive cannot be read.
 - **Kept in memory** per match until a new update comes (100 matches); a match that has kicked off gets no more. On the Mac's
   copy (22 to 23 updates): 0.11 to 0.13 s the first time, 1 ms after, 31 to 44 kB, about 7 kB gzipped.
+- **No match waits for another** (follow-up the same day, orchestrator): kept answers come at once, each match has its own
+  lock, and one match asked twice at the same time is worked out once. 2 more tests; suite 4,180 passed, 5 skipped.
 - **`half_time`** on the match route now also shows from half-time on while the match goes on, from the live answer.
 - `prices.markets` and `prices.history` stay until the frontend's page no longer uses them.
 - 13 tests; suite 4,178 passed, 5 skipped; golden unchanged.
