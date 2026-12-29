@@ -1,0 +1,52 @@
+# The Parlays tab
+
+**Status:** the owner chose "One at a time" on 30 Dec from "Spix Parlays Tab",
+https://claude.ai/artifact/BqFVKtiMSaeRVfsAhZqJoN, version 1. A match's own page showing its parlays comes later (owner).
+**Decisions:** D175 (frontend: the tab), D178 (backend: the days below). The parlays themselves are D171's.
+
+## What
+
+"Parlays" is its own tab in the top bar, after Matchday (`#parlays`).
+
+- **Days.** A row of dates like the Fixtures tab's: today and the 14 days before it. Today is open. Under each day, how many
+  parlays won, or how many are open today.
+- **One parlay in full** beside the day's list: kind, chance ("about 1 in 4"), typical total ("about 4.08"), its bets in
+  kickoff order, and each bet's reason as two bars, the referee or team against the league. A run's heading says which way
+  Spix expects it to go, since "Watford conceded 2.1" beside "Wolves under 2.5 goals" reads backwards otherwise.
+- **The record (owner, 30 Dec)** starts on 16 December and is a moving window: older days leave the page, because the rules
+  may change when a new edge is found. Inside the window every parlay shows, won or lost. Days before the live record (30 Dec)
+  were worked out afterwards, on matches that also helped choose the rules; the page says so on those days and beside the
+  counts, as the mockup did.
+- **Add to slip** puts the whole parlay in with one tap. When the slip holds other bets, the button asks first: start a new
+  slip, or add to it (owner). Tapping "Added" takes the parlay out again.
+- **States:** before the picks are out, nothing good enough, a missed day, odds dropped below "good at", started, waiting for
+  results (the next morning), void.
+- **Words:** "about" on totals, the chance once, no profit claims, 18+ and the help line.
+
+Approaches shown: slips (cards), sums (one line each), one at a time (picked).
+
+## Data (D178)
+
+`GET /api/parlays/recent`: the 14 days before today and today, oldest first, in one answer, kept like `/api/parlays`.
+
+```
+{"schema_version": "parlays-recent.v1", "today": "2026-12-30", "days": [<parlays.v1 answer>, …]}
+```
+
+- Each day is a `parlays.v1` answer plus `replayed`: true for 16 to 29 December, from the replay with the released rules, false
+  for the live record. No day before 16 December, ever. A quiet replayed day has `day_status: "nothing"`.
+- The replayed days live apart from `mixed_parlays.sqlite3` and out of its report: that record stays live days only.
+- Each bet also has `chance` (the parlay's is their product; the slip shows it), `score` {home, away} and `cards`
+  {home, away} once stored, else null.
+
+## Progress
+
+| Task | Status | Commits | Tests |
+|---|---|---|---|
+| 1. The tab | In progress | | |
+| 2. Checked against D178 | Waiting | | |
+
+## Checks
+
+JS tests on real days: every state, the window, the words, the slip (new, add, take out, refusal). Real-data screenshots on
+desktop, phone and dark; the header with one more tab at every width.
