@@ -6650,6 +6650,28 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D171
+
+**D171 — Mixed parlays (29 Dec; owner asked for a parlays tab, no bookmaker named, not cards only; backend).** Design
+`docs/superpowers/specs/2026-12-29-mixed-parlays-design.md`, waiting for the owner's approval; nothing built, no pick,
+switch or `.env` change. Doubles and trebles from different matches: one Over cards bet with a strict referee, and goals,
+result or handicap bets against scoring runs. Findings behind it (throwaway tests, 1,310 matches since 9 Oct, archived
+morning odds; seasons 2023–2025 untouched):
+- At typical odds nothing ordinary reaches break-even: the best regular supply is 1.5–2.5% below it, one or two days early
+  or on the day, and past odds movement says nothing about the next move.
+- Beating Pinnacle and the other bookmakers at one bookmaker holds to kickoff (doubles +2.9% [+2.2, +3.6]), but in 98% of
+  doubles only one bookmaker paid enough. Rejected by the owner: Spix names no bookmaker.
+- **Referees are underpriced:** strictness adds to typical card odds (t = 3.6, 1,002 matches) and to Pinnacle's (t = 2.1).
+  Over cards picked by it: 347 bets, 64.6% won at 1.68, +8.3% [+0.3, +16.7].
+- **Scoring runs are overpriced:** learned on 2012–2022 (t = −5.4), tried once on this season: 254 bets, +3.0%
+  [−4.1, +10.7]. The shots-only idea failed on 33,000 older matches.
+- Together: 103 doubles, 48.5% won at 2.29, +9.7% [−9.5, +28.1] (expected +5.4%); 62 trebles +27.5% [−15.1, +73.6]
+  (expected +6.1%). Not proven, so it runs hidden first.
+- Combined same-match prices return −6% at the best one per match.
+- **Open, separate:** stored card totals (`market_results.from_events`) count bookings of people off the pitch and disagree
+  with player statistics on 2.4% of card bets; blanket Over cards goes from +1.5% to −2.0% on the player count. Betano,
+  Superbet and Unibet count only players on the pitch. Card results already shown may be affected.
+
 ### D168
 
 **D168 — Research Area: the team and referee pages (29 Dec; owner approved the mockup: "looks good. go ahead"; frontend).**
