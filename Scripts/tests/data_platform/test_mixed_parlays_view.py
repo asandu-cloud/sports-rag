@@ -37,8 +37,8 @@ def test_a_published_day(run):
                       "settled_odds": None}
     assert bets[0] == {"event_id": "501", "league": "EPL", "kickoff": KICKOFF.isoformat(), "home": "Alpha",
                        "away": "Beta", "home_logo": "a.png", "away_logo": None, "market": "cards", "side": "over",
-                       "line": 3.5, "label": "Over 3.5 cards", "typical_odds": 1.5, "result": None, "also_in": [],
-                       "reason": {"kind": "x"}}
+                       "line": 3.5, "label": "Over 3.5 cards", "chance": 0.7, "typical_odds": 1.5, "result": None,
+                       "score": None, "cards": None, "also_in": [], "reason": {"kind": "x"}}
     assert (bets[1]["market"], bets[1]["side"], bets[1]["line"], bets[1]["label"]) == ("goals", "under", 2.5,
                                                                                       "Under 2.5 goals")
 
@@ -76,6 +76,10 @@ def test_started_then_settled(run):
     [parlay] = shown(run, KICKOFF + timedelta(hours=12), day="2026-12-26")["parlays"]
     assert (parlay["status"], parlay["settled_odds"]) == ("won", 2.25)
     assert [bet["result"] for bet in parlay["bets"]] == ["won", "won"]
+    ended = {501: {**MATCHES[501], "score": {"home": 1, "away": 0}, "cards": {"home": 3, "away": 1}}, 502: MATCHES[502]}
+    [parlay] = shown(run, KICKOFF + timedelta(hours=12), matches=ended, day="2026-12-26")["parlays"]
+    assert [(bet["score"], bet["cards"]) for bet in parlay["bets"]] == [
+        ({"home": 1, "away": 0}, {"home": 3, "away": 1}), (None, None)]
 
 
 def test_a_moved_match_shows_as_void_at_once(run):
@@ -121,6 +125,105 @@ def test_match_facts_come_in_one_short_read(played):
         found = view.match_facts(session, [501, 502, 999])
     assert set(found) == {501, 502} and found[501]["home"] == "Alpha" and found[501]["league"] == "EPL"
     assert found[501]["kickoff"] == KICKOFF
+    assert found[501]["score"] is None and found[501]["cards"] is None
+
+
+def test_a_finished_match_brings_its_score_and_cards(played):
+    from data_platform.models import FixtureEvent
+    from sqlalchemy import select
+    from data_platform.models import Fixture
+
+    with played() as session:
+        done = session.scalar(select(Fixture).where(Fixture.api_football_id == 400))
+        session.add(FixtureEvent(fixture_id=done.id, event_index=0, event_type="Card", detail="Yellow Card", team_api_id=1,
+                                 player_api_id=7, elapsed=20, fetched_at=NINE, raw_json={
+                                     "type": "Card", "detail": "Yellow Card", "time": {"elapsed": 20}, "team": {"id": 1},
+                                     "player": {"id": 7}}))
+        session.commit()
+        found = view.match_facts(session, [400])[400]
+        assert found["score"] == {"home": 2, "away": 1} and found["cards"] == {"home": 1, "away": 0}
+        done.status = "AET"; session.commit()
+        assert view.match_facts(session, [400])[400]["score"] is None  # not the 90 minutes the bets settle on
+
+
+# The last two weeks (D178) --------------------------------------------------------------------------------------------
+
+def replay(*days):
+    return [{"schema_version": "parlays.v1", "date": day, "day_status": "published", "previous": "2026-12-14",
+             "next": None, "parlays": [{"id": -1, "bets": []}]} for day in days]
+
+
+REPLAYED = [f"2026-12-{day}" for day in range(16, 30)]
+
+
+def recent(run, day, replayed=None, **more):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    now = datetime.fromisoformat(f"{day}T12:00").replace(tzinfo=ZoneInfo("Europe/Bucharest"))
+    return view.recent(run.path, now=now, archive=run.archive, facts=lambda ids: {i: MATCHES[i] for i in ids},
+                       replayed=lambda: replay(*(replayed or REPLAYED)), **more)
+
+
+def test_the_last_two_weeks_with_the_replayed_days_marked(run):
+    found = recent(run, "2026-12-31")
+    assert found["schema_version"] == "parlays-recent.v1" and found["today"] == "2026-12-31"
+    assert [day["date"] for day in found["days"]] == [f"2026-12-{n}" for n in range(17, 32)]
+    assert [day["replayed"] for day in found["days"]] == [True] * 13 + [False] * 2
+    assert found["days"][-1]["day_status"] == "not_yet"
+    assert all(day["previous"] is None and day["next"] is None for day in found["days"])  # they know the live record only
+
+
+def test_no_day_before_16_december(run):
+    days = recent(run, "2026-12-30", replayed=["2026-12-15", *REPLAYED])["days"]
+    assert [day["date"] for day in days] == [*REPLAYED, "2026-12-30"]
+
+
+def test_replayed_days_are_gone_once_older_than_two_weeks(run):
+    """The owner's condition for showing them without a label (30 Dec): the last leaves the page on 13 January."""
+    assert [d["date"] for d in recent(run, "2027-01-12")["days"] if d["replayed"]] == ["2026-12-29"]
+    asked = []
+    found = view.recent(run.path, now=KICKOFF + timedelta(days=18), archive=run.archive, facts=dict,
+                        replayed=lambda: asked.append(1))
+    assert found["today"] == "2027-01-13" and len(found["days"]) == 15 and not asked  # not even read
+    assert not any(day["replayed"] for day in found["days"])
+
+
+def test_the_replay_stands_in_for_the_missed_day_and_touches_nothing_else(run):
+    import sqlite3
+
+    run()
+    with sqlite3.connect(run.path) as db:
+        db.execute("INSERT INTO days VALUES ('2026-12-29', 'parlays.v1', 'x', 'missed', 0, 0, 0)")
+    by_day = {day["date"]: day for day in recent(run, "2026-12-30")["days"]}
+    assert by_day["2026-12-29"]["replayed"] and by_day["2026-12-29"]["day_status"] == "published"
+    assert shown(run, KICKOFF + timedelta(days=4), day="2026-12-29")["day_status"] == "missed"  # the live record stays
+    assert shown(run, KICKOFF + timedelta(days=4), day="2026-12-20")["day_status"] == "no_record"
+
+
+def test_the_live_days_read_the_matches_once(run, monkeypatch):
+    run()
+    monkeypatch.setattr(view, "REPLAYED", ("2026-12-16", "2026-12-20"))
+    calls = []
+    found = view.recent(run.path, now=KICKOFF + timedelta(days=1), archive=run.archive,
+                        facts=lambda ids: calls.append(ids) or {i: MATCHES[i] for i in ids}, replayed=lambda: [])
+    assert calls == [[501, 502]] and found["days"][-2]["parlays"][0]["bets"][0]["home"] == "Alpha"
+
+
+def test_the_stored_replay_is_whole_and_apart():
+    days = view.replayed_days()
+    assert [day["date"] for day in days] == REPLAYED
+    parlays = [parlay for day in days for parlay in day["parlays"]]
+    ids = [parlay["id"] for parlay in parlays]
+    assert ids and all(number < 0 for number in ids) and len(set(ids)) == len(ids)  # never a live parlay's id
+    settled = {"won", "lost", "void", "ungraded"}
+    assert all(p["status"] in settled or (day["date"] == "2026-12-29" and p["status"] == "started")  # results to come
+               for day in days for p in day["parlays"])
+    for parlay in parlays:
+        assert parlay["chance"] == pytest.approx(__import__("math").prod(b["chance"] for b in parlay["bets"]), abs=2e-4)
+        assert all(set(bet["also_in"]) <= set(ids) and bet["home"] for bet in parlay["bets"])
+        assert all(bet["score"] for bet in parlay["bets"] if parlay["status"] in settled)
+        assert all(set(bet) >= {"cards", "reason", "label", "typical_odds", "result"} for bet in parlay["bets"])
 
 
 def test_the_first_days_reasons_held_only_the_referees_key():
@@ -174,6 +277,17 @@ def test_the_route_during_the_refresh(client, run, monkeypatch):
     monkeypatch.setattr(route, "_read_facts", busy)
     route._CACHE.clear()
     assert client.get("/api/parlays").json() == first  # the names it already knows still serve
+
+
+def test_the_recent_route(client, run, monkeypatch):
+    from web_app.routers import parlays as route
+
+    run()
+    body = client.get("/api/parlays/recent").json()
+    assert body["today"] == "2026-12-26" and len(body["days"]) == 11 and body["days"][0]["date"] == "2026-12-16"
+    monkeypatch.setattr(route, "_now", lambda: NINE + timedelta(days=20))
+    route._CACHE.clear()
+    assert not any(day["replayed"] for day in client.get("/api/parlays/recent").json()["days"])
 
 
 def test_a_day_without_a_record_needs_no_database(client, monkeypatch):

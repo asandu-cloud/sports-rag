@@ -146,6 +146,7 @@ the tab, or the release is rolled back (D159); there is no switch (owner, 29 Dec
 `GET /api/parlays` is today's (Romanian day), `?date=2026-12-30` another day, `?event_id=1557532` the parlays one match is in,
 for its card. Public, like the match cards' other picks. Kept for a minute; 503 with `Retry-After` while the daily refresh
 writes, unless the matches are already known.
+The tab's two weeks in one answer, with the replayed days of 16 to 29 December: `GET /api/parlays/recent` (D178).
 A real answer (7 Dec): `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.json`.
 
 ```
@@ -153,7 +154,7 @@ A real answer (7 Dec): `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.j
  "cards_count": {"yellow": 1, "red": 2, "most": 3},
  "parlays": [{"id", "kind": "mixed_double" | "mixed_treble", "status", "chance", "typical_odds", "typical_now",
    "odds_seen_at", "good_at", "settled_odds", "bets": [{"event_id", "league", "kickoff", "home", "away", "home_logo",
-     "away_logo", "market", "side", "line", "label", "typical_odds", "result", "also_in": [parlay ids],
+     "away_logo", "market", "side", "line", "label", "chance", "typical_odds", "result", "score", "cards", "also_in": [parlay ids],
      "reason": {"kind": "strict_referee", "referee", "referee_key", "average", "league_average", "matches"}
              | {"kind": "scoring_run", "team": "home" | "away", "about": "scored" | "conceded", "scored", "conceded",
                 "league_average", "matches"}}]}]}
