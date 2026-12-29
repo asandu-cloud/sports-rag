@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 08abfea, tag `prod-2026-12-29-1046` (29 Dec 12:46 EET; D168–D169 team and referee pages, D170
-  Matchday rows and still tabs). Way back: 99c77ca, tag `prod-2026-12-28-2228`.
+- **Latest release:** 5298371, tag `prod-2026-12-29-1338` (29 Dec 15:38 EET; D172 card count). Way back: 08abfea, tag
+  `prod-2026-12-29-1046`.
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -71,9 +71,11 @@ in the tracker before touching an older piece of work.
   - D171 mixed parlays (owner approved the design 29 Dec, merged at 3f648eb, docs only): doubles and trebles across
     matches, one strict-referee Over cards bet plus goals, result or handicap bets. The build runs hidden first, with
     no switch or `.env` change until a release.
-  - D172 cards count only people who played (owner approved 29 Dec, merged at 47b7bec, not released). After the
-    release, the live re-grade `python -m Scripts.data_platform market-results --regrade-cards` (as spix, outside
-    the refresh, owner's OK; copy `Index/price_table.sqlite3` first) changes 502 card results in 92 matches.
+  - D172 cards count only people who played: **released 29 Dec 15:38 EET**, and the past card results were
+    re-settled on the server at 16:41 EET (502 of 36,212 changed, in 92 matches). Way back: the copy
+    `Index/price_table.sqlite3.pre-d172` on the server, and tag `prod-2026-12-29-1046`.
+  - D171's hidden parlays build waits on the backend branch, unmerged: the owner wants the frontend tab built before
+    it is released.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
