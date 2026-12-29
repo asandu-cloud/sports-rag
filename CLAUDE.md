@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 7d009da, tag `prod-2026-12-29-1541` (29 Dec 17:40 EET; D173–D174 sixteen more Research
-  statistics). Way back: 9792599, tag `prod-2026-12-29-1535`.
+- **Latest release:** b121964, tag `prod-2026-12-29-2129` (29 Dec 23:29 EET; D176–D177 the Prices tab). Way back:
+  7d009da, tag `prod-2026-12-29-1541` (the old price tables; roll back D176 and D177 together).
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -81,8 +81,8 @@ in the tracker before touching an older piece of work.
     next morning (owner: fine).
   - D173 sixteen more Research statistics (owner approved the renders 29 Dec) and their data D174: **released 29 Dec 17:40 EET**
     (owner). Display and read-only data only.
-  - D176 Prices tab in the Fixtures panel (owner approved the mockup and build 29 Dec) and its data D177: both merged
-    (D176 at 2d0d201), release waiting for the owner. They go out and roll back together: without D177 the tab says
+  - D176 Prices tab in the Fixtures panel (owner approved the mockup and build 29 Dec) and its data D177: **released
+    29 Dec 23:29 EET** (owner); a match's history takes 0.1–0.3 s on the server, then is kept. They go out and roll back together: without D177 the tab says
     "Prices could not load". Read only over the odds archive, no new API requests.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
