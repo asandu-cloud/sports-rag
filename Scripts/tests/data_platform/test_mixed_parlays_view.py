@@ -298,13 +298,11 @@ def test_the_stored_replay_is_whole_and_apart():
     parlays = [parlay for day in days for parlay in day["parlays"]]
     ids = [parlay["id"] for parlay in parlays]
     assert ids and all(number < 0 for number in ids) and len(set(ids)) == len(ids)  # never a live parlay's id
-    settled = {"won", "lost", "void", "ungraded"}
-    assert all(p["status"] in settled or (day["date"] == "2026-12-29" and p["status"] == "started")  # results to come
-               for day in days for p in day["parlays"])
+    assert {parlay["status"] for parlay in parlays} <= {"won", "lost", "void", "ungraded"}
     for parlay in parlays:
         assert parlay["chance"] == pytest.approx(__import__("math").prod(b["chance"] for b in parlay["bets"]), abs=2e-4)
         assert all(set(bet["also_in"]) <= set(ids) and bet["home"] for bet in parlay["bets"])
-        assert all(bet["score"] for bet in parlay["bets"] if parlay["status"] in settled)
+        assert all(bet["score"] and bet["result"] for bet in parlay["bets"])
         assert all(set(bet) >= {"cards", "reason", "label", "typical_odds", "result"} for bet in parlay["bets"])
 
 

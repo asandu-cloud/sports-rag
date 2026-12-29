@@ -6725,7 +6725,8 @@ frontend's D175).** `GET /api/parlays/recent` (`parlays-recent.v1`): today and t
   say whether a booked substitute played, so a card result can change once. Tried on 29 December's four matches. 6 tests; suite
   4,194 passed, 5 skipped. The daily run, the rules and the record are unchanged. Reverses "results the next morning" (29 Dec).
 - Each bet, here and in `/api/parlays`, now also has `chance`, `score` and `cards` (null until stored, or after extra time).
-- 29 December was missed live (the release came after 14:00), so its replay stands in; its results are added once stored.
+- 29 December was missed live (the release came after 14:00), so its replay stands in. Its results (one double won, one
+  double and the treble lost) were graded from the live feed on 30 December, to be checked against the stored matches.
 - 10 tests; suite 4,188 passed, 5 skipped; golden unchanged.
 
 ### D177
