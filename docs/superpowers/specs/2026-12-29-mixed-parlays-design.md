@@ -111,7 +111,7 @@ New code: `services/parlays.py` (rules, pure), `services/parlays_store.py` (file
 
 ## Before the hidden run
 
-1. **Replay.** The production code must give the same 106 doubles and 63 trebles from the stored odds, using the test's
+1. **Replay.** The production code must give the same parlays (106 doubles and 63 trebles, before D172) from the stored odds, using the test's
    month-by-month card weights. Two known differences are allowed and listed: referee names are matched with the Research
    Area's key, and any match whose statistics changed since.
 2. **One final exam for scoring runs.** Seasons 2023–2025 have never been used to choose these rules. One run, no
@@ -160,6 +160,6 @@ matches.
 
 ## Found on the way, separate from this
 
-Spix's stored card totals come from match events and include staff and unused substitutes: 125 of 1,308 matches are too
-high, and 1.1–1.5% of the graded card bets in the price table flip. None of the 9 card picks shown before kickoff was
-graded wrongly. The fix is the owner's decision and is not part of this work; the parlays use their own correct count.
+Spix's stored card totals included coaches and unused substitutes. Fixed on its own in D172, and the parlays use that same
+count. It differs from the one behind the figures above in 17 of 1,308 matches, where the feed booked a real player it
+could not name; the replay's figures are taken again with D172's count before the comparison.

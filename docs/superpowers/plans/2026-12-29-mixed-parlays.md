@@ -27,8 +27,7 @@ call it: `sync-schedule` once its lock is released, and a best-effort step in th
 - Nothing is shown: no API, page, card, dashboard or Telegram change. `golden_snapshots check` stays unchanged.
 - `platform.db`: read only, inside `read_gate()`, only the queries inside the gate, all the arithmetic after it.
 - The odds archive and price table are opened `mode=ro`. No API request. No secret or URL in a log line.
-- Do not change `bet_tracker_rules._card_points` or `market_results.from_events`: how Spix counts cards elsewhere waits
-  for the owner.
+- Cards are counted by `market_results` alone (D172: only people who played). No second count in the parlays code.
 - Seasons 2023–2025 are opened once, in Task 2, by one command.
 - Commit pattern: `Start mixed-parlays task N: …` / `Done mixed-parlays task N: … (<tests>, D171)`. The done commit holds
   the code, tests, progress row and tracker line. Files staged by name, no attribution lines.
@@ -197,7 +196,7 @@ def test_exam_refuses_a_second_run(tmp_path): ... # result file exists → Syste
 - [ ] **Step 2: Implement.** Read the stored morning odds (`am.csv.gz`), team statistics (`stats.csv.gz`) and the test's
   corrected parlays (copy `n_mix.pkl` there first). Use the test's month weights through `card_bet(weights=…)`, and print the
   counts, each difference and its cause.
-- [ ] **Step 3: Run** `.venv/bin/python -m Scripts.ops.parlays_replay`. Expected: 106 doubles and 63 trebles, every
+- [ ] **Step 3: Run** `.venv/bin/python -m Scripts.ops.parlays_replay` against the test rerun with D172's count, every
   difference explained by a referee's name or a changed statistic. Anything else is a bug to find first.
 - [ ] **Step 4:** Tests pass; log the outcome in the tracker; commit.
 
@@ -248,17 +247,15 @@ def test_the_arithmetic_runs_outside_the_gate(): ...           # gate flag is Fa
 **Files:** Modify `parlays_store.py`, `cli.py`, `season_refresh.py`; tests `test_parlays_store.py`,
 `test_season_refresh.py`.
 
-**Interfaces — Consumes:** Task 4; `market_results.stored_matches`, `market_results.grade`; `_card_points`.
-**Produces:** `grade(path, *, now, archive, session_factory, gate) -> dict`; `played_cards(events, players, *, home, away)
--> tuple[int, int] | None`; command `parlays-grade`; stage `parlays_file`.
+**Interfaces — Consumes:** Task 4; `market_results.stored_matches`, `market_results.grade`.
+**Produces:** `grade(path, *, now, archive, session_factory, gate) -> dict`; command `parlays-grade`; stage
+`parlays_file`.
 
 - [ ] **Step 1: Failing tests**
 
 ```python
-def test_cards_count_only_people_who_played():     # coach (no statistics row) and unused substitute (0 minutes) left out
-    assert played_cards(events, players, home=1, away=2) == (1, 0)
-def test_a_second_yellow_is_three_even_if_the_statistics_say_two(): ...
-def test_no_events_means_unknown_not_zero(): ...   # None, and the bet stays open
+def test_a_coachs_card_does_not_win_an_over(): ...  # 4 bookings, one the coach's: Over 3.5 lost
+def test_no_events_means_unknown_not_zero(): ...   # the bet stays open
 def test_a_parlay_wins_only_when_every_bet_wins(): ...
 def test_a_postponed_match_drops_out_and_odds_are_reworked(): ...  # 1.50 × 1.60, second void → settled_odds 1.50
 def test_all_bets_void_is_void(): ...
