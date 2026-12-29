@@ -4,16 +4,20 @@ Once a day, on the first schedule sync that ends after 11:00 Romanian time, the 
 odds archived so far and everything they picked is written to ``Index/mixed_parlays.sqlite3`` in one transaction. A day
 is never written twice and never filled in later. Reads the odds archive and, in one short read inside the gate,
 ``platform.db``; the arithmetic runs after the gate is released. Makes no request and writes nowhere else.
+
+The daily refresh then settles them (``settle``): each bet's result with the price table's grader, and each parlay's
+typical odds three hours after publishing and at its first kickoff.
 """
 from __future__ import annotations
 
 import gzip
 import json
+import math
 import sqlite3
 from contextlib import closing
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from . import mixed_parlays as rules
 from .price_table import ARCHIVE, _values
@@ -193,3 +197,86 @@ def run_day(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archiv
                                       found=found, seen=seen):
         return {"status": "done", "day": day}
     return {"status": status, "day": day, "bets": len(bets), "parlays": len(found)}
+
+
+# Later odds and results --------------------------------------------------------------------------------------------
+
+def _later_odds(db: sqlite3.Connection, archive: Path, now: datetime) -> List[Tuple[int, str, Optional[float]]]:
+    """Each parlay's typical odds three hours after publishing (or at its first kickoff, if sooner) and at its first
+    kickoff, once the moment has passed; None when a bet is no longer offered."""
+    noted = set(db.execute("SELECT parlay_id, moment FROM later_odds"))
+    found = []
+    for parlay_id, published, kickoff in db.execute(
+            "SELECT p.id, d.published_at, MIN(b.kickoff_utc) FROM parlays p JOIN days d USING (day, version) "
+            "JOIN parlay_bets l ON l.parlay_id = p.id JOIN bets b ON b.day = p.day AND b.version = p.version "
+            "AND b.fixture_id = l.fixture_id AND b.bet_id = l.bet_id GROUP BY p.id").fetchall():
+        published, kickoff = datetime.fromisoformat(published), datetime.fromisoformat(kickoff)
+        for name, moment in (("three_hours", min(published + timedelta(hours=3), kickoff)), ("kickoff", kickoff)):
+            if (parlay_id, name) in noted or moment > now:
+                continue
+            bets = db.execute("SELECT fixture_id, bet_id, selection, line FROM parlay_bets WHERE parlay_id = ?",
+                              (parlay_id,)).fetchall()
+            quotes, _ = quotes_before(archive, [bet[0] for bet in bets], moment)
+            odds = [rules.typical_odds([q for q in quotes if q.fixture_id == fixture_id], bet_id, selection, line)
+                    for fixture_id, bet_id, selection, line in bets]
+            found.append((parlay_id, name, None if None in odds else math.prod(odds)))
+    return found
+
+
+def _outcome(results: Sequence[Tuple[Optional[str], float]]) -> Optional[Tuple[str, Optional[float]]]:
+    """A parlay's status and what one stake returned, from its bets' results and odds; None while it is open."""
+    states = [result for result, _ in results]
+    if "lost" in states:
+        return "lost", 0.0
+    if None in states:
+        return None
+    if "unknown" in states:
+        return "ungraded", None
+    if set(states) == {"void"}:
+        return "void", 1.0
+    return "won", math.prod(odds for result, odds in results if result == "won")
+
+
+def settle(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archive: Path = ARCHIVE,
+           loader: Optional[Callable[[List[int]], Mapping[int, Mapping[str, Any]]]] = None) -> Dict[str, int]:
+    """Note the later odds, then grade every bet whose match has finished and every parlay that decides; returns how
+    many of each. ``loader`` gives each match's facts (``market_results.stored_matches``)."""
+    from .market_results import EXTRA_TIME, grade, stored_matches
+    from .refresh_coordination import read_gate
+
+    now, path = now or datetime.now(timezone.utc), Path(path)
+    counts = {"bets": 0, "parlays": 0, "odds": 0}
+    if not path.exists():
+        return counts
+    with closing(sqlite3.connect(str(path), timeout=5)) as db:
+        db.executescript(SCHEMA)
+        try:
+            later = _later_odds(db, archive, now)
+        except sqlite3.OperationalError:  # the archive is away: the results do not wait for it
+            later = []
+        with db:
+            db.executemany("INSERT INTO later_odds VALUES (?, ?, ?)", later)
+        counts["odds"] = len(later)
+        waiting = db.execute("SELECT rowid, fixture_id, bet_id, selection, line FROM bets WHERE result IS NULL "
+                             "AND kickoff_utc <= ? ORDER BY fixture_id", (_utc(now).isoformat(),)).fetchall()
+        facts = (loader or (lambda ids: stored_matches(ids, gate=read_gate)))(sorted({row[1] for row in waiting})) \
+            if waiting else {}
+        graded = []
+        for rowid, fixture_id, bet_id, selection, line in waiting:
+            match = facts.get(fixture_id)
+            result = grade(bet_id, selection, line, None, match) if match else "unknown"
+            if result != "unknown" or (match and match.get("status") in EXTRA_TIME):
+                graded.append((result, rowid))
+        decided = []
+        with db:
+            db.executemany("UPDATE bets SET result = ? WHERE rowid = ?", graded)
+            for (parlay_id,) in db.execute("SELECT id FROM parlays WHERE status = 'open'").fetchall():
+                outcome = _outcome(db.execute(
+                    "SELECT b.result, l.typical FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id "
+                    "JOIN bets b ON b.day = p.day AND b.version = p.version AND b.fixture_id = l.fixture_id "
+                    "AND b.bet_id = l.bet_id WHERE l.parlay_id = ?", (parlay_id,)).fetchall())
+                if outcome:
+                    decided.append((*outcome, parlay_id))
+            db.executemany("UPDATE parlays SET status = ?, settled_odds = ? WHERE id = ?", decided)
+        counts.update(bets=len(graded), parlays=len(decided))
+    return counts

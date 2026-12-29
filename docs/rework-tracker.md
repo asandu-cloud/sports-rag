@@ -6721,6 +6721,11 @@ morning odds; seasons 2023–2025 untouched):
 - **Task 4 done (29 Dec).** `services/mixed_parlays_store.py` and `mixed-parlays-day` (10 tests): one transaction a day in
   `Index/mixed_parlays.sqlite3`, 11:00 to 14:00 Romanian time, "missed" after that. Odds archived more than 12 hours before
   the run are not used (the archive runs every 3 hours, so older means it has stopped).
+- **Task 5 done (29 Dec).** The morning run follows `sync-schedule` once its lock is released and never changes that job's
+  answer. The daily refresh's `mixed_parlays_file` step (`mixed-parlays-settle`) grades the bets with the price table's
+  grader (D172's card count) and notes the typical odds three hours on and at the first kickoff. A match that went to extra
+  time leaves its parlay "ungraded": the platform holds no 90-minute score. 12 tests; suite 4,121 passed, 5 skipped; golden
+  unchanged.
 
 ### D168
 

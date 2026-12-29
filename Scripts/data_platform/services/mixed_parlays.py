@@ -281,6 +281,13 @@ def _offers(quotes: Iterable[Quote], bet_ids) -> Dict[tuple, Dict[str, float]]:
     return {key: prices for key, prices in found.items() if len(prices) == OUTCOMES.get(key[1], 2)}
 
 
+def typical_odds(quotes: Iterable[Quote], bet_id: int, selection: str, line: Optional[float]) -> Optional[float]:
+    """The median of the bookmakers without Pinnacle that price both sides, or None when none does."""
+    prices = [offer[selection] for (bookmaker, _, at), offer in _offers(quotes, (bet_id,)).items()
+              if bookmaker != PINNACLE and at == line and selection in offer]
+    return statistics.median(prices) if prices else None
+
+
 def card_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any], *,
              weights: Tuple[float, float] = CARD_WEIGHTS) -> Optional[Bet]:
     """The match's Over cards bet furthest above break-even once the referee is counted in, or None."""

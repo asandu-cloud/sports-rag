@@ -218,3 +218,9 @@ def test_reasons_carry_the_numbers_behind_them():
     found = rules.other_bet(FX, BASE + team_goals, {**CALM, "run": (2.5, 0.1, 0, 0), "teams": teams, "league_goals": 1.4})
     assert found.reason == {"kind": "scoring_run", "team": "home", "about": "scored", "scored": 2.5, "conceded": 1.0,
                             "league_average": 1.4, "matches": 15}
+
+
+def test_typical_odds_are_the_other_bookmakers_median():
+    quotes = cards(1.50) + cards(1.60, books=("Betano",)) + cards(9.0, books=("Pinnacle",))
+    assert rules.typical_odds(quotes, 80, "Over", 3.5) == 1.50
+    assert rules.typical_odds(quotes, 80, "Over", 4.5) is None

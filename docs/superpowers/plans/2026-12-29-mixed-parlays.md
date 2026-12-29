@@ -50,7 +50,7 @@ call it: `sync-schedule` once its lock is released, and a best-effort step in th
 | Create `Scripts/ops/mixed_parlays_exam.py` | The one-time exam on 2023–2025 |
 | Create `Scripts/ops/mixed_parlays_replay.py` | The replay against `Research/mixed-parlays-2026-12-29/` |
 | Create `Scripts/ops/mixed_parlays_report.py` | The report for the go-live decision |
-| Modify `Scripts/data_platform/cli.py` | `mixed-parlays-day`, `mixed-parlays-grade`, and the call after `sync-schedule` |
+| Modify `Scripts/data_platform/cli.py` | `mixed-parlays-day`, `mixed-parlays-settle`, and the call after `sync-schedule` |
 | Modify `Scripts/data_platform/season_refresh.py` | Stage `mixed_parlays_file` after `market_results_file` |
 | Create tests | `test_mixed_parlays.py`, `test_mixed_parlays_store.py` in `Scripts/tests/data_platform/`; `Scripts/tests/test_mixed_parlays_ops.py` |
 
@@ -63,9 +63,9 @@ The names start with `mixed_parlays`: `services/parlays.py` is the older parlay 
 | 1. The rules | Done | 022574e, 2b094dd | 24 |
 | 2. The final exam | Done: passed | 1b57af1, 6d2b942 | 4 |
 | 3. The replay | Done: matches | 728ee50 | 1 |
-| 4. The store and the daily run | Done | this commit | 10 |
-| 5. Later odds, grading and the jobs | In progress | | |
-| 6. The report | To do | | |
+| 4. The store and the daily run | Done | 8be64b5 | 10 |
+| 5. Later odds, grading and the jobs | Done | this commit | 12 |
+| 6. The report | In progress | | |
 
 Tasks 2 and 3 are gates. If either fails, stop and take it to the owner.
 
@@ -250,7 +250,7 @@ def test_the_arithmetic_runs_outside_the_gate(): ...           # gate flag is Fa
 `test_season_refresh.py`.
 
 **Interfaces — Consumes:** Task 4; `market_results.stored_matches`, `market_results.grade`.
-**Produces:** `grade(path, *, now, archive, session_factory, gate) -> dict`; command `mixed-parlays-grade`; stage
+**Produces:** `grade(path, *, now, archive, session_factory, gate) -> dict`; command `mixed-parlays-settle`; stage
 `mixed_parlays_file`.
 
 - [ ] **Step 1: Failing tests**

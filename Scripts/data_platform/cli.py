@@ -70,6 +70,9 @@ Entry points
     Pick today's mixed parlays from the odds archived so far and record them once (``Index/mixed_parlays.sqlite3``,
     D171). Shown nowhere. Runs by itself after the first ``sync-schedule`` past 11:00 Romanian time.
 
+``mixed-parlays-settle [--out PATH]``
+    Grade the recorded mixed parlays and note their odds three hours on and at kickoff (D171), after the results.
+
 ``shadow-picks [--out PATH]``
     Record what each candidate Most likely rule would have picked from every read kept before kickoff
     (``Index/shadow_picks.sqlite3``, phase 0, D156). Shown nowhere; reads only the price table's file.
@@ -273,6 +276,29 @@ def cmd_mixed_parlays_day(args) -> int:
     print(f"[mixed-parlays] {found.get('day', 'Today')}: {found['status'].replace('_', ' ')}"
           + (f", {found['bets']} bets, {found['parlays']} parlays." if "bets" in found else "."))
     return 0
+
+
+def cmd_mixed_parlays_settle(args) -> int:
+    from .services import mixed_parlays_store
+
+    try:
+        counts = mixed_parlays_store.settle(args.out or mixed_parlays_store.DEFAULT_PATH)
+    except Exception as exc:  # best effort: the next run settles what this one could not
+        print(f"[mixed-parlays] Not settled ({type(exc).__name__}); the next run tries again.")
+        return 1
+    print(f"[mixed-parlays] {counts['bets']} bets graded, {counts['parlays']} parlays settled, "
+          f"{counts['odds']} later odds noted.")
+    return 0
+
+
+def _mixed_parlays_after_sync() -> None:
+    """Today's mixed parlays (D171), once the schedule sync has let go of the database: its referees are fresh. Never
+    changes the sync's answer."""
+    try:
+        from .services import mixed_parlays_store
+        logger.info("mixed parlays: %s", mixed_parlays_store.run_day())
+    except Exception as exc:
+        logger.warning("mixed parlays not run (%s); the next hour tries again", type(exc).__name__)
 
 
 def cmd_shadow_picks(args) -> int:
@@ -981,6 +1007,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Pick and count, write nothing")
     p.set_defaults(func=cmd_mixed_parlays_day)
 
+    p = sub.add_parser("mixed-parlays-settle", help="Grade the recorded mixed parlays and note their later odds (D171)")
+    p.add_argument("--out", type=Path, help="The file to settle; default Index/mixed_parlays.sqlite3")
+    p.set_defaults(func=cmd_mixed_parlays_settle)
+
     p = sub.add_parser("shadow-picks", help="Record each candidate rule's picks, shown nowhere (phase 0, D156)")
     p.add_argument("--out", type=Path, help="Where to write it; default Index/shadow_picks.sqlite3")
     p.set_defaults(func=cmd_shadow_picks)
@@ -1393,6 +1423,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 ops_alerts.refresh_finished(ok=ok, seconds=seconds, attempt=attempt)
                 from .services import refresh_retry
                 refresh_retry.record_run(seconds / 60, ok=ok)  # a late run's hold reads the likely run time (D109)
+            if args.command == "sync-schedule":
+                _mixed_parlays_after_sync()
     if args.command in {"match-reads", "publish-match-reads"} and not getattr(args, "dry_run", False):
         from .services.refresh_coordination import data_access, RefreshBusy
         try:

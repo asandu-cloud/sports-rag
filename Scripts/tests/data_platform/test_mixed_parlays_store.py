@@ -200,3 +200,109 @@ def test_the_command_prints_the_day_and_never_the_error_text(monkeypatch, capsys
     assert "2026-12-26: published, 2 bets, 1 parlays" in capsys.readouterr().out
     monkeypatch.setattr(store, "run_day", lambda path, dry_run: (_ for _ in ()).throw(ValueError("secret")))
     assert cli.main(["mixed-parlays-day"]) == 1 and "secret" not in capsys.readouterr().out
+
+
+# Later odds and results (task 5) ------------------------------------------------------------------------------------
+
+def loader(**facts):
+    """``stored_matches``' answer: a finished 501 (Alpha v Beta) and 502 (Gamma v Delta), changed by fixture id."""
+    found = {501: {"status": "FT", "home_goals": 1, "away_goals": 0, "cards": (3, 1)},
+             502: {"status": "FT", "home_goals": 1, "away_goals": 1, "cards": (0, 0)}}
+    for name, changes in facts.items():
+        found[int(name[1:])].update(changes)
+    return lambda ids: {i: found[i] for i in ids}
+
+
+def settle(run, facts, now=KICKOFF + timedelta(hours=12)):
+    return store.settle(run.path, now=now, archive=run.archive, loader=facts)
+
+
+def test_a_parlay_wins_only_when_every_bet_wins(run):
+    run()
+    assert settle(run, loader()) == {"bets": 2, "parlays": 1, "odds": 2}
+    assert read(run.path, "SELECT fixture_id, result FROM bets ORDER BY 1") == [(501, "won"), (502, "won")]
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("won", 2.25)]
+    assert settle(run, loader(f501={"cards": (0, 0)})) == {"bets": 0, "parlays": 0, "odds": 0}  # settled stays settled
+
+
+def test_a_lost_bet_loses_the_parlay_before_the_other_match_ends(run):
+    run()
+    settle(run, loader(f501={"cards": (2, 1)}, f502={"status": "2H"}))
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("lost", 0.0)]
+    assert read(run.path, "SELECT result FROM bets WHERE fixture_id = 502") == [(None,)]
+
+
+def test_a_postponed_match_drops_out_and_the_odds_are_worked_out_again(run):
+    run()
+    settle(run, loader(f502={"status": "PST"}))
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("won", 1.5)]
+
+
+def test_all_bets_void_is_void(run):
+    run()
+    settle(run, loader(f501={"status": "CANC"}, f502={"status": "PST"}))
+    assert read(run.path, "SELECT status, settled_odds FROM parlays") == [("void", 1.0)]
+
+
+def test_no_card_count_means_wait_not_zero(run):
+    run()
+    settle(run, loader(f501={"cards": None}))
+    assert read(run.path, "SELECT status FROM parlays") == [("open",)]
+    settle(run, loader())
+    assert read(run.path, "SELECT status FROM parlays") == [("won",)]
+
+
+def test_extra_time_leaves_the_parlay_ungraded(run):
+    """The platform holds no 90-minute score for a match that went to extra time."""
+    run()
+    settle(run, loader(f502={"status": "AET"}))
+    assert read(run.path, "SELECT status FROM parlays") == [("ungraded",)]
+    assert settle(run, loader())["bets"] == 0
+
+
+def test_only_matches_that_have_kicked_off_are_asked_for(run):
+    run()
+    asked = []
+    settle(run, lambda ids: asked.append(ids) or {}, now=KICKOFF + timedelta(minutes=30))
+    assert asked == [[501]]
+
+
+def test_later_odds_three_hours_on_and_at_kickoff(run, tmp_path, played):
+    source = archived(tmp_path / "later.sqlite3", [
+        (NINE - timedelta(hours=1), {501: [bookings(1.5)], 502: [goals(2.4, 1.5)]}),
+        (NINE + timedelta(hours=2), {501: [bookings(1.4)], 502: [goals(2.4, 1.5)]}),
+        (KICKOFF - timedelta(minutes=5), {501: [bookings(1.4, line=4.5)], 502: [goals(2.4, 1.6)]})])
+    run(archive=source)
+    run.archive = source
+    query = "SELECT moment, typical FROM later_odds ORDER BY moment DESC"
+    settle(run, lambda ids: {}, now=NINE + timedelta(hours=2, minutes=59))
+    assert read(run.path, query) == []
+    settle(run, lambda ids: {}, now=NINE + timedelta(hours=3, minutes=1))
+    assert read(run.path, query) == [("three_hours", pytest.approx(2.1))]
+    settle(run, lambda ids: {})
+    assert read(run.path, query) == [("three_hours", pytest.approx(2.1)), ("kickoff", None)]  # the 3.5 line has gone
+
+
+def test_settling_without_a_file_does_nothing(tmp_path):
+    assert store.settle(tmp_path / "none.sqlite3", now=NINE, archive=tmp_path / "x", loader=dict) \
+        == {"bets": 0, "parlays": 0, "odds": 0}
+
+
+def test_the_schedule_job_survives_a_parlay_failure(monkeypatch, settings):
+    """The parlays run after the schedule sync has let go of the database, and never change its answer."""
+    from data_platform import cli
+    from data_platform.services import runner_guard
+    from data_platform.services.refresh_coordination import read_gate
+
+    entered = []
+
+    def pick(*args, **kwargs):
+        with read_gate():
+            entered.append(True)
+        raise ValueError("no")
+    monkeypatch.setattr(runner_guard, "stop", lambda command: False)
+    monkeypatch.setattr(store, "run_day", pick)
+    for answer in (0, 1):
+        monkeypatch.setattr(cli, "cmd_sync_schedule", lambda args, answer=answer: answer)
+        assert cli.main(["sync-schedule", "--days-ahead", "7"]) == answer
+    assert entered == [True, True]
