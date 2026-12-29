@@ -14,9 +14,11 @@ https://claude.ai/artifact/BqFVKtiMSaeRVfsAhZqJoN, version 1. A match's own page
   kickoff order, and each bet's reason as two bars, the referee or team against the league. A run's heading says which way
   Spix expects it to go, since "Watford conceded 2.1" beside "Wolves under 2.5 goals" reads backwards otherwise.
 - **The record (owner, 30 Dec)** starts on 16 December and is a moving window: older days leave the page, because the rules
-  may change when a new edge is found. Inside the window every parlay shows, won or lost. Days before the live record (30 Dec)
-  were worked out afterwards, on matches that also helped choose the rules; the page says so on those days and beside the
-  counts, as the mockup did.
+  may change when a new edge is found. Inside the window every parlay shows, won or lost. 16 to 29 December were worked out
+  afterwards, on matches that also helped choose the rules. **They carry no label** (owner, 30 Dec, through the orchestrator:
+  there are no real users yet, and the window drops them by 13 January, before members arrive). They never add to the page's
+  win count, which starts with the live record on 30 December. The page asks only `/api/parlays/recent`, so no older day can
+  be browsed to.
 - **Add to slip** puts the whole parlay in with one tap. When the slip holds other bets, the button asks first: start a new
   slip, or add to it (owner). Tapping "Added" takes the parlay out again.
 - **States:** before the picks are out, nothing good enough, a missed day, odds dropped below "good at", started, waiting for

@@ -27,17 +27,16 @@ assert.match(today, /Double 49% chance, about 1 in 2 about 2\.26 20:00 Over 3\.5
 assert.match(today, /Add to slip Good at 2\.08 or higher/);
 assert.equal((page(open).match(/data-ply-pick/g) || []).length, 3); assert.equal((page(open).match(/data-ply-day/g) || []).length, data.days.length);
 const treble = day('2026-12-29').parlays[2]; assert.match(text(page(open, { id: treble.id })), /Treble 27% chance, about 1 in 4 about 4\.08 20:00 .* 21:30 Over 2\.5 goals .* 21:45 Wolves/, 'kickoff order');
-// A past day: results, scores, and the days worked out afterwards say so.
+// A past day: results and scores.
 const past = text(page(open, { date: '2026-12-26' }));
-assert.match(past, /Double Won\. It had a 53% chance\. about 2\.07 .*Club Brugge KV 2–2 Charleroi .*Won .*West Ham 1–1 Norwich, 5 cards/); assert.match(past, /Worked out afterwards with the same rules\./); assert.doesNotMatch(past, /Add to slip|Good at/);
+assert.match(past, /Double Won\. It had a 53% chance\. about 2\.07 .*Club Brugge KV 2–2 Charleroi .*Won .*West Ham 1–1 Norwich, 5 cards/); assert.doesNotMatch(past, /Add to slip|Good at|afterwards/, 'no label (owner, 30 Dec)');
 assert.match(page(open, { date: '2026-12-21' }), /ply-total off/); assert.doesNotMatch(page(open, { date: '2026-12-21' }), /<nav/, 'one parlay needs no list');
-const realDay = copy(open); realDay.days.at(-1).replayed = false; assert.doesNotMatch(text(page(realDay)), /Worked out afterwards with/);
-// The record: counts for the window on the page, and which days were worked out afterwards.
-assert.match(text(env.plyRecord(open.days)), /^6 of 8 doubles won 3 of 4 trebles won in the last two weeks\. Days up to Tue 29 Dec were worked out afterwards\.$/);
-assert.match(text(env.plyRecord([{ date: '2027-01-20', replayed: false, parlays: [] }])), /^The first results come the morning after\.$/);
-assert.doesNotMatch(text(env.plyRecord(realDay.days.map(d => ({ ...d, replayed: false })))), /afterwards/);
-// Only what is in the answer shows: nothing on the page remembers an older day.
-assert.doesNotMatch(read('parlays.js'), /2026-12|localStorage/);
+// The record: the live days only, whatever else the window shows; nothing until one of them is settled.
+assert.ok(open.days.every(d => d.replayed)); assert.equal(env.plyRecord(open.days), ''); assert.doesNotMatch(page(open), /ply-rec/);
+assert.equal(text(env.plyRecord(open.days.map(d => ({ ...d, replayed: false })))), '6 of 8 doubles won 3 of 4 trebles won in the last two weeks');
+assert.equal(text(env.plyRecord(open.days.map(d => ({ ...d, replayed: d.date < '2026-12-26' })))), '3 of 4 doubles won 2 of 2 trebles won since Sat 26 Dec');
+// Only the window's own answer shows: the page never asks for another day, nor remembers one.
+assert.doesNotMatch(read('parlays.js'), /2026-12|localStorage|previous|\?date=/);
 
 // The days with nothing, each in its own words.
 const without = (status, date = '2026-12-29') => { const d = copy(open), x = d.days.find(y => y.date === date); x.parlays = []; x.day_status = status; return text(page(d, { date })); };
@@ -46,7 +45,7 @@ assert.match(text(page(open, { date: '2026-12-27' })), /No parlays that day/); a
 assert.match(text(env.plyPage({ today: '2026-12-29', days: [] }, fresh(), [])), /No parlays yet/);
 assert.equal(env.plyOut('2026-07-01'), '11:00');
 // Each status of a parlay.
-const base = open.days.at(-1).parlays[0], foot = (more, legs = [], ask = false) => text(env.plyFull({ ...copy(base), ...more }, { replayed: false }, legs, ask));
+const base = open.days.at(-1).parlays[0], foot = (more, legs = [], ask = false) => text(env.plyFull({ ...copy(base), ...more }, legs, ask));
 assert.match(foot({ status: 'odds_dropped', typical_now: 1.98 }), /Add to slip The odds have dropped to about 1\.98\. It was good at 2\.08 or higher\.$/); assert.match(foot({ status: 'odds_dropped', typical_now: null }), /Bookmakers no longer offer all of it/);
 assert.match(foot({ status: 'started' }), /Started at 20:00\. Results come the next morning\.$/); assert.doesNotMatch(foot({ status: 'started' }), /Add to slip/);
 assert.match(foot({ status: 'void' }), /Void\. It had a 49% chance/); assert.match(foot({ status: 'ungraded' }), /Not settled\. A match went to extra time/); assert.match(foot({ status: 'won', settled_odds: 1.6 }), /about 1\.60/, 'a void bet lowers what it won at');

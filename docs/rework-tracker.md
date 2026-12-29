@@ -6647,10 +6647,11 @@ and it needs D178 to show anything. Its own tab after Matchday (`#parlays`): tod
 one parlay in full with its reasons as bars. **The owner's record decision:** it starts on 16 December and is a moving
 window ("not keep showcasing the older bets, as the model behind it might change when we find new edge"). Backend and
 frontend had advised starting on 30 December, because 16 to 29 December are a replay on matches that helped choose the
-rules; the page marks those days "worked out afterwards" and counts them with that note. Inside the window every parlay
-shows, won or lost. One tap puts the whole parlay in the slip, all of it or none (`slip.addAll`); a slip with other bets is
+rules. They show without a label (owner, through the orchestrator: no real users yet, and the last of them leaves the window
+on 13 January), but never add to the page's win count, and the page cannot browse outside the window. **If members get in
+before 13 January, the label question comes back to the owner.** Inside the window every parlay shows, won or lost. One tap puts the whole parlay in the slip, all of it or none (`slip.addAll`); a slip with other bets is
 asked about first: a new slip, or add to it (owner). Seven tab names fit one row from 820px. New files `parlays.js`,
-`parlays.css`; those, app.js and style.css are `parlays-20261230a`. The match page's parlays come later (owner). Checked
+`parlays.css` (`parlays-20261230b`); app.js and style.css are `parlays-20261230a`. The match page's parlays come later (owner). Checked
 on the replay's days: desktop, tablet, phone, light, dark, every state, the slip.
 
 ### D176

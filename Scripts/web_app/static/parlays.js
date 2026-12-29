@@ -68,12 +68,13 @@ function plyDayNote(day, today) {
   const open = all.filter(p => p.status === 'open' || p.status === 'odds_dropped').length;
   return open ? `${open} open` : day.date === today ? 'Playing' : 'Results due';
 }
+// The two weeks counted, from the live record only: replayed days (before 30 Dec) show, but never add to a total.
 function plyRecord(days) {
-  const done = days.flatMap(d => d.parlays || []).filter(p => p.status === 'won' || p.status === 'lost'), after = days.filter(d => d.replayed && d.parlays?.length).map(d => d.date).sort();
+  const done = days.filter(d => !d.replayed).flatMap(d => d.parlays || []).filter(p => p.status === 'won' || p.status === 'lost');
   const part = kind => { const l = done.filter(p => p.kind === kind); return l.length ? `<span><b>${l.filter(p => p.status === 'won').length} of ${l.length}</b> ${kind === 'mixed_double' ? 'doubles' : 'trebles'} won</span>` : ''; };
-  const note = !after.length ? '' : after.length === 1 ? `${plyDay(after[0])} was worked out afterwards.` : `Days up to ${plyDay(after.at(-1))} were worked out afterwards.`;
-  if (!done.length) return `<p class="ply-rec">The first results come the morning after. ${note}</p>`;
-  return `<p class="ply-rec">${part('mixed_double')}${part('mixed_treble')}<span class="q">in the last two weeks. ${note}</span></p>`;
+  if (!done.length) return '';
+  const since = days.some(d => d.replayed) ? `since ${plyDay(days.find(d => !d.replayed).date)}` : 'in the last two weeks';
+  return `<p class="ply-rec">${part('mixed_double')}${part('mixed_treble')}<span>${since}</span></p>`;
 }
 function plyEmpty(day, now) {
   const [title, words] = {
@@ -95,13 +96,13 @@ function plyFoot(p, legs, ask) {
   if (ask && n) return `<footer class="ask" role="group" aria-label="Your slip has other bets"><p><b>Your slip already has ${n === 1 ? 'a bet' : `${n} bets`}.</b> Adding to it makes one bigger bet.</p><button type="button" class="ply-add main" data-ply-new>Start a new slip</button><button type="button" class="ply-add" data-ply-join>Add to it</button><button type="button" class="ply-link" data-ply-cancel>Cancel</button></footer>`;
   return `<footer><button type="button" class="ply-add${dropped ? '' : ' main'}" data-ply-add aria-pressed="false">Add to slip</button>${good}</footer>`;
 }
-function plyFull(p, day, legs, ask) {
+function plyFull(p, legs, ask) {
   const over = plySettled(p), n = Math.round(1 / p.chance), odds = n > 1 ? `, about 1 in ${n}` : '';
   const says = over ? `${PLY_WORD[p.status]}. ${p.status === 'ungraded' ? 'A match went to extra time.' : `It had a ${plyPct(p.chance)} chance.`}` : `${plyPct(p.chance)} chance${odds}`;
   const total = p.status === 'won' && Number.isFinite(p.settled_odds) ? p.settled_odds : p.typical_odds;
   return `<article class="ply-full"><header><div><h2>${plyKind(p)}</h2><p>${says}</p></div><b class="ply-total${over && p.status !== 'won' ? ' off' : ''}">about ${plyOdds(total)}</b></header>
     <ol>${p.bets.slice().sort((a, b) => (a.kickoff < b.kickoff ? -1 : a.kickoff > b.kickoff ? 1 : 0)).map(b => `<li><time datetime="${plyEsc(b.kickoff)}">${plyTime(b.kickoff)}</time><div class="ply-leg"><div class="ply-bet"><span class="ply-crests" aria-hidden="true">${plyCrest(b.home_logo)}${plyCrest(b.away_logo)}</span><div><h3>${plyEsc(b.label)}</h3><p>${plyMatch(b)}</p></div><span class="ply-odds">${plyOdds(b.typical_odds)}</span>${plyMark(b.result)}</div>${plyBars(b)}</div></li>`).join('')}</ol>
-    ${day.replayed ? '<p class="ply-after">Worked out afterwards with the same rules.</p>' : ''}${plyFoot(p, legs, ask)}</article>`;
+    ${plyFoot(p, legs, ask)}</article>`;
 }
 function plyPage(data, view, legs) {
   const days = data.days || [], today = data.today, day = days.find(d => d.date === view.date) || days.at(-1);
@@ -110,7 +111,7 @@ function plyPage(data, view, legs) {
   const strip = `<div class="ply-strip" role="group" aria-label="Day">${ttStrip(days.map(d => d.date), today, (iso, cell) => { const d = days.find(x => x.date === iso), note = plyDayNote(d, today);
     return `<button type="button" class="tt-day" data-ply-day="${iso}" aria-pressed="${d === day}" aria-label="${cell.label}: ${note === '–' ? 'no parlays' : /of/.test(note) ? `${note} won` : note}">${cell.html}<small>${note}</small></button>`; })}</div>`;
   const list = all.length < 2 ? '' : `<nav class="ply-list" aria-label="Parlays">${all.map(x => `<button type="button" data-ply-pick="${plyEsc(x.id)}" aria-pressed="${x === p}"><span><b>${plyKind(x)}</b><small>${x.bets.map(b => plyEsc(b.label)).join(', ')}</small></span><span class="ply-odds">${plyOdds(x.typical_odds)}</span>${plyMark(x.status)}</button>`).join('')}</nav>`;
-  return `${strip}${p ? `<div class="ply-one${list ? '' : ' single'}">${list}${plyFull(p, day, legs, view.ask)}</div>` : plyEmpty(day, now)}${plyRecord(days)}`;
+  return `${strip}${p ? `<div class="ply-one${list ? '' : ' single'}">${list}${plyFull(p, legs, view.ask)}</div>` : plyEmpty(day, now)}${plyRecord(days)}`;
 }
 // ----- End of pure helpers -----
 
