@@ -47,7 +47,7 @@
         <button class="nav-link app-nav hidden" data-view="research" onclick="app.switchTab('research')"><span class="nav-name">Research Area</span></button>
         <button class="nav-link app-nav hidden" data-view="assistant" onclick="app.switchTab('assistant')"><span class="nav-name">Research Assistant</span></button>
         <button class="nav-link app-nav hidden" data-view="best-bets" onclick="app.switchTab('best-bets')"><span class="nav-name">Best Bets</span></button>
-        <button class="nav-link app-nav hidden" data-view="tracked" onclick="app.switchTab('tracked')"><span class="nav-name">Tracked</span><span class="tk-count hidden" id="trackedCount"></span></button>
+        <button class="nav-link app-nav hidden" data-view="tracked" onclick="app.switchTab('tracked')"><span class="nav-name">Tracking</span><span class="tk-count hidden" id="trackedCount"></span></button>
       </nav>
       <div class="topbar-right">
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
@@ -278,7 +278,7 @@
         <section class="app-view hidden" id="viewTracked" aria-labelledby="trackedTitle">
           <div class="page-header tk-head">
             <div>
-              <h1 class="page-title" id="trackedTitle">Tracked</h1>
+              <h1 class="page-title" id="trackedTitle">Tracking</h1>
               <p class="page-subtitle">The bets you follow, counted leg by leg as the matches are played.</p>
             </div>
             <div class="tk-tabs" role="tablist" aria-label="Which bets">
@@ -401,7 +401,7 @@
       <button class="mobile-menu-link" type="button" data-view="research" onclick="mobileMenu.go('research')"><span>Research Area</span><small>Players, teams and referees</small></button>
       <button class="mobile-menu-link" type="button" data-view="assistant" onclick="mobileMenu.go('assistant')"><span>Research Assistant</span><small>Ask about a team, player or referee</small></button>
       <button class="mobile-menu-link" type="button" data-view="best-bets" onclick="mobileMenu.go('best-bets')"><span>Best Bets</span><small>Up to five of the clearest reads</small></button>
-      <button class="mobile-menu-link" type="button" data-view="tracked" onclick="mobileMenu.go('tracked')"><span>Tracked</span><small>The bets you follow, leg by leg</small></button>
+      <button class="mobile-menu-link" type="button" data-view="tracked" onclick="mobileMenu.go('tracked')"><span>Tracking</span><small>The bets you follow, leg by leg</small></button>
     </nav>
     <button class="mobile-menu-slip" type="button" onclick="mobileMenu.openSlip()" aria-controls="betSlip" aria-expanded="false">
       <span>Bet Slip</span><span class="slip-toggle-count" id="menuSlipCount">0</span>
@@ -443,7 +443,7 @@
   <script src="/static/lineups.js?v=lineups-20261203a"></script>
   <script type="module" src="/static/research/research.js?v=research-20261229e"></script>
   <script src="/static/timetable.js?v=tt-20261204a"></script>
-  <script src="/static/app.js?v=matchday-20261229a"></script>
+  <script src="/static/app.js?v=tracking-20261230a"></script>
   <script src="/static/fixture-prices.js?v=prices-20261230a"></script>
   <script src="/static/fixtures-tab.js?v=prices-20261230a"></script>
   <script src="/static/home-hero.js?v=home-20261217a"></script>

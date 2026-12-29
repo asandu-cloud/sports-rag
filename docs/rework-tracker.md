@@ -5314,6 +5314,9 @@ restart. The owner still has to create the bot with BotFather and add `SPIX_TELE
     (and, if the username is not `SpixTrackerBot`, `SPIX_TELEGRAM_BOT_USERNAME=<name>`) to `.env`; a launchd job;
     "Open in Spix" buttons once the site has a public address; the privacy policy (cyber's GDPR work) names the chat id.
 
+**D143 follow-up (30 Dec; owner; frontend): the Tracked tab is called "Tracking"** in the top bar, the phone menu, the page's
+title and the slip's two lines. Words only: the address `#tracked` and the code's names stay. app.js `tracking-20261230a`.
+
 **D143 phase 4 (frontend): the slip's switch and the Tracked page (owner said go on 2 Dec).**
 The owner chose from the mockups (https://claude.ai/artifact/9xHwbHpaEreXiddNytZvyh, version 7):
 - the switch at the top of the slip (option B);

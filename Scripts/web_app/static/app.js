@@ -1502,8 +1502,8 @@ function trackerSlipRow(state) {
   const on = Boolean(state.on);
   const blocked = state.blocked === 'old';
   const sub = blocked ? "Bets with legs from the older lists can't be followed."
-    : on ? `Updates ${state.telegram ? 'on Telegram and ' : ''}on the <button type="button" class="tk-link" data-tk-open>Tracked</button> page`
-    : state.telegram ? 'Spix counts each leg and messages you on Telegram.' : 'Spix keeps count on the Tracked page.';
+    : on ? `Updates ${state.telegram ? 'on Telegram and ' : ''}on the <button type="button" class="tk-link" data-tk-open>Tracking</button> page`
+    : state.telegram ? 'Spix counts each leg and messages you on Telegram.' : 'Spix keeps count on the Tracking page.';
   const name = on && state.bet
     ? `<label class="tk-name"><span>Name this bet <em>(optional)</em></span><input id="trackerName" type="text" maxlength="60" autocomplete="off" value="${esc(state.bet.name || '')}" data-tk-name="${esc(state.bet.id)}"></label>`
     : '';

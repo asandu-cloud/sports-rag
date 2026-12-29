@@ -123,7 +123,7 @@ assert.equal(h.trackerSlipLegs([{ ...slipLeg, fixtureId: 'Newcastle vs Mancheste
 
 // The slip's row in each state.
 const row = state => text(h.trackerSlipRow(state));
-assert.match(row({ on: false, telegram: false }), /^Follow these legs Spix keeps count on the Tracked page\.$/);
+assert.match(row({ on: false, telegram: false }), /^Follow these legs Spix keeps count on the Tracking page\.$/);
 assert.match(row({ on: false, telegram: true }), /messages you on Telegram/);
 assert.match(h.trackerSlipRow({ on: false }), /role="switch" aria-checked="false"/);
 assert.match(h.trackerSlipRow({ on: true, bet: { id: 7, name: 'Wednesday night' } }), /aria-checked="true"/);
@@ -167,7 +167,7 @@ const page = fs.readFileSync(path.join(__dirname, '../web_app/static/index.html'
 assert.match(page, /<div class="tk-slip hidden" id="trackerSlip"><\/div>/);
 
 // The Tracked page: a tab and a menu entry, hidden while the tracker is off; #tracked opens it.
-assert.match(page, /data-view="tracked" onclick="app\.switchTab\('tracked'\)"><span class="nav-name">Tracked<\/span>/);
+assert.match(page, /data-view="tracked" onclick="app\.switchTab\('tracked'\)"><span class="nav-name">Tracking<\/span>/);
 assert.match(page, /data-view="tracked" onclick="mobileMenu\.go\('tracked'\)"/);
 assert.match(page, /<section class="app-view hidden" id="viewTracked"/);
 assert.match(page, /Get help from GamCare<\/a><\/p>\s*<\/section>\s*<!-- Best Bets View -->/);

@@ -22,7 +22,7 @@ const media = query => {
 };
 
 // The section row: every name still; Home is gone (the logo leads home); the slip says what it is.
-for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant', 'Best Bets', 'Tracked']) {
+for (const name of ['Fixtures', 'Matchday', 'Research Area', 'Research Assistant', 'Best Bets', 'Tracking']) {
   assert.match(html, new RegExp(`class="nav-link app-nav hidden" data-view="[a-z-]+" onclick="app\\.switchTab\\('[a-z-]+'\\)"><span class="nav-name">${name}</span>`), name);
 }
 assert.doesNotMatch(html, /app-home/);
