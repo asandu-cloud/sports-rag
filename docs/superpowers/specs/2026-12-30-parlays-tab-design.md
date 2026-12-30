@@ -66,7 +66,7 @@ owner wants less small text).
 |---|---|---|---|
 | 1. The tab | Done | e6a2481, 344c236, 837ae81 | 38 JS files, 48 static Python |
 | 2. Checked against D178 | Done | df9596a, this one | 38 JS files, 128 views on six dates |
-| 3. The reasons of version 2 (D180, with backend's D179) | Done, wording with the owner | this one | 38 JS files, 499 replayed bets |
+| 3. The reasons of version 2 (D180, with backend's D179) | Done, wording approved by the owner 30 Dec | this one | 38 JS files, 499 replayed bets |
 
 ## Checks
 

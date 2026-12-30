@@ -6665,7 +6665,7 @@ Parlays tab, in the spec's table (`docs/superpowers/specs/2026-12-30-parlays-tab
 the bet and the numbers together, so it cannot read against the bet. Only the strongest reason shows, not `also`. Checked on the
 499 bets of D179's replay: each has a reason, none broken. Days picked by version 1 read as before, so it works with today's data;
 **to be released together with D179**, which would otherwise show bets without a reason. `parlays.js` and `parlays.css`
-are `parlays-20261230d`. The wording waits for the owner.
+are `parlays-20261230d`. The owner approved the wording on mockups (30 Dec), as built.
 
 ### D176
 
