@@ -6709,6 +6709,18 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D179
+
+**D179 — Parlays, version 2: the strongest signals decide (30 Dec; owner asked for more signals and chose the direction;
+backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, waiting for the owner's approval. Nothing built;
+`parlays.v1` and its daily run are unchanged. The research is under D171.
+- One pool of cards, goals, results, double chance and handicaps, at most one card bet a parlay. Doubles by value, trebles by
+  chance. Referees as today; eleven signals of the odds overreacting to form replace the single scoring run.
+- With the final weights (2013–2022 only): the gain on unseen seasons 2016–2022 is +22.4 in log-likelihood (+10.0 for the scoring
+  run), t = 6.9, slope 0.79. This season: 127 doubles at 3.06, 43.3% won, expected +9.4%, +30.4% [+1.2, +58.8]; 82 trebles at
+  3.39, 36.6% won, expected +6.1%, +8.7% [−26.2, +44.6].
+- Before it goes live: one exam on 2023–2025 and the replay. Version 1 stays recorded, unseen, for comparison.
+
 ### D178
 
 **D178 — The parlays tab's two weeks (30 Dec; owner's decisions through the frontend and the orchestrator; backend, for the
