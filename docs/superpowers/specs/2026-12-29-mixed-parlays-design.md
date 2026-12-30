@@ -165,7 +165,8 @@ A real answer (7 Dec): `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.j
 - `status`: `open`, `odds_dropped` (as last seen, below what makes it good, or no longer offered), `started`, `won`, `lost`,
   `void`, `ungraded` (a match went to extra time, and no 90-minute score is stored).
 - `typical_odds` as published, `typical_now` as last archived; only an open parlay has a `typical_now`.
-- `result` per bet: `won`, `lost`, `void` or null. **Results come with the next morning's refresh**, not at full time.
+- `result` per bet: `won`, `lost`, `void` or null. **Shown soon after each match ends**, from the live
+  feed; `provisional: true` on a parlay settled that way, until the next morning's record confirms it.
 - `reason.referee` is the referee's name; `average` compares each past match with its own league, so a referee who changed
   leagues is described correctly.
 - `market`, `side`, `line` are the slip's own, and `label` is the card's own wording.

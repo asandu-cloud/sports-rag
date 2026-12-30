@@ -6719,6 +6719,11 @@ frontend's D175).** `GET /api/parlays/recent` (`parlays-recent.v1`): today and t
   Backend and frontend had both advised starting on 30 December: the rules were chosen, and the card weights fitted, on matches
   up to 28 December, so these days look better than new ones will. The page leaves them out of its win count (`replayed`).
   **The last replayed day leaves the page on 13 January 2027** (tested); opening to members before then would show them.
+- **Results as the matches end (30 Dec; owner: "go ahead").** A parlay's bets are graded from the live poller's last answer once
+  their match is over, by the record's own grader, when the page is read; the parlay follows when all its matches have ended.
+  It is `provisional` and nothing is stored: the morning's record has the last word. As in the Fixtures tab, the feed does not
+  say whether a booked substitute played, so a card result can change once. Tried on 29 December's four matches. 6 tests; suite
+  4,194 passed, 5 skipped. The daily run, the rules and the record are unchanged. Reverses "results the next morning" (29 Dec).
 - Each bet, here and in `/api/parlays`, now also has `chance`, `score` and `cards` (null until stored, or after extra time).
 - 29 December was missed live (the release came after 14:00), so its replay stands in; its results are added once stored.
 - 10 tests; suite 4,188 passed, 5 skipped; golden unchanged.
