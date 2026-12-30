@@ -12,6 +12,7 @@ import pytest
 
 from data_platform.services import mixed_parlays as rules
 from data_platform.services import mixed_parlays_store as store
+from data_platform.services import mixed_parlays_v2 as second
 from data_platform.services.mixed_parlays import Bet
 
 NINE = datetime(2026, 12, 26, 9, 5, tzinfo=timezone.utc)  # 11:05 in Bucharest
@@ -90,7 +91,8 @@ def bet(number, pool, chance=0.70, typical=1.50):
 
 @pytest.fixture
 def picks(monkeypatch):
-    """A card bet on 501 and an other bet on 502, whatever the odds say."""
+    """A card bet on 501 and an other bet on 502, whatever the odds say, and version 1 alone."""
+    monkeypatch.setattr(store, "RULES", (rules,))
     monkeypatch.setattr(rules, "card_bet", lambda f, quotes, form: bet(501, "card") if f.fixture_id == 501 and quotes else None)
     monkeypatch.setattr(rules, "other_bet", lambda f, quotes, form: bet(502, "other") if f.fixture_id == 502 and quotes else None)
 
@@ -201,6 +203,90 @@ def test_the_command_prints_the_day_and_never_the_error_text(monkeypatch, capsys
     assert "2026-12-26: published, 2 bets, 1 parlays" in capsys.readouterr().out
     monkeypatch.setattr(store, "run_day", lambda path, dry_run: (_ for _ in ()).throw(ValueError("secret")))
     assert cli.main(["mixed-parlays-day"]) == 1 and "secret" not in capsys.readouterr().out
+
+
+# Two versions at once (D179) ------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def both(run, monkeypatch):
+    """Version 2 picks 501's cards and 502's goals as version 1 does, at better chances."""
+    monkeypatch.setattr(store, "RULES", (second, rules))
+    monkeypatch.setattr(second, "other_bet", lambda f, quotes, form: bet(502, "other", 0.80) if f.fixture_id == 502 and quotes else None)
+    return run
+
+
+def test_one_run_records_both_versions_from_the_same_odds(both):
+    assert both() == {"status": "published", "day": "2026-12-26", "bets": 2, "parlays": 1,
+                      "beside": {"parlays.v1": {"status": "published", "bets": 2, "parlays": 1}}}
+    assert read(both.path, "SELECT version, status, published_at, matches FROM days ORDER BY 1") == [
+        ("parlays.v1", "published", NINE.isoformat(), 2), ("parlays.v2", "published", NINE.isoformat(), 2)]
+    assert read(both.path, "SELECT version, round(chance, 3) FROM parlays ORDER BY 1") == [
+        ("parlays.v1", 0.49), ("parlays.v2", 0.56)]
+    assert both(NINE + timedelta(minutes=5)) == {"status": "done", "day": "2026-12-26"}
+
+
+def test_the_answer_is_version_twos(both, monkeypatch):
+    monkeypatch.setattr(second, "parlays", lambda *a: [])
+    found = both()
+    assert (found["status"], found["parlays"], found["beside"]["parlays.v1"]["status"]) == ("nothing", 0, "published")
+
+
+def test_a_day_version_one_has_already_published_is_left_alone(both, monkeypatch):
+    """The release lands at midday: members have seen the day's parlays."""
+    monkeypatch.setattr(store, "RULES", (rules,))
+    both()
+    monkeypatch.setattr(store, "RULES", (second, rules))
+    assert both(NINE + timedelta(hours=1)) == {"status": "done", "day": "2026-12-26"}
+    assert read(both.path, "SELECT version FROM days") == [("parlays.v1",)]
+
+
+def test_a_missed_day_is_missed_for_both(both):
+    assert both(datetime(2026, 12, 26, 12, 1, tzinfo=timezone.utc))["status"] == "missed"
+    assert read(both.path, "SELECT version, status FROM days ORDER BY 1") == [("parlays.v1", "missed"), ("parlays.v2", "missed")]
+
+
+def test_when_one_version_cannot_be_written_neither_is(both, monkeypatch):
+    monkeypatch.setattr(rules, "other_bet", lambda f, q, form: bet(502, "other", None) if f.fixture_id == 502 else None)
+    monkeypatch.setattr(rules, "parlays", lambda *a: [])
+    with pytest.raises(sqlite3.IntegrityError):
+        both()
+    assert read(both.path, "SELECT (SELECT COUNT(*) FROM days), (SELECT COUNT(*) FROM bets)") == [(0, 0)]
+
+
+def test_both_versions_are_settled(both):
+    both()
+    assert settle(both, loader()) == {"bets": 4, "parlays": 2, "odds": 4}
+    assert read(both.path, "SELECT version, status, settled_odds FROM parlays ORDER BY 1") == [
+        ("parlays.v1", "won", 2.25), ("parlays.v2", "won", 2.25)]
+
+
+def test_the_real_second_rules_run_on_stored_matches(run, monkeypatch):
+    """Nothing patched in version 2 but the bets that need five bookmakers: its form reads what ``day_inputs`` gives."""
+    monkeypatch.setattr(store, "RULES", (second, rules))
+    seen = []
+    monkeypatch.setattr(second, "other_bet", lambda f, quotes, form: seen.append(form["signals"]["home"]["facts"]["days"]))
+    assert run()["status"] == "nothing" and seen == [7, None]
+
+
+def test_only_a_leagues_regular_rounds_carry_its_season(played):
+    from sqlalchemy import select
+
+    from data_platform.models import Competition, Fixture
+
+    def seasons():
+        with played() as session:
+            past, today = store.day_inputs(session, now=NINE)
+            return [match.season for match in (*past, *today)]
+    assert seasons() == [2026, 2026, 2026]
+    with played() as session:
+        session.scalar(select(Fixture).where(Fixture.api_football_id == 400)).round = "Relegation Round - 1"
+        session.scalar(select(Fixture).where(Fixture.api_football_id == 501)).round = "Regular Season - 20"
+        session.commit()
+    assert seasons() == [None, 2026, 2026]
+    with played() as session:
+        session.scalar(select(Competition)).competition_type = "continental_cup"
+        session.commit()
+    assert seasons() == [None, None, None]
 
 
 # Later odds and results (task 5) ------------------------------------------------------------------------------------

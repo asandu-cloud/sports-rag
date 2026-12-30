@@ -2,6 +2,7 @@
 
 Compiled from the record (``mixed_parlays_store``): the picks and their reasons as published, each match's names and
 kickoff as they stand now, and the typical odds as last archived. A day without parlays says why. No bookmaker is named.
+A day shows its newest rules' parlays (D179); what older rules picked beside them is never shown or counted.
 
 Results are the record's, written by the morning's refresh. Until then a match that has ended is graded here from the
 live feed's last answer, by the same grader, as the Fixtures tab does (owner, 30 Dec): such a parlay is ``provisional``,
@@ -24,12 +25,14 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
 from .. import new_markets, recommendations
 from . import mixed_parlays as rules
+from . import mixed_parlays_v2
 from .mixed_parlays_store import CLOSES, _moved, _outcome, _utc, quotes_before
 
 SCHEMA_VERSION = "parlays.v1"
 CARDS_COUNT = {"yellow": 1, "red": 2, "most": 3}
 CORE = {1: "moneyline", 5: "goals", 4: "spreads"}  # the bets the new markets' catalogue leaves to the first five
-MINIMUM = {kind: minimum for kind, _, minimum, _ in rules.KINDS}
+MINIMUM = {(each.VERSION, kind): minimum for each in (rules, mixed_parlays_v2) for kind, _, minimum, *_ in each.KINDS}
+NEWEST = "(SELECT MAX(version) FROM days newest WHERE newest.day = {}.day)"  # the version a day shows
 RECENT_VERSION, RECENT_DAYS = "parlays-recent.v1", 14  # before today
 REPLAYED = ("2026-12-16", "2026-12-29")  # first and last; nothing before the first is ever shown
 REPLAY_FILE = Path(__file__).with_name("mixed_parlays_replayed.json")
@@ -55,7 +58,8 @@ def label(bet: Mapping[str, Any], home: str, away: str) -> str:
 
 def readable(reason: Mapping[str, Any]) -> Dict[str, Any]:
     """The stored reason; the first day's kept the referee's key where the name belongs ("a-karaoglan-d5361534")."""
-    reason = {name: round(value, 2) if isinstance(value, float) else value for name, value in reason.items()}
+    reason = {name: round(value, 2) if isinstance(value, float) else readable(value) if isinstance(value, dict) else value
+              for name, value in reason.items()}
     if reason.get("kind") == "strict_referee" and "referee_key" not in reason:
         key = reason.get("referee") or ""
         reason.update(referee=key.rsplit("-", 1)[0].replace("-", " ").title() or None, referee_key=key or None)
@@ -149,20 +153,21 @@ def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optio
             return body
         if event_id is not None and day is None:
             (picked,) = db.execute("SELECT MAX(p.day) FROM parlays p JOIN parlay_bets l ON l.parlay_id = p.id "
-                                   "WHERE p.version = ? AND l.fixture_id = ?", (rules.VERSION, int(event_id))).fetchone()
+                                   f"WHERE p.version = {NEWEST.format('p')} AND l.fixture_id = ?", (int(event_id),)).fetchone()
             asked = picked or asked
-        row = db.execute("SELECT status, published_at FROM days WHERE day = ? AND version = ?",
-                         (asked, rules.VERSION)).fetchone()
-        beside = {name: db.execute(f"SELECT {pick}(day) FROM days WHERE version = ? AND status = 'published' AND day "
-                                   f"{side} ?", (rules.VERSION, asked)).fetchone()[0]
+        row = db.execute("SELECT status, published_at, version FROM days WHERE day = ? ORDER BY version DESC",
+                         (asked,)).fetchone()
+        version = row["version"] if row else None
+        beside = {name: db.execute(f"SELECT {pick}(day) FROM days WHERE version = {NEWEST.format('days')} AND "
+                                   f"status = 'published' AND day {side} ?", (asked,)).fetchone()[0]
                   for name, pick, side in (("previous", "MAX", "<"), ("next", "MIN", ">"))}
         parlays = db.execute("SELECT * FROM parlays WHERE day = ? AND version = ? ORDER BY id",
-                             (asked, rules.VERSION)).fetchall()
+                             (asked, version)).fetchall()
         bets = [dict(bet) for bet in db.execute(
             "SELECT l.parlay_id, l.fixture_id, l.bet_id, l.selection, l.line, l.typical, b.kickoff_utc, b.reason_json, "
             "b.odds_seen_at, b.result, b.chance FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id JOIN bets b "
             "ON b.day = p.day AND b.version = p.version AND b.fixture_id = l.fixture_id AND b.bet_id = l.bet_id "
-            "WHERE p.day = ? AND p.version = ? ORDER BY l.parlay_id, l.position", (asked, rules.VERSION))]
+            "WHERE p.day = ? AND p.version = ? ORDER BY l.parlay_id, l.position", (asked, version))]
     body.update(date=asked, day_status=_day_status(row["status"] if row else None, asked, now), **beside,
                 published_at=row["published_at"] if row and row["status"] in ("published", "nothing") else None)
     if event_id is not None:
@@ -223,7 +228,7 @@ def _parlay(parlay, every_bet, matches, answers, archive: Path, published: datet
         status = "started"
     elif status == "open":
         odds, seen = _odds_now(archive, bets, published, now)
-        if odds is None or round(odds * parlay["chance"], 9) < MINIMUM[parlay["kind"]]:
+        if odds is None or round(odds * parlay["chance"], 9) < MINIMUM[parlay["version"], parlay["kind"]]:
             status = "odds_dropped"
     return {"id": parlay["id"], "kind": parlay["kind"], "status": status, "typical_odds": round(parlay["typical"], 2),
             "typical_now": None if odds is None else round(odds, 2), "odds_seen_at": seen, "good_at": parlay["good_at"],
@@ -246,7 +251,7 @@ def _picked_matches(path: Path, first: str, last: str) -> List[int]:
             return []
         return [number for (number,) in db.execute(
             "SELECT DISTINCT l.fixture_id FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id "
-            "WHERE p.version = ? AND p.day BETWEEN ? AND ? ORDER BY 1", (rules.VERSION, first, last))]
+            f"WHERE p.version = {NEWEST.format('p')} AND p.day BETWEEN ? AND ? ORDER BY 1", (first, last))]
 
 
 def recent(path: Path, *, now: datetime, archive: Path, facts: Facts,
