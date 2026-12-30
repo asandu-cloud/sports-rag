@@ -6885,6 +6885,12 @@ morning odds; seasons 2023–2025 untouched):
   - Parlays by shape, this season: winner or handicap + cards, 118 doubles at 2.62, expected +5.6%, +11.7% [−10.2, +36.1];
     winner + winner, 48 at 3.01, expected +3.2%, +40.7% [+3.9, +77.4]; today's shape with the new model, 123 at 2.27, expected
     +5.5%, +9.3% [−11.0, +30.0].
+  - One open pool, no fixed shape, at most one card bet a parlay (owner's idea). Ranked by value: 126 doubles at 3.04, 40.5%
+    won, expected +9.3%, +24.4% [−4.5, +53.4], 74 of them winner + cards; 76 trebles at 5.45, 22.4% won, longest losing run 13.
+    Ranked by chance: 133 doubles at 2.36, 47.4% won, expected +5.4%, +5.7% [−12.2, +24.4]; 81 trebles at 3.49, 37.0% won,
+    expected +6.4%, +14.9% [−19.4, +54.1].
+  - The signals do not help both teams to score (no bet good enough), second-half goals or second-half results; half-time
+    results give 7 bets.
 
 ### D168
 
