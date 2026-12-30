@@ -6751,6 +6751,14 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
 - **Both versions are recorded in one run and one transaction, and a day shows its newest.** Version 1's picks are never shown or
   counted on the page. A day that has a record already is left alone, so a midday release changes nothing members have seen;
   version 2 starts the next morning. The report reads the versions apart. `season` (a domestic league's own rounds) comes from `day_inputs`.
+- **Finding (30 Dec, owner asked whether 4.9 cards against 4.7 is worth a stake): it is not.** The rules set no lowest strictness, so a
+  card bet can clear break-even mostly on the +0.1321 every card bet gets, and still say "strict referee". Both versions.
+  - 23,139 matches, 2019–2026, no odds: strictness 0 to 0.10 gave +0.02 cards above the league [−0.07, +0.11], 0.10 to 0.25 +0.13, 0.25 to
+    0.40 +0.33, above that +0.35. This season's odds (980 matches): Over won 50.0% at 0 to 0.10 (market 48.9%), about 60% from 0.10 up.
+  - Cut-offs fixed before looking, version 2 replayed on 9 Oct–28 Dec: from 0.25 (about 0.35 cards a match after 60 matches) 171 card bets
+    of 379, +10.4% [−1.1, +20.8] against +6.9% [−0.1, +13.9]; 195 parlays of 208, +25.9% [+1.1, +51.4] against +19.1% [−5.0, +43.8].
+    Within luck: the money does not separate the cut-offs. 0.25 rests on the seven seasons of cards.
+  - Waits for the owner. Nothing changed. Script and output: `Research/card-referee-cutoff-2026-12-30/`.
 
 ### D178
 
