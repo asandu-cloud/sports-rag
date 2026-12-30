@@ -61,6 +61,38 @@ assert.equal(note([{ status: 'started' }]), 'Results due'); assert.equal(env.ply
 const run = (about, value) => env.plyReason({ home: 'A', away: 'B', reason: { kind: 'scoring_run', team: 'away', about, [about]: value, league_average: 1.4 } });
 assert.deepEqual([run('scored', 2), run('scored', .8), run('conceded', 2), run('conceded', .8)].map(r => r.title), ['Scoring run, likely to cool', 'Few goals lately, likely to pick up', 'Leaky run, likely to tighten', 'Few let in lately, likely to rise']);
 assert.equal(run('scored', 2).who, 'B scored'); assert.equal(env.plyReason({ reason: { kind: 'new' } }), null); assert.equal(env.plyReason({}), null);
+// Version 2's reasons (D180), on real bets from backend's replay (D179): each heading fits the bet above it.
+const told = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/parlay_reasons.json'), 'utf8')), said = b => text(env.plyFull({ ...copy(base), bets: [{ ...copy(base.bets[0]), ...b }] }, [])).split(' 1.60 ')[1].split(' Add to slip')[0];
+assert.deepEqual(told.map(b => `${b.label}: ${said(b)}`), [
+  'Ipswich +0.5: Sharp finishing, likely to cool Brentford scored, 15 matches 26 Usual from those shots 16.7 goals',
+  'Fulham +0.5: Few goals lately, likely to pick up Fulham: 2 matches without a goal',
+  'QPR under 2.5 goals: Leaky run, likely to tighten Bristol City let in, 5 matches 14 Usual from those shots 9.6 goals',
+  'Millwall +0.5: Poor run, likely to pick up Millwall points a match 0.9 Usual 1.4 over 15 matches',
+  'RB Leipzig to win: Strong run, likely to cool Borussia Dortmund points a match 2.1 Usual 1.4 over 15 matches',
+  'Under 3.5 goals: Strong run, likely to score less Heerenveen points a match 2.0 Usual 1.4 over 15 matches',
+  'Tottenham to win: Few let in lately, likely to rise Hull City let in, 5 matches 4 Usual from those shots 10.5 goals',
+  'SC Braga +1.5: Strong run, likely to cool Benfica points a match 2.6 Usual 1.4 over 15 matches',
+  'Under 2.5 goals: Short rest counts less than the odds say Getafe played 3 days before',
+  'Manchester United under 2.5 goals: Short rest counts less than the odds say Crystal Palace played 3 days before',
+  'Rayo Vallecano or draw: Short rest counts less than the odds say Rayo Vallecano played 3 days before',
+  'Galatasaray under 3.5 goals: Poor run, likely to let in less Eyüpspor points a match 0.3 Usual 1.4 over 15 matches',
+  'Heerenveen under 2.5 goals: Strong run, likely to score less Heerenveen points a match 1.8 Usual 1.4 over 15 matches',
+  'Sunderland over 1.5 goals: Poor finishing, likely to pick up Sunderland scored, 15 matches 12 Usual from those shots 20.1 goals']);
+const why = (reason, more) => said({ home: 'A', away: 'B', market: 'moneyline', side: 'home', ...more, reason: { team: 'home', ...reason } });
+assert.equal(why({ kind: 'price', also: null }), 'Picked on the odds alone No run or trend behind this one');
+assert.equal(why({ kind: 'nothing_to_play_for', place: 11, teams: 20, raises: 'goals' }), 'Little to play for, likely to score more A: 11th of 20, late in the season');
+assert.deepEqual([1, 2, 3, 12, 13, 21, 22].map(place => why({ kind: 'nothing_to_play_for', place, teams: 24 }).match(/A: (\S+)/)[1]), ['1st', '2nd', '3rd', '12th', '13th', '21st', '22nd']);
+assert.match(why({ kind: 'scoreless', matches_without_goal: 1 }), /A: 1 match without a goal$/); assert.match(why({ kind: 'rest', days: 1 }), /A played 1 day before$/);
+// Five matches can point the other way: the heading follows the bet, not the size of the number.
+const shots = { goals: 12, usual_goals: 8, matches: 5 };
+assert.match(why({ kind: 'finishing', ...shots, raises: 'goals' }), /^Sharp finishing, likely to last/); assert.match(why({ kind: 'keeping', ...shots, goals: 3, raises: 'fewer_goals' }), /^Few let in lately, likely to last/);
+// A winning streak can outweigh ordinary points; then the streak is what is told.
+const form = { kind: 'form', matches: 15, usual_points: 1.38 };
+assert.equal(why({ ...form, points: 1.3, win_streak: 3, raises: 'fewer_goals' }, { side: 'away' }), 'Winning run, likely to cool A won 3 in a row');
+assert.match(why({ ...form, points: 1.5, win_streak: 0, raises: 'goals' }), /^Form better than the odds say A points a match 1\.5/);
+assert.match(why({ ...form, points: .8, win_streak: 0, raises: 'goals' }, { market: 'home_goals', side: 'over' }), /^Poor run, likely to score more/); assert.match(why({ ...form, points: 2.2, win_streak: 0, raises: 'goals' }, { market: 'away_goals', side: 'over' }), /^Strong run, likely to let in more/);
+assert.match(why({ ...form, points: .8, win_streak: 0, raises: 'goals' }, { market: 'double_chance', side: 'home_draw' }), /^Poor run, likely to pick up/); assert.match(why({ ...form, points: 2.2, win_streak: 0, raises: 'goals' }, { market: 'double_chance', side: 'draw_away' }), /^Strong run, likely to cool/);
+for (const kind of ['form', 'finishing', 'keeping', 'rest', 'scoreless', 'nothing_to_play_for']) assert.equal(env.plyReason({ home: 'A', away: 'B', market: 'goals', side: 'under', reason: { kind, team: 'home' } }), null, 'numbers missing');
 assert.equal(text(env.plyMatch({ home: 'A', away: 'B', market: 'cards', score: { home: 1, away: 0 }, cards: null })), 'A 1–0 B'); assert.equal(text(env.plyMatch({ home: 'A', away: 'B', market: 'goals', score: null })), 'A v B');
 assert.doesNotMatch(page({ ...open, days: [{ ...open.days.at(-1), parlays: [{ ...base, bets: base.bets.map(b => ({ ...b, home: '<b>x' })) }] }] }), /<b>x/);
 for (const d of open.days) for (const p of d.parlays) assert.doesNotMatch(page(open, { date: d.date, id: p.id }), /NaN|undefined|null|Infinity/);
