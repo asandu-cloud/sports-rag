@@ -37,8 +37,8 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 39ef546, tag `prod-2026-12-30-0014` (30 Dec 02:14 EET; parlay results soon after full time).
-  Way back: e74fcd4, tag `prod-2026-12-29-2346` (D175 Parlays tab with D178).
+- **Latest release:** 76ef846, tag `prod-2026-12-30-1800` (30 Dec 20:00 EET; D179 parlays version 2 with D180 its
+  reason wording). Way back: 39ef546, tag `prod-2026-12-30-0014` (days recorded in between then show version 1).
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -90,7 +90,7 @@ in the tracker before touching an older piece of work.
     they leave the window on **13 Jan**; ask again if members get in sooner), and kept out of every count.
   - D179 parlays version 2 (owner approved the design and the build 30 Dec, in the backend's session): eleven form
     signals plus the strict referees, one pool, up to 3 doubles and 2 trebles; exam on 2023–2025 passed (slope 0.91
-    [0.54, 1.27]). **Merged at 722301f, not released.** Each morning both versions are recorded; the page shows the
+    [0.54, 1.27]). **Released 30 Dec 20:00 EET** (owner), with D180; version 2 picks from 31 Dec. Each morning both versions are recorded; the page shows the
     newest. It goes out only together with the frontend's reason wording (D180, owner approved the words 30 Dec,
     merged with parlays.js/.css at `parlays-20261230d`), with the owner's OK; a day already
     recorded keeps its version. Way back: the release before it (days recorded in between then show version 1).
