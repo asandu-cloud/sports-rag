@@ -6735,7 +6735,7 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
   made the test skip the whole match and not only that bet).
 - **Both versions are recorded in one run and one transaction, and a day shows its newest.** Version 1's picks are never shown or
   counted on the page. A day that has a record already is left alone, so a midday release changes nothing members have seen;
-  version 2 starts the next morning. `season` (a domestic league's own rounds) comes from `day_inputs`.
+  version 2 starts the next morning. The report reads the versions apart. `season` (a domestic league's own rounds) comes from `day_inputs`.
 
 ### D178
 

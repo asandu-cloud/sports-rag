@@ -140,3 +140,21 @@ def test_an_empty_file_reads_as_no_days_yet(tmp_path, capsys):
     assert report.main(["--file", str(tmp_path / "some")]) == 0
     printed = capsys.readouterr().out
     assert "too early" in printed and "Mixed doubles" in printed
+
+
+def test_the_report_reads_the_two_versions_apart(tmp_path, capsys):
+    import sqlite3
+
+    from Scripts.ops import mixed_parlays_report as report
+
+    path = recorded(tmp_path / "x", won=30, lost=10)
+    assert report.main(["--file", str(path)]) == 0
+    assert "parlays.v2" not in capsys.readouterr().out  # no days of its own yet
+    with sqlite3.connect(path) as db:
+        db.execute("INSERT INTO days VALUES ('2027-01-06', 'parlays.v2', 'x', 'published', 12, 10, 9)")
+        db.execute("INSERT INTO bets VALUES ('2027-01-06', 'parlays.v2', 'card', 1, 'k', 80, 'Over', 3.5, 0.6, 0.66, 1.6, 2, '{}', "
+                   "'t', 'won')")
+    assert report.main(["--file", str(path)]) == 0
+    second, first = capsys.readouterr().out.split("Mixed parlays, ")[1:]
+    assert second.startswith("parlays.v2, since 2027-01-06: 1 days") and "Card bets: 1 settled" in second
+    assert first.startswith("parlays.v1, since 2027-01-05: 2 days") and "Card bets: 40 settled" in first
