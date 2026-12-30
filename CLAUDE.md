@@ -88,6 +88,11 @@ in the tracker before touching an older piece of work.
     (owner); they go out and roll back together. 30 Dec is the first live day. Results show soon after full time,
     provisional until the morning's record (owner; released 30 Dec 02:14 EET). 16–29 Dec are replayed, unlabelled (owner: no members before
     they leave the window on **13 Jan**; ask again if members get in sooner), and kept out of every count.
+  - D179 parlays version 2 (owner approved the design and the build 30 Dec, in the backend's session): eleven form
+    signals plus the strict referees, one pool, up to 3 doubles and 2 trebles; exam on 2023–2025 passed (slope 0.91
+    [0.54, 1.27]). **Merged at 722301f, not released.** Each morning both versions are recorded; the page shows the
+    newest. It goes out only together with the frontend's reason wording (D180), with the owner's OK; a day already
+    recorded keeps its version. Way back: the release before it (days recorded in between then show version 1).
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
