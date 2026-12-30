@@ -2,7 +2,8 @@
 
 Once a day, on the first schedule sync that ends after 11:00 Romanian time, the rules (``mixed_parlays``) pick from the
 odds archived so far and everything they picked is written to ``Index/mixed_parlays.sqlite3`` in one transaction. A day
-is never written twice and never filled in later. Reads the odds archive and, in one short read inside the gate,
+is never written twice and never filled in later. Both sets of rules (``RULES``, D179) pick from the same odds in the same
+run: the first is what the site shows, version 1 is kept beside it to compare with and shown nowhere. Reads the odds archive and, in one short read inside the gate,
 ``platform.db``; the arithmetic runs after the gate is released. Makes no request and writes nowhere else.
 
 The daily refresh then settles them (``settle``): each bet's result with the price table's grader, and each parlay's
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from . import mixed_parlays as rules
+from . import mixed_parlays_v2
 from .price_table import ARCHIVE, _values
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "Index" / "mixed_parlays.sqlite3"
@@ -27,6 +29,7 @@ OPENS, CLOSES = time(11), time(14)
 LEAD = timedelta(minutes=30)  # a match must leave this long to place the parlay
 OLDEST_ODDS = timedelta(hours=12)  # the archive runs every three hours: older means it has stopped
 LATER = timedelta(hours=4)  # "three hours on": a cycle takes a little over three, so the next one always counts
+RULES = (mixed_parlays_v2, rules)  # the first is shown
 BETS = frozenset({rules.CARDS, *rules.OTHER_BETS})
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS days (day TEXT NOT NULL, version TEXT NOT NULL, published_at TEXT NOT NULL,
@@ -83,25 +86,30 @@ def quotes_before(archive: Path, fixture_ids: Iterable[int], moment: datetime, *
 def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.Fixture]]:
     """Every finished match with its team statistics, oldest first, and today's matches (Romanian time) that leave
     ``LEAD`` before kickoff. The caller holds the gate."""
-    from sqlalchemy import select
+    from sqlalchemy import and_, case, or_, select
     from sqlalchemy.orm import aliased
 
-    from ..models import Fixture, FixtureTeamStats
+    from ..models import Competition, Fixture, FixtureTeamStats, Season
     from ..repositories.research import ResearchRepository
     from .research_upcoming import refs_for
 
     home, away = aliased(FixtureTeamStats), aliased(FixtureTeamStats)
+    # The table counts a domestic league's own rounds: no cup, no play-off.
+    league_season = case((and_(Competition.competition_type == "domestic_league",
+                               or_(Fixture.round.is_(None), Fixture.round.like("Regular Season%"))), Season.year))
     played = session.execute(
         select(Fixture.api_football_id, Fixture.kickoff_utc, Fixture.competition_id, Fixture.home_team_id,
                Fixture.away_team_id, Fixture.referee, home.goals, away.goals, home.shots_on, away.shots_on,
-               home.yellow_cards, away.yellow_cards, home.red_cards, away.red_cards)
+               home.yellow_cards, away.yellow_cards, home.red_cards, away.red_cards, league_season)
+        .join(Season, Season.id == Fixture.season_id).join(Competition, Competition.id == Fixture.competition_id)
         .join(home, (home.fixture_id == Fixture.id) & home.is_home.is_(True))
         .join(away, (away.fixture_id == Fixture.id) & away.is_home.is_(False))
         .where(Fixture.status == "FT").order_by(Fixture.kickoff_utc, Fixture.id)).all()
     start = datetime.combine(now.astimezone(rules.ZONE).date(), time(0), rules.ZONE)
     today = session.execute(
         select(Fixture.api_football_id, Fixture.kickoff_utc, Fixture.competition_id, Fixture.home_team_id,
-               Fixture.away_team_id, Fixture.referee)
+               Fixture.away_team_id, Fixture.referee, league_season)
+        .join(Season, Season.id == Fixture.season_id).join(Competition, Competition.id == Fixture.competition_id)
         .where(Fixture.status.in_(("NS", "TBD")), Fixture.kickoff_utc >= _utc(now) + LEAD,
                Fixture.kickoff_utc < _utc(start + timedelta(days=1)))
         .order_by(Fixture.kickoff_utc, Fixture.api_football_id)).all()
@@ -114,45 +122,50 @@ def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.
 
     past = []
     for (number, kickoff, league, home_id, away_id, referee, goals_home, goals_away, on_home, on_away, yellow_home,
-         yellow_away, red_home, red_away) in played:
+         yellow_away, red_home, red_away, season) in played:
         cards = pair(yellow_home, yellow_away)
         past.append(rules.Past(number, rules.local_day(_utc(kickoff)), league, home_id, away_id, keys.get(referee),
-                               pair(goals_home, goals_away), pair(on_home, on_away),
-                               cards and (cards[0] + 2 * (red_home or 0), cards[1] + 2 * (red_away or 0))))
+                               pair(goals_home, goals_away), (on_home, on_away),
+                               cards and (cards[0] + 2 * (red_home or 0), cards[1] + 2 * (red_away or 0)), season))
     return past, [rules.Fixture(number, _utc(kickoff), league, home_id, away_id, keys.get(referee),
-                                names.get(referee))
-                  for number, kickoff, league, home_id, away_id, referee in today]
+                                names.get(referee), season)
+                  for number, kickoff, league, home_id, away_id, referee, season in today]
 
 
-def _write_day(path: Path, day: str, status: str, now: datetime, *, fixtures: Sequence[rules.Fixture] = (),
-               card_odds: Sequence[int] = (), bets: Sequence[rules.Bet] = (), found: Sequence[rules.Parlay] = (),
-               seen: Optional[Mapping[int, str]] = None) -> bool:
-    """The whole day in one transaction; False when another run wrote it first."""
+Picked = Tuple[str, str, Sequence[rules.Bet], Sequence[rules.Parlay]]  # version, status, bets, parlays
+
+
+def _write_day(path: Path, day: str, now: datetime, picked: Sequence[Picked], *, fixtures: Sequence[rules.Fixture] = (),
+               card_odds: Sequence[int] = (), seen: Optional[Mapping[int, str]] = None) -> bool:
+    """The whole day, every version, in one transaction; False when the day has a record already, whichever version's:
+    what members have seen does not change."""
     path.parent.mkdir(parents=True, exist_ok=True)
     kickoffs = {f.fixture_id: f.kickoff.isoformat() for f in fixtures}
     named = sum(1 for f in fixtures if f.referee and f.fixture_id in card_odds)
     with closing(sqlite3.connect(str(path), timeout=5)) as db:
         db.executescript(SCHEMA)
         with db:
-            first = db.execute("INSERT INTO days VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-                               (day, rules.VERSION, now.isoformat(), status, len(fixtures), len(card_odds), named))
-            if not first.rowcount:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM days WHERE day = ?", (day,)).fetchone():
                 return False
-            db.executemany(
-                "INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
-                [(day, rules.VERSION, b.pool, b.fixture_id, kickoffs[b.fixture_id], b.bet_id, b.selection, b.line,
-                  b.market_chance, b.chance, b.typical, b.bookmakers, json.dumps(b.reason), (seen or {})[b.fixture_id])
-                 for b in bets])
-            positions: Dict[str, int] = {}
-            for parlay in found:
-                positions[parlay.kind] = positions.get(parlay.kind, 0) + 1
-                row = db.execute(
-                    "INSERT INTO parlays (day, version, kind, position, chance, typical, good_at, status) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, 'open')", (day, rules.VERSION, parlay.kind, positions[parlay.kind],
-                                                            parlay.chance, parlay.typical, parlay.good_at))
-                db.executemany("INSERT INTO parlay_bets VALUES (?, ?, ?, ?, ?, ?, ?)",
-                               [(row.lastrowid, position, b.fixture_id, b.bet_id, b.selection, b.line, b.typical)
-                                for position, b in enumerate(parlay.bets, 1)])
+            for version, status, bets, found in picked:
+                db.execute("INSERT INTO days VALUES (?, ?, ?, ?, ?, ?, ?)",
+                           (day, version, now.isoformat(), status, len(fixtures), len(card_odds), named))
+                db.executemany(
+                    "INSERT INTO bets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                    [(day, version, b.pool, b.fixture_id, kickoffs[b.fixture_id], b.bet_id, b.selection, b.line,
+                      b.market_chance, b.chance, b.typical, b.bookmakers, json.dumps(b.reason), (seen or {})[b.fixture_id])
+                     for b in bets])
+                positions: Dict[str, int] = {}
+                for parlay in found:
+                    positions[parlay.kind] = positions.get(parlay.kind, 0) + 1
+                    row = db.execute(
+                        "INSERT INTO parlays (day, version, kind, position, chance, typical, good_at, status) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, 'open')", (day, version, parlay.kind, positions[parlay.kind],
+                                                                parlay.chance, parlay.typical, parlay.good_at))
+                    db.executemany("INSERT INTO parlay_bets VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                   [(row.lastrowid, position, b.fixture_id, b.bet_id, b.selection, b.line, b.typical)
+                                    for position, b in enumerate(parlay.bets, 1)])
     return True
 
 
@@ -162,13 +175,13 @@ def _recorded(path: Path, day: str) -> bool:
     with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'days'").fetchone():
             return False  # a run stopped between making the file and its tables
-        return db.execute("SELECT 1 FROM days WHERE day = ? AND version = ?", (day, rules.VERSION)).fetchone() is not None
+        return db.execute("SELECT 1 FROM days WHERE day = ?", (day,)).fetchone() is not None
 
 
 def run_day(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archive: Path = ARCHIVE, session_factory=None,
             gate=None, dry_run: bool = False) -> Dict[str, Any]:
     """Pick and record today's parlays once. ``status``: ``not_yet``, ``done``, ``busy`` (try again next hour),
-    ``missed`` (nobody could before 14:00), ``nothing`` or ``published``."""
+    ``missed`` (nobody could before 14:00), ``nothing`` or ``published``, the shown version's; ``beside`` has the others'."""
     from ..db import session_scope
     from .refresh_coordination import RefreshBusy, read_gate
 
@@ -181,7 +194,7 @@ def run_day(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archiv
         return {"status": "done", "day": day}
     if local.time() >= CLOSES:
         if not dry_run:
-            _write_day(path, day, "missed", now)
+            _write_day(path, day, now, [(each.VERSION, "missed", (), ()) for each in RULES])
         return {"status": "missed", "day": day}
     try:
         with (gate or read_gate)(), (session_factory or session_scope)() as session:
@@ -192,20 +205,24 @@ def run_day(path: Path = DEFAULT_PATH, *, now: Optional[datetime] = None, archiv
     offered: Dict[int, List[rules.Quote]] = {f.fixture_id: [] for f in fixtures}
     for quote in quotes:
         offered[quote.fixture_id].append(quote)
-    form = rules.form(past, fixtures)
-    pools: Dict[str, List[rules.Bet]] = {"card": [], "other": []}
-    for fixture in fixtures:
-        for pick in (rules.card_bet, rules.other_bet):
-            bet = pick(fixture, offered[fixture.fixture_id], form[fixture.fixture_id])
-            if bet is not None:
-                pools[bet.pool].append(bet)
-    found = rules.parlays(pools["card"], pools["other"])
-    bets, status = [*pools["card"], *pools["other"]], "published" if found else "nothing"
+    picked: List[Picked] = []
+    for each in RULES:
+        form = each.form(past, fixtures)
+        pools: Dict[str, List[rules.Bet]] = {"card": [], "other": []}
+        for fixture in fixtures:
+            for pick in (each.card_bet, each.other_bet):
+                bet = pick(fixture, offered[fixture.fixture_id], form[fixture.fixture_id])
+                if bet is not None:
+                    pools[bet.pool].append(bet)
+        found = each.parlays(pools["card"], pools["other"])
+        picked.append((each.VERSION, "published" if found else "nothing", [*pools["card"], *pools["other"]], found))
     card_odds = [i for i, kept in offered.items() if any(q.bet_id == rules.CARDS for q in kept)]
-    if not dry_run and not _write_day(path, day, status, now, fixtures=fixtures, card_odds=card_odds, bets=bets,
-                                      found=found, seen=seen):
+    if not dry_run and not _write_day(path, day, now, picked, fixtures=fixtures, card_odds=card_odds, seen=seen):
         return {"status": "done", "day": day}
-    return {"status": status, "day": day, "bets": len(bets), "parlays": len(found)}
+    counts = {version: {"status": status, "bets": len(bets), "parlays": len(found)}
+              for version, status, bets, found in picked}
+    answer = {"day": day, **counts.pop(picked[0][0])}
+    return {**answer, "beside": counts} if counts else answer
 
 
 # Later odds and results --------------------------------------------------------------------------------------------

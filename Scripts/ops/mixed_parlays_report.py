@@ -8,6 +8,9 @@ first day.
 No bar has a verdict before eight weeks have passed and 200 card bets are settled: reading them weekly and stopping on
 a good week would make them worthless. The figures are printed meanwhile.
 
+Each version is read apart, from its own first day (D179): ``parlays.v2`` is what the site shows, ``parlays.v1`` is recorded
+beside it on the same days to compare with.
+
 Returns are shown and do not decide: eight weeks of parlays cannot prove or disprove a 5% return. Reads
 ``Index/mixed_parlays.sqlite3`` only.
 
@@ -25,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from Scripts.data_platform.services import mixed_parlays as rules
-from Scripts.data_platform.services.mixed_parlays_store import DEFAULT_PATH
+from Scripts.data_platform.services.mixed_parlays_store import DEFAULT_PATH, RULES
 
 CARD_BAR, CARD_BETS = 0.03, 200
 REFEREE_BAR, LATER_BAR = 0.80, 0.75
@@ -91,7 +94,7 @@ def summary(path: Path = DEFAULT_PATH, *, version: str = rules.VERSION, today: O
     passed = ((today or datetime.now(rules.ZONE).date()) - date.fromisoformat(first)).days
     settled = card["settled"] if card else 0
     ready = passed >= WEEKS * 7 and settled >= CARD_BETS
-    return {"days": sum(states.values()), "states": states, "missed": states.get("missed", 0), "since": first,
+    return {"version": version, "days": sum(states.values()), "states": states, "missed": states.get("missed", 0), "since": first,
             "no_record": max(0, passed - sum(states.values())), "unseen": len(later) - len(seen), "pools": pools,
             "kinds": kinds, "bars": {
                 "card_bets": _bar(card and card["won"] - card["market"], CARD_BAR, settled, ready),
@@ -114,7 +117,7 @@ def text(found: Dict[str, Any]) -> str:
         spread = "" if row["low"] is None else f" [{row['low']:+.1%}, {row['high']:+.1%}]"
         return f"return {row['return']:+.1%}{spread}"
     states = ", ".join(f"{count} {state}" for state, count in sorted(found["states"].items()))
-    lines = [f"Mixed parlays, {rules.VERSION}, since {found['since']}: {found['days']} days ({states}), "
+    lines = [f"Mixed parlays, {found['version']}, since {found['since']}: {found['days']} days ({states}), "
              f"{found['no_record']} days with no record",
              f"The bars (verdicts after {WEEKS} weeks and {CARD_BETS} card bets)",
              line("card_bets", "Card bets won above the market chance (bar +3.0 points)", True),
@@ -138,7 +141,9 @@ def text(found: Dict[str, Any]) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--file", type=Path, default=DEFAULT_PATH)
-    print(text(summary(parser.parse_args(argv).file)))
+    path = parser.parse_args(argv).file
+    found = [each for version in RULES if (each := summary(path, version=version.VERSION))["days"]]
+    print("\n\n".join(map(text, found)) if found else text({"days": 0}))
     return 0
 
 

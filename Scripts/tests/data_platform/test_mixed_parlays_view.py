@@ -6,9 +6,10 @@ from datetime import timedelta
 import pytest
 
 from data_platform.services import mixed_parlays_store as store
+from data_platform.services import mixed_parlays_v2 as second
 from data_platform.services import mixed_parlays_view as view
-from Scripts.tests.data_platform.test_mixed_parlays_store import (KICKOFF, NINE, archived, bookings, goals,  # noqa: F401
-                                                                  loader, picks, played, run, settle)
+from Scripts.tests.data_platform.test_mixed_parlays_store import (KICKOFF, NINE, archived, bookings, both,  # noqa: F401
+                                                                  goals, loader, picks, played, run, settle)
 
 MATCHES = {501: {"home": "Alpha", "away": "Beta", "home_logo": "a.png", "away_logo": None, "league": "EPL",
                  "kickoff": KICKOFF},
@@ -110,6 +111,42 @@ def test_the_day_before_and_after(run):
             db.execute("INSERT INTO days VALUES (?, 'parlays.v1', 'x', ?, 1, 1, 1)", (day, status))
     found = shown(run, NINE + timedelta(days=4), day="2026-12-26")
     assert (found["previous"], found["next"]) == ("2026-12-23", "2026-12-29")
+
+
+# Two versions (D179): each day shows its newest, and nothing else is ever seen ---------------------------------------------
+
+def test_a_day_shows_version_two_and_hides_version_one(both):
+    both()
+    [parlay] = shown(both)["parlays"]
+    assert parlay["chance"] == 0.56 and [bet["also_in"] for bet in parlay["bets"]] == [[], []]
+    assert parlay["bets"][1]["reason"] == {"kind": "x", "also": None}  # the strongest bet comes first, here the goals
+
+
+def test_version_two_finding_nothing_is_nothing(both, monkeypatch):
+    monkeypatch.setattr(second, "parlays", lambda *a: [])
+    both()
+    found = shown(both)
+    assert (found["day_status"], found["parlays"]) == ("nothing", [])
+    assert shown(both, event_id="501")["parlays"] == []
+    later = shown(both, NINE + timedelta(days=1), day="2026-12-27")
+    assert later["previous"] is None  # version 1 had parlays that day, and nobody saw them
+    assert view._picked_matches(both.path, "2026-12-26", "2026-12-26") == []
+
+
+def test_days_before_version_two_keep_their_own_parlays(both, monkeypatch):
+    monkeypatch.setattr(store, "RULES", (store.rules,))
+    both()
+    monkeypatch.setattr(store, "RULES", (second, store.rules))
+    store._write_day(both.path, "2026-12-27", NINE + timedelta(days=1), [("parlays.v2", "nothing", (), ()), ("parlays.v1", "published", (), ())])
+    assert shown(both, day="2026-12-26")["parlays"][0]["chance"] == 0.49
+    tomorrow = shown(both, NINE + timedelta(days=2), day="2026-12-28")
+    assert tomorrow["previous"] == "2026-12-26"
+    assert shown(both, NINE + timedelta(days=1), event_id="501")["date"] == "2026-12-26"
+
+
+def test_a_reasons_second_signal_is_rounded_too():
+    assert view.readable({"kind": "form", "points": 2.53333, "also": {"kind": "keeping", "usual_goals": 7.44999}}) == {
+        "kind": "form", "points": 2.53, "also": {"kind": "keeping", "usual_goals": 7.45}}
 
 
 def test_labels_read_like_the_rest_of_the_site():

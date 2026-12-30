@@ -5,7 +5,8 @@ Two things the typical odds get wrong decide the bets: a strict referee shows mo
 a scoring run scores less. No bookmaker is named: a bet's odds are the median of the bookmakers without Pinnacle.
 
 Pure: past matches, the day's matches and their odds in, bets and parlays out. The numbers are ``parlays.v1``, frozen on
-the owner's approval (29 Dec 2026); changing one makes a new version.
+the owner's approval (29 Dec 2026); changing one makes a new version. ``mixed_parlays_v2`` is the next, and shares the
+odds, the scorelines and the card bets here.
 """
 from __future__ import annotations
 
@@ -14,9 +15,9 @@ import itertools
 import math
 import statistics
 from collections import defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -47,7 +48,7 @@ MAX_GOALS, DRAW_LIFT, FIRST_HALF = 10, 1.05, 0.45
 @dataclass(frozen=True)
 class Past:
     """One finished match on its ``local_day``: goals, shots on target and cards (yellow 1, red 2) as (home, away),
-    None when unknown."""
+    None when unknown; ``on_target`` may know one side only."""
     fixture_id: int
     day: str
     competition: int
@@ -55,8 +56,9 @@ class Past:
     away: int
     referee: Optional[str]
     goals: Optional[Tuple[int, int]]
-    on_target: Optional[Tuple[int, int]]
+    on_target: Optional[Tuple[Optional[int], Optional[int]]]
     cards: Optional[Tuple[int, int]]
+    season: Optional[int] = None  # the domestic league's season, None in a cup or a play-off
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,7 @@ class Fixture:
     away: int
     referee: Optional[str]  # the Research Area's key, as ``Past.referee``
     referee_name: Optional[str] = None
+    season: Optional[int] = None  # as ``Past.season``
 
 
 @dataclass(frozen=True)
@@ -201,7 +204,8 @@ def form(past: Iterable[Past], fixtures: Sequence[Fixture]) -> Dict[int, Dict[st
                 if m.referee:
                     referees[m.referee].append(sum(m.cards) - averages[m.competition])
         goals.add_day([(m.competition, m.home, m.away, m.goals) for m in matches if m.goals is not None])
-        on_target.add_day([(m.competition, m.home, m.away, m.on_target) for m in matches if m.on_target is not None])
+        on_target.add_day([(m.competition, m.home, m.away, m.on_target) for m in matches
+                           if m.on_target is not None and None not in m.on_target])
     for fixture in waiting:
         found[fixture.fixture_id] = read(fixture)
     return found
@@ -269,8 +273,8 @@ def _half(line: Optional[float]) -> bool:
     return line is None or line % 1 == 0.5
 
 
-def _playable(typical: float) -> bool:
-    return MIN_TYPICAL <= typical <= MAX_TYPICAL
+def _playable(typical: float, most: float = MAX_TYPICAL) -> bool:
+    return MIN_TYPICAL <= typical <= most
 
 
 def _offers(quotes: Iterable[Quote], bet_ids) -> Dict[tuple, Dict[str, float]]:
@@ -360,36 +364,57 @@ def _run_reason(form: Mapping[str, Any], bet_id: int) -> Dict[str, Any]:
             "matches": teams[team]["matches"]}
 
 
+def best_moved(fixture: Fixture, quotes: Sequence[Quote], moves: Tuple[float, float], most: float = MAX_TYPICAL
+               ) -> Optional[Tuple[Bet, Callable[[Tuple[float, float]], float], Callable[[Tuple[float, float]], float]]]:
+    """The match's goals, result or handicap bet furthest above break-even, from 1% below it, once the home and away
+    sides' expected goals are multiplied by exp(``moves``); without a reason, and with what its chance and the goals it is
+    about (the match's, or one side's) would be under other moves. None when no bet qualifies."""
+    market = _market(quotes)
+    known = [market.get(key) for key in ((1, None, "Home"), (1, None, "Away"), (5, 2.5, "Over"))]
+    if None in known:
+        return None
+    home, away = expected_goals(*(entry["chance"] for entry in known))
+
+    def grids(moves: Tuple[float, float]) -> Dict[float, np.ndarray]:
+        return {part: grid(home * math.exp(moves[0]) * part, away * math.exp(moves[1]) * part)
+                for part in (1.0, FIRST_HALF)}
+
+    def chance_of(key: tuple, moved: Mapping[float, np.ndarray]) -> Optional[float]:
+        bet_id, line, selection = key
+        part = FIRST_HALF if bet_id == 6 else 1.0
+        before, after = (chance_in(chances[part], bet_id, selection, line) for chances in (still, moved))
+        if not 0.02 < before < 0.98:
+            return None
+        return _sigmoid(_logit(market[key]["chance"]) + _logit(after) - _logit(before))
+
+    still, moved, best = grids((0.0, 0.0)), grids(moves), None
+    for key, entry in sorted(market.items(), key=lambda item: str(item[0])):
+        typical = entry["typical"]
+        if not _playable(typical, most) or typical * entry["pinnacle"] >= MAX_OVER_PINNACLE:
+            continue
+        chance = chance_of(key, moved)
+        if chance is not None and chance * typical >= MIN_OTHER_VALUE \
+                and (best is None or chance * typical > best[1].chance * best[1].typical):
+            bet_id, line, selection = key
+            best = key, Bet(fixture.fixture_id, "other", bet_id, selection, line, entry["chance"], chance, typical,
+                            entry["bookmakers"], {})
+    if best is None:
+        return None
+    return (best[1], lambda moves: chance_of(best[0], grids(moves)),
+            lambda moves: (0 if best[1].bet_id == 17 else home * math.exp(moves[0]))
+            + (0 if best[1].bet_id == 16 else away * math.exp(moves[1])))
+
+
 def other_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any], *,
               weights: Tuple[float, float] = RUN_WEIGHTS) -> Optional[Bet]:
     """The match's goals, result or handicap bet furthest above break-even once scoring runs are counted in, from 1%
     below it, or None."""
     if form["run"] is None:
         return None
-    market = _market(quotes)
-    known = [market.get(key) for key in ((1, None, "Home"), (1, None, "Away"), (5, 2.5, "Over"))]
-    if None in known:
-        return None
-    home, away = expected_goals(*(entry["chance"] for entry in known))
     goals_home, goals_away, shots_home, shots_away = form["run"]
-    moved = (home * math.exp(weights[0] * goals_home + weights[1] * shots_home),
-             away * math.exp(weights[0] * goals_away + weights[1] * shots_away))
-    grids = {part: (grid(home * part, away * part), grid(moved[0] * part, moved[1] * part))
-             for part in (1.0, FIRST_HALF)}
-    best = None
-    for (bet_id, line, selection), entry in sorted(market.items(), key=lambda item: str(item[0])):
-        typical = entry["typical"]
-        if not _playable(typical) or typical * entry["pinnacle"] >= MAX_OVER_PINNACLE:
-            continue
-        before, after = (chance_in(chances, bet_id, selection, line)
-                         for chances in grids[FIRST_HALF if bet_id == 6 else 1.0])
-        if not 0.02 < before < 0.98:
-            continue
-        chance = _sigmoid(_logit(entry["chance"]) + _logit(after) - _logit(before))
-        if chance * typical >= MIN_OTHER_VALUE and (best is None or chance * typical > best.chance * best.typical):
-            best = Bet(fixture.fixture_id, "other", bet_id, selection, line, entry["chance"], chance, typical,
-                       entry["bookmakers"], _run_reason(form, bet_id))
-    return best
+    found = best_moved(fixture, quotes, (weights[0] * goals_home + weights[1] * shots_home,
+                                         weights[0] * goals_away + weights[1] * shots_away))
+    return found and replace(found[0], reason=_run_reason(form, found[0].bet_id))
 
 
 # The parlays -------------------------------------------------------------------------------------------------------
@@ -399,28 +424,35 @@ def good_at(chance: float, minimum: float) -> float:
     return math.ceil(round(minimum / chance * 100, 6)) / 100
 
 
+def combined(kind: str, bets: Tuple[Bet, ...], minimum: float) -> Optional[Parlay]:
+    """The bets as one parlay, or None when two share a match or it is under its minimum."""
+    if len({bet.fixture_id for bet in bets}) < len(bets):
+        return None
+    chance, typical = math.prod(b.chance for b in bets), math.prod(b.typical for b in bets)
+    return Parlay(kind, bets, chance, typical, good_at(chance, minimum)) if chance * typical >= minimum else None
+
+
+def chosen(options: Iterable[Parlay], most: int) -> List[Parlay]:
+    """The first ``most`` of the options, best first, that share no match."""
+    found: List[Parlay] = []
+    used = set()
+    for parlay in options:
+        matches = {bet.fixture_id for bet in parlay.bets}
+        if len(found) == most:
+            break
+        if not matches & used:
+            used |= matches
+            found.append(parlay)
+    return found
+
+
 def parlays(cards: Sequence[Bet], others: Sequence[Bet]) -> List[Parlay]:
     """The day's doubles, then its trebles: the likeliest that clear their minimum, no match twice within a kind."""
     others = sorted(others, key=lambda bet: (-bet.chance, bet.fixture_id))[:OTHERS_USED]
     found: List[Parlay] = []
     for kind, wanted, minimum, most in KINDS:
-        options = []
-        for card in cards:
-            for rest in itertools.combinations(others, wanted):
-                bets = (card, *rest)
-                if len({bet.fixture_id for bet in bets}) < len(bets):
-                    continue
-                chance, typical = math.prod(b.chance for b in bets), math.prod(b.typical for b in bets)
-                if chance * typical >= minimum:
-                    options.append(Parlay(kind, bets, chance, typical, good_at(chance, minimum)))
+        options = [parlay for card in cards for rest in itertools.combinations(others, wanted)
+                   if (parlay := combined(kind, (card, *rest), minimum))]
         options.sort(key=lambda parlay: (-parlay.chance, [bet.fixture_id for bet in parlay.bets]))
-        used, kept = set(), 0
-        for parlay in options:
-            matches = {bet.fixture_id for bet in parlay.bets}
-            if kept == most:
-                break
-            if not matches & used:
-                used |= matches
-                kept += 1
-                found.append(parlay)
+        found += chosen(options, most)
     return found
