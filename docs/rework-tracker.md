@@ -6870,6 +6870,21 @@ morning odds; seasons 2023–2025 untouched):
   `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.json`). The reasons had stored the referee's key instead of the
   name; fixed, and rows from before the fix read "A Karaoglan". Results arrive with the next morning's refresh, not at full
   time. Suite 4,152 passed, 5 skipped; golden unchanged; replay unchanged.
+- **More indicators explored (30 Dec; owner: the parlays "are kind of trivial"; research only, nothing changed).** Scripts and
+  data in `Research/parlay-indicators-2026-12-30/`; seasons 2023–2025 not used.
+  - 96 football reasons against the average odds' expected goals, 2012–2022 (77,940 sides): the ones that stand out all say the
+    odds overreact to form: finishing beyond the shots (t = −5.3), points over 15 matches (−5.2), goals scored (−5.0), scoreless
+    runs (+4.5), winning streaks (−4.4), and an opponent on three days' rest or fewer (−3.0).
+  - Ten of them together, each season judged on the ones before: 987 bets at 1.25–1.90 and break-even or better, against 245 for
+    today's goals run, +3.0% [−2.5, +8.3]; to 2.60, 2,446 bets, +4.8% [+0.8, +8.6]. All 90 or so together did worse than the
+    odds. The ten were chosen on these same seasons.
+  - Learned on 2013–2022 and tried on this season's morning odds: error 0.64450 against 0.64493 today and 0.64505 for the odds;
+    408 bets against 254, +4.8% [−2.7, +11.6]; result bets 54 against 17.
+  - Cards: the teams' own cards and fouls add nothing to the referee (t = 3.1 against 3.4). Corners: a model of the counts adds to
+    the odds (t = 2.5) but its bets do not pay (−1.8% on 456).
+  - Parlays by shape, this season: winner or handicap + cards, 118 doubles at 2.62, expected +5.6%, +11.7% [−10.2, +36.1];
+    winner + winner, 48 at 3.01, expected +3.2%, +40.7% [+3.9, +77.4]; today's shape with the new model, 123 at 2.27, expected
+    +5.5%, +9.3% [−11.0, +30.0].
 
 ### D168
 
