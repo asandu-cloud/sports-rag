@@ -48,6 +48,7 @@ Approaches shown: slips (cards), sums (one line each), one at a time (picked).
 |---|---|---|---|
 | 1. The tab | Done | e6a2481, 344c236, 837ae81 | 38 JS files, 48 static Python |
 | 2. Checked against D178 | Done | df9596a, this one | 38 JS files, 128 views on six dates |
+| 3. The reasons of version 2 (D180, with backend's D179) | In progress | | |
 
 ## Checks
 
