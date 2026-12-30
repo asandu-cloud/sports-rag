@@ -85,7 +85,8 @@ in the tracker before touching an older piece of work.
     29 Dec 23:29 EET** (owner); a match's history takes 0.1–0.3 s on the server, then is kept. They go out and roll back together: without D177 the tab says
     "Prices could not load". Read only over the odds archive, no new API requests.
   - D175 Parlays tab (owner's instructions 30 Dec) with its data D178 `/api/parlays/recent`: **released 30 Dec 01:45 EET**
-    (owner); they go out and roll back together. 30 Dec is the first live day. 16–29 Dec are replayed, unlabelled (owner: no members before
+    (owner); they go out and roll back together. 30 Dec is the first live day. Merged, release waiting for the owner:
+    results soon after full time (provisional until the morning's record) and 29 Dec's results. 16–29 Dec are replayed, unlabelled (owner: no members before
     they leave the window on **13 Jan**; ask again if members get in sooner), and kept out of every count.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
@@ -94,7 +95,7 @@ in the tracker before touching an older piece of work.
 - **Next dates.** API-Football: renew before about 2 Jan 2027, or the daily refresh fails on the free plan (as on
   30 Oct and 1 Dec). OpenAI shuts down `gpt-4o-mini` on 14 Jan 2027 (fallback model for Whale chat and the Discord
   commands). The Monday scorecard reports each week.
-- **Cache tags.** Cache tags are `parlays-20261230a` (style.css, app.js; D175), `parlays-20261230b` (parlays.js/.css; D175), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js; D145), `prices-20261230a` (fixture-prices.js, fixtures-tab.js, fixtures-tab.css; D176), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261229e` (the research files; D173), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
+- **Cache tags.** Cache tags are `parlays-20261230a` (style.css, app.js; D175), `parlays-20261230c` (parlays.js; D175 follow-up), `parlays-20261230b` (parlays.css; D175), `home-20261217a` (home-hero.js), `wins-20261227a` (home-wins.js; D163), `tt-20261204b` (timetable.css; D145), `tt-20261204a` (timetable.js; D145), `prices-20261230a` (fixture-prices.js, fixtures-tab.js, fixtures-tab.css; D176), `lineups-20261203a` (lineups.js/.css; D134, one pitch D144), `research-20261229e` (the research files; D173), `loaders-20261227a` (loaders.js/.css; D165) and `night-20261109a` (theme.js).. Bump the `?v=` tag in every commit that changes a served file.
 - **Update this block** in the same commit as the tracker whenever a stage goes live or the current project
   changes. Keep it short: move finished detail to `docs/status-history.md`.
 
