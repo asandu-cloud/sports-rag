@@ -80,16 +80,16 @@ Of the doubles, 54% paired a winner or handicap with cards and 41% goals with ca
 - The spring signal has never been seen on Spix's own odds; it first acts in April.
 - Old seasons hold league matches only, so rest and form were learned without cups.
 
-**Corrected while planning (30 Dec, after the approval).** The test behind the table above differed from this design in two ways. It
-counted rest in hours (Wednesday night to Sunday afternoon was "three days"), while the weights were learned on calendar days; and
-it let in bets Pinnacle does not price. The design stands, chosen for those reasons and not for the returns. Tested as designed:
+**Corrected while planning (30 Dec, after the approval).** The test behind the table above differed from this design in three ways. It
+counted rest in hours (Wednesday night to Sunday afternoon was "three days"), while the weights were learned on calendar days;
+it let in bets Pinnacle does not price; and its card bets were from before cards were counted right (D172). The design stands, chosen for those reasons and not for the returns. Tested as designed:
 
 | | Made | Won | Expected to win | Odds | Expected return | Return | Likely range | Longest losing run |
 |---|---|---|---|---|---|---|---|---|
-| Doubles | 123 | 39.0% | 36.6% | 3.06 | +8.7% | +16.4% | -8.0% to +41.8% | 7 |
-| Trebles | 82 | 34.1% | 32.8% | 3.47 | +6.1% | +1.9% | -30.2% to +37.2% | 8 |
+| Doubles | 123 | 39.8% | 36.6% | 3.06 | +8.8% | +19.4% | -5.5% to +46.3% | 6 |
+| Trebles | 83 | 37.3% | 33.0% | 3.43 | +5.9% | +12.7% | -21.2% to +46.6% | 8 |
 
-What is expected barely moves; what was returned halves, and its range now includes zero. That is how little 80 days can prove.
+What is expected barely moves; the doubles' return falls by a third, and its range now includes zero. That is how little 80 days can prove.
 
 ## Before it goes live
 
@@ -97,7 +97,7 @@ What is expected barely moves; what was returned halves, and its range now inclu
    happened beyond the average odds, has a slope whose 95% range is wholly above zero. Reported beside it, for the owner: how today's
    rule does on the same matches, and the bets' returns. Those seasons were opened once, on 29 Dec, for today's scoring run; none of
    these signals or weights was chosen on them. If it fails, `parlays.v1` stays and this design comes back to the owner.
-2. **The replay.** The production code must give this season's 123 doubles and 82 trebles (the test as designed) from the stored
+2. **The replay.** The production code must give this season's 123 doubles and 83 trebles (the test as designed) from the stored
    odds, every difference explained.
 
 ## Changing over

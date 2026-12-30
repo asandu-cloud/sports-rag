@@ -117,7 +117,7 @@ def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.
          yellow_away, red_home, red_away) in played:
         cards = pair(yellow_home, yellow_away)
         past.append(rules.Past(number, rules.local_day(_utc(kickoff)), league, home_id, away_id, keys.get(referee),
-                               pair(goals_home, goals_away), pair(on_home, on_away),
+                               pair(goals_home, goals_away), (on_home, on_away),
                                cards and (cards[0] + 2 * (red_home or 0), cards[1] + 2 * (red_away or 0))))
     return past, [rules.Fixture(number, _utc(kickoff), league, home_id, away_id, keys.get(referee),
                                 names.get(referee))
