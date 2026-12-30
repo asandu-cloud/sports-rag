@@ -87,8 +87,11 @@ function plyEmpty(day, now) {
 
 // ----- One parlay in full. `ask`: the reader tapped Add while the slip holds other bets. -----
 function plyFoot(p, legs, ask) {
-  if (plySettled(p)) return '';
-  if (p.status === 'started') return `<footer><p>Started at ${plyTime(plyFirstKickoff(p))}. Results come the next morning.</p></footer>`;
+  if (plySettled(p)) return p.provisional ? '<footer><p>From the live feed, to be confirmed in the morning.</p></footer>' : '';
+  if (p.status === 'started') {
+    const won = p.bets.filter(b => b.result === 'won').length;
+    return `<footer><p>${p.bets.some(b => b.result === 'lost') ? 'One bet has lost, so this parlay cannot win.' : `${won ? `${won} of ${p.bets.length} bets in so far.` : `Started at ${plyTime(plyFirstKickoff(p))}.`} Each result comes soon after its match ends.`}</p></footer>`;
+  }
   const dropped = p.status === 'odds_dropped', now = p.typical_now;
   const good = dropped ? `<p class="drop">${Number.isFinite(now) ? `The odds have dropped to about ${plyOdds(now)}.` : 'Bookmakers no longer offer all of it.'} It was good at ${plyOdds(p.good_at)} or higher.</p>` : `<p>Good at ${plyOdds(p.good_at)} or higher</p>`;
   if (plyInSlip(p, legs)) return `<footer><button type="button" class="ply-add on" data-ply-add aria-pressed="true">${PLY_ICON.won}Added</button>${good}</footer>`;
@@ -131,7 +134,8 @@ const parlaysTab = {
     await this._load();
   },
 
-  // Asked again when it is a minute old, and every five minutes while the tab is open. A failed refresh keeps the page.
+  // Asked again when it is a minute old. While the tab is open: every minute if a parlay is running, since results come as
+  // the matches end, otherwise every five. A failed refresh keeps the page.
   async _load() {
     clearTimeout(this._timer);
     if (!this.data || Date.now() - this._at > 60000) {
@@ -147,7 +151,8 @@ const parlaysTab = {
       } catch (e) { this.data = this.data || null; }
       this.render(first);
     }
-    if (this._on()) this._timer = setTimeout(() => this._on() && this._load(), 300000);
+    const running = this.data?.days?.some(d => (d.parlays || []).some(p => p.status === 'started'));
+    if (this._on()) this._timer = setTimeout(() => this._on() && this._load(), running ? 61000 : 300000);
   },
 
   _parlay() {

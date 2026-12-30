@@ -21,8 +21,9 @@ https://claude.ai/artifact/BqFVKtiMSaeRVfsAhZqJoN, version 1. A match's own page
   be browsed to.
 - **Add to slip** puts the whole parlay in with one tap. When the slip holds other bets, the button asks first: start a new
   slip, or add to it (owner). Tapping "Added" takes the parlay out again.
-- **States:** before the picks are out, nothing good enough, a missed day, odds dropped below "good at", started, waiting for
-  results (the next morning), void.
+- **States:** before the picks are out, nothing good enough, a missed day, odds dropped below "good at", started, void. Results come
+  soon after each match ends (owner, 30 Dec): finished bets are marked while the parlay runs, and a result still marked
+  `provisional` says the morning confirms it. The page asks every minute while a parlay runs, otherwise every five.
 - **Words:** "about" on totals, the chance once, no profit claims, 18+ and the help line.
 
 Approaches shown: slips (cards), sums (one line each), one at a time (picked).
