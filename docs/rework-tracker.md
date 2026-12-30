@@ -6889,6 +6889,11 @@ morning odds; seasons 2023–2025 untouched):
     won, expected +9.3%, +24.4% [−4.5, +53.4], 74 of them winner + cards; 76 trebles at 5.45, 22.4% won, longest losing run 13.
     Ranked by chance: 133 doubles at 2.36, 47.4% won, expected +5.4%, +5.7% [−12.2, +24.4]; 81 trebles at 3.49, 37.0% won,
     expected +6.4%, +14.9% [−19.4, +54.1].
+  - A second list, 35 signals (2013–2022), once the ten are in: **a mid-table side with nothing to play for** (places 35–70%, last
+    15% of the season) scores more than the odds expect (t = +4.8; both halves of the seasons, +2.3 and +4.4); fewer goals in
+    winter (−3.1, only since 2018) and after a heavy loss (−3.0) are weaker. Nothing from head-to-heads, table place, promoted
+    sides, a big win, favourites, home form, the referee's goals (England) or the holidays. This season: regulars who missed the
+    last match say little (−2.4 on match goals), nor does a cup match in midweek (+2.4 on home goals only, of 30 checks).
   - The signals do not help both teams to score (no bet good enough), second-half goals or second-half results; half-time
     results give 7 bets.
 
