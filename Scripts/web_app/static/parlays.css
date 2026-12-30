@@ -49,6 +49,7 @@
 .ply-why { display: grid; gap: 5px; align-content: start; min-width: 0; }
 .ply-why h4 { font-size: 14px; font-weight: 650; line-height: 1.4; }
 .ply-why p { display: grid; grid-template-columns: minmax(0, 1fr) 92px 30px; gap: 10px; align-items: center; font-size: 14px; color: var(--text2); }
+.ply-why .say { display: block; }
 .ply-why p span { overflow-wrap: anywhere; line-height: 1.3; }
 .ply-why i { width: calc(var(--v) * 100%); height: 9px; border-radius: 3px; background: var(--border2); }
 .ply-why .own { background: var(--chart-team); }

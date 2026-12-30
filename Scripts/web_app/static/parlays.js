@@ -22,21 +22,57 @@ const PLY_ICON = {
 };
 const plyMark = result => (PLY_ICON[result] ? `<span class="ply-mk ${result}">${PLY_ICON[result]}<span class="sr-only">${PLY_WORD[result]}</span></span>` : result === 'void' ? '<span class="ply-void">Void</span>' : '');
 
-// A bet's reason as two numbers, against the league. Spix bets that a run fades, so its heading says which way it should
-// go: "Watford let in 2.1" beside "Wolves under 2.5 goals" would read backwards without it.
+// A bet's reason: two numbers side by side, or one line. Spix bets that a run fades, so the heading says which way it
+// should go: "Watford let in 2.1" beside "Wolves under 2.5 goals" would read backwards without it.
+const plyCount = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plyNth = n => `${n}${(n % 100 > 10 && n % 100 < 14) || !(n % 10 in { 1: 1, 2: 1, 3: 1 }) ? 'th' : ['st', 'nd', 'rd'][n % 10 - 1]}`;
+// Which side a result or handicap bet backs; null for goals, and for "either team to win".
+const plyBacks = bet => (!['moneyline', 'spreads', 'double_chance'].includes(bet.market) ? null : { home: 'home', home_draw: 'home', away: 'away', draw_away: 'away' }[bet.side] || null);
+function plyForm(bet, r, team) {
+  const high = r.points > r.usual_points, backs = plyBacks(bet), up = backs === r.team;
+  const row = title => ({ title, who: `${team} points a match`, value: r.points, league: r.usual_points, than: 'Usual', unit: `over ${plyCount(r.matches, 'match', 'matches')}` });
+  if (!backs) return row(`${high ? 'Strong' : 'Poor'} run, likely to ${r.raises === 'goals' ? (high ? 'let in more' : 'score more') : high ? 'score less' : 'let in less'}`);
+  if (up) return row(high ? 'Form better than the odds say' : 'Poor run, likely to pick up');
+  return high || !r.win_streak ? row(`${high ? 'Strong' : 'Poor'} run, likely to cool`) : { title: 'Winning run, likely to cool', line: `${team} won ${r.win_streak} in a row` };
+}
 function plyReason(bet) {
-  const r = bet.reason;
-  if (r?.kind === 'strict_referee') return { title: 'Strict referee', who: r.referee, value: r.average, league: r.league_average, unit: 'cards a match' };
-  if (r?.kind !== 'scoring_run' || !Number.isFinite(r[r.about])) return null;
-  const high = r[r.about] > r.league_average, scored = r.about === 'scored';
-  return { title: scored ? (high ? 'Scoring run, likely to cool' : 'Few goals lately, likely to pick up') : high ? 'Leaky run, likely to tighten' : 'Few let in lately, likely to rise',
-    who: `${r.team === 'home' ? bet.home : bet.away} ${scored ? 'scored' : 'let in'}`, value: r[r.about], league: r.league_average, unit: 'goals a match' };
+  const r = bet.reason, has = (...names) => names.every(name => Number.isFinite(r[name]));
+  if (!r) return null;
+  const team = r.team === 'home' ? bet.home : bet.away, more = r.raises === 'goals';
+  const shots = (title, did) => ({ title, who: `${team} ${did}, ${plyCount(r.matches, 'match', 'matches')}`, value: r.goals, whole: true, league: r.usual_goals, than: 'Usual from those shots', unit: 'goals' });
+  switch (r.kind) {
+    case 'strict_referee': return { title: 'Strict referee', who: r.referee, value: r.average, league: r.league_average, unit: 'cards a match' };
+    case 'scoring_run': { // the first rules' days (before D179)
+      if (!has(r.about)) return null;
+      const high = r[r.about] > r.league_average, scored = r.about === 'scored';
+      return { title: scored ? (high ? 'Scoring run, likely to cool' : 'Few goals lately, likely to pick up') : high ? 'Leaky run, likely to tighten' : 'Few let in lately, likely to rise',
+        who: `${team} ${scored ? 'scored' : 'let in'}`, value: r[r.about], league: r.league_average, unit: 'goals a match' };
+    }
+    case 'form': return has('points', 'usual_points', 'matches') ? plyForm(bet, r, team) : null;
+    // The last five matches can point the other way: `raises` says whether the run should fade or last.
+    case 'finishing': {
+      if (!has('goals', 'usual_goals', 'matches')) return null;
+      const high = r.goals > r.usual_goals;
+      return shots(`${high ? 'Sharp' : 'Poor'} finishing, likely to ${high === more ? 'last' : high ? 'cool' : 'pick up'}`, 'scored');
+    }
+    case 'keeping': {
+      if (!has('goals', 'usual_goals', 'matches')) return null;
+      const high = r.goals > r.usual_goals;
+      return shots(`${high ? 'Leaky run' : 'Few let in lately'}, likely to ${high === more ? 'last' : high ? 'tighten' : 'rise'}`, 'let in');
+    }
+    case 'scoreless': return has('matches_without_goal') ? { title: 'Few goals lately, likely to pick up', line: `${team}: ${plyCount(r.matches_without_goal, 'match', 'matches')} without a goal` } : null;
+    case 'rest': return has('days') ? { title: 'Short rest counts less than the odds say', line: `${team} played ${plyCount(r.days, 'day')} before` } : null;
+    case 'nothing_to_play_for': return has('place', 'teams') ? { title: 'Little to play for, likely to score more', line: `${team}: ${plyNth(r.place)} of ${r.teams}, late in the season` } : null;
+    case 'price': return { title: 'Picked on the odds alone', line: 'No run or trend behind this one' };
+    default: return null;
+  }
 }
 function plyBars(bet) {
   const r = plyReason(bet);
   if (!r) return '';
-  const top = Math.max(r.value, r.league) || 1, row = (name, n, cls) => `<p><span>${plyEsc(name)}</span><i class="${cls}" style="--v:${(n / top).toFixed(3)}" aria-hidden="true"></i><b>${n.toFixed(1)}</b></p>`;
-  return `<div class="ply-why"><h4>${r.title}</h4>${row(r.who, r.value, 'own')}${row('League', r.league, '')}<span class="sr-only">${r.unit}</span></div>`;
+  if (r.line) return `<div class="ply-why"><h4>${r.title}</h4><p class="say">${plyEsc(r.line)}</p></div>`;
+  const top = Math.max(r.value, r.league) || 1, row = (name, n, cls, whole) => `<p><span>${plyEsc(name)}</span><i class="${cls}" style="--v:${(n / top).toFixed(3)}" aria-hidden="true"></i><b>${whole ? n : n.toFixed(1)}</b></p>`;
+  return `<div class="ply-why"><h4>${r.title}</h4>${row(r.who, r.value, 'own', r.whole)}${row(r.than || 'League', r.league, '')}<span class="sr-only">${r.unit}</span></div>`;
 }
 
 // One quiet line: the match, then its score once stored, with the cards for a card bet.

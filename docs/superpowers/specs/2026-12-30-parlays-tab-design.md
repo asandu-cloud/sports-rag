@@ -42,13 +42,31 @@ Approaches shown: slips (cards), sums (one line each), one at a time (picked).
 - Each bet also has `chance` (the parlay's is their product; the slip shows it), `score` {home, away} and `cards`
   {home, away} once stored, else null.
 
+## The reasons of version 2 (D180)
+
+Backend's `parlays.v2` (D179) gives new kinds of reason. Each heading says which way the run should go, and is worked out from the
+bet as well as the numbers, so it never reads against the bet above it. Only the strongest reason shows; `also` is left out (the
+owner wants less small text).
+
+| Kind | Heading | Under it |
+|---|---|---|
+| `form` | Poor run, likely to pick up / Strong run, likely to cool; on goals bets: likely to score more, score less, let in more, let in less | points a match beside the usual 1.4 |
+| `finishing` | Sharp finishing, likely to cool / Poor finishing, likely to pick up | goals beside the usual from those shots |
+| `keeping` | Leaky run, likely to tighten / Few let in lately, likely to rise | the same, let in |
+| `scoreless` | Few goals lately, likely to pick up | "Fulham: 2 matches without a goal" |
+| `rest` | Short rest counts less than the odds say | "Getafe played 3 days before" |
+| `nothing_to_play_for` | Little to play for, likely to score more | "Celta: 11th of 20, late in the season" |
+| `price` | Picked on the odds alone | "No run or trend behind this one" |
+
+`finishing` and `keeping` say "likely to last" when `raises` points that way (the last five matches can). Version 1's days keep theirs.
+
 ## Progress
 
 | Task | Status | Commits | Tests |
 |---|---|---|---|
 | 1. The tab | Done | e6a2481, 344c236, 837ae81 | 38 JS files, 48 static Python |
 | 2. Checked against D178 | Done | df9596a, this one | 38 JS files, 128 views on six dates |
-| 3. The reasons of version 2 (D180, with backend's D179) | In progress | | |
+| 3. The reasons of version 2 (D180, with backend's D179) | Done, wording with the owner | this one | 38 JS files, 499 replayed bets |
 
 ## Checks
 
