@@ -6712,13 +6712,16 @@ style.css and app.js `matchday-20261229a`. 35 JS files pass.
 ### D179
 
 **D179 — Parlays, version 2: the strongest signals decide (30 Dec; owner asked for more signals and chose the direction;
-backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, waiting for the owner's approval. Nothing built;
-`parlays.v1` and its daily run are unchanged. The research is under D171.
+backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, approved by the owner 30 Dec ("i agree, build it"). Plan
+`docs/superpowers/plans/2026-12-30-parlays-v2.md`. `parlays.v1` keeps its daily run. The research is under D171.
 - One pool of cards, goals, results, double chance and handicaps, at most one card bet a parlay. Doubles by value, trebles by
   chance. Referees as today; eleven signals of the odds overreacting to form replace the single scoring run.
 - With the final weights (2013–2022 only): the gain on unseen seasons 2016–2022 is +22.4 in log-likelihood (+10.0 for the scoring
   run), t = 6.9, slope 0.79. This season: 127 doubles at 3.06, 43.3% won, expected +9.4%, +30.4% [+1.2, +58.8]; 82 trebles at
   3.39, 36.6% won, expected +6.1%, +8.7% [−26.2, +44.6].
+- **Corrected while planning, after the approval:** that test counted rest in hours, not calendar days as the weights were learned, and
+  let in bets Pinnacle does not price. Tested as designed: 123 doubles at 3.06, 39.0% won, expected +8.7%, returned +16.4% [−8.0,
+  +41.8]; 82 trebles at 3.47, 34.1% won, expected +6.1%, +1.9% [−30.2, +37.2]. The design's words stand, not the better returns.
 - Before it goes live: one exam on 2023–2025 and the replay. Version 1 stays recorded, unseen, for comparison.
 
 ### D178

@@ -1,7 +1,7 @@
 # Parlays, version 2: the strongest signals decide: design (D179, backend)
 
-**Status:** written 30 Dec 2026 for the owner's approval. Nothing is built, and today's rules (`parlays.v1`, D171) keep
-running. The owner asked for more signals ("they are kind of trivial"), then chose the direction: "choose based on who has the
+**Status:** approved by the owner, 30 Dec 2026 ("i agree, build it"). Plan: `docs/superpowers/plans/2026-12-30-parlays-v2.md`. The
+owner asked for more signals ("they are kind of trivial"), then chose the direction: "choose based on who has the
 strongest signal ... there can be more markets included, based on the signals", and said to write this design.
 
 ## Goals
@@ -29,7 +29,7 @@ the way signals are measured drifted from week to week, so that nobody could tel
    They move each side's expected goals; the scoreline grid turns that into every bet's chance, as today.
 
 Each side's expected goals are multiplied by exp(sum of weight x (value - usual)), the sum held between -0.4 and +0.4. "Per 15"
-is the sum over the last 15 matches divided by (matches + 4), from 4 matches; the last 5 likewise. A missing value counts as usual.
+is the sum over the last 15 matches divided by 19, from 4 matches; the last 5 likewise, divided by 9. A missing value counts as usual.
 
 | Signal | What it is | Usual | Weight |
 |---|---|---|---|
@@ -80,14 +80,25 @@ Of the doubles, 54% paired a winner or handicap with cards and 41% goals with ca
 - The spring signal has never been seen on Spix's own odds; it first acts in April.
 - Old seasons hold league matches only, so rest and form were learned without cups.
 
+**Corrected while planning (30 Dec, after the approval).** The test behind the table above differed from this design in two ways. It
+counted rest in hours (Wednesday night to Sunday afternoon was "three days"), while the weights were learned on calendar days; and
+it let in bets Pinnacle does not price. The design stands, chosen for those reasons and not for the returns. Tested as designed:
+
+| | Made | Won | Expected to win | Odds | Expected return | Return | Likely range | Longest losing run |
+|---|---|---|---|---|---|---|---|---|
+| Doubles | 123 | 39.0% | 36.6% | 3.06 | +8.7% | +16.4% | -8.0% to +41.8% | 7 |
+| Trebles | 82 | 34.1% | 32.8% | 3.47 | +6.1% | +1.9% | -30.2% to +37.2% | 8 |
+
+What is expected barely moves; what was returned halves, and its range now includes zero. That is how little 80 days can prove.
+
 ## Before it goes live
 
 1. **The exam.** One run on seasons 2023 to 2025, everything above fixed first. Pass: the model's own move, fitted against what
    happened beyond the average odds, has a slope whose 95% range is wholly above zero. Reported beside it, for the owner: how today's
    rule does on the same matches, and the bets' returns. Those seasons were opened once, on 29 Dec, for today's scoring run; none of
    these signals or weights was chosen on them. If it fails, `parlays.v1` stays and this design comes back to the owner.
-2. **The replay.** The production code must give this season's 127 doubles and 82 trebles from the stored odds, every difference
-   explained.
+2. **The replay.** The production code must give this season's 123 doubles and 82 trebles (the test as designed) from the stored
+   odds, every difference explained.
 
 ## Changing over
 
