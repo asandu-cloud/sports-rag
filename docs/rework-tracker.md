@@ -6760,6 +6760,25 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
     Within luck: the money does not separate the cut-offs. 0.25 rests on the seven seasons of cards.
   - Waits for the owner. Nothing changed. Script and output: `Research/card-referee-cutoff-2026-12-30/`.
 
+### Spix's picks: fairest prices and the parlays' signals, tested (31 Dec; owner: "run it"; no D-number yet)
+
+Rules fixed before looking; this season's 1,020 domestic matches (9 Oct–28 Dec), odds as the morning had them, cards settled as since D172.
+Script, output and picks: `Research/picks-signals-2026-12-31/`. "Today" is the likeliest rule without the Priced like this check.
+
+| Rule | A match | 2 or more | Won | Odds | Return |
+|---|---|---|---|---|---|
+| Today, likeliest from 1.30 | 3.00 | 100% | 68.8% | 1.36 | −6.7% [−8.9, −4.4] |
+| Fairest against Pinnacle, from −4%, 1.30–1.90 | 2.50 | 91% | 62.1% | 1.57 | −3.6% [−6.5, −0.9] |
+| The same with the parlays' signals and the referee limit (0.25), market middle | 2.38 | 91% | 62.9% | 1.56 | −3.3% [−7.5, +0.5] |
+| Signals, two always, a third only from −2% | 2.06 | 99% | 63.6% | 1.55 | −2.5% [−6.5, +1.6] |
+| Signals, only bets from −2%, likeliest first | 1.14 | 35% | 64.9% | 1.55 | −0.8% [−6.2, +4.1] |
+
+- **The 29 Dec figure for the fairest rule (−0.9%) does not hold on morning odds:** it used the last odds before kickoff and card results
+  from before D172. On the same all-leagues footing it is −2.7% [−5.6, +0.1].
+- **The signals do not measurably raise the return at 2–3 picks a match:** +0.1 points [−3.6, +3.7] over the fairest rule. They point the
+  right way (bets they raise beat the market's chance, in all four groups), but move a chance by 1 point on average, less than the margin.
+- Two always against today: +4.1 points [−0.5, +8.5]. No rule here is above break-even. Waits for the owner; nothing changed.
+
 ### D178
 
 **D178 — The parlays tab's two weeks (30 Dec; owner's decisions through the frontend and the orchestrator; backend, for the
