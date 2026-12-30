@@ -6733,6 +6733,12 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
 - **The replay matches.** All 123 doubles are the same and 2 more are made; 82 of 83 trebles are the same and one differs. Two matches
   explain it: 1575540 was moved a day (the test kept the old day), and 1575529 (the outsider's odds are 21% above Pinnacle's, which
   made the test skip the whole match and not only that bet).
+- **Reviewed by a fresh reviewer; two faults in the reasons fixed, no pick moved:** a team with under ten matches gave "form" with no
+  points as a reason (now never named), and on one side's goals `raises` spoke of the whole match (now of that side: 470 reasons in
+  the replay, none against its bet).
+- **Known limit, as in version 1:** a match that went to extra time is not stored with 90-minute numbers, so rest and runs skip
+  it. It matters from the spring knock-outs: a side that played 120 minutes on Thursday does not count as short of rest.
+- **The page needs the frontend's new reasons first:** today it shows none for the new kinds. Release both together.
 - **Both versions are recorded in one run and one transaction, and a day shows its newest.** Version 1's picks are never shown or
   counted on the page. A day that has a record already is left alone, so a midday release changes nothing members have seen;
   version 2 starts the next morning. The report reads the versions apart. `season` (a domestic league's own rounds) comes from `day_inputs`.

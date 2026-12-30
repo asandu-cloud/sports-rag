@@ -182,12 +182,12 @@ def numbers(kind: str, team: Mapping[str, Any], pushes: Mapping[str, float]) -> 
 
 def _reason(signals: Mapping[str, Any], goals_of, chance: float, chance_with) -> Dict[str, Any]:
     """The signal whose removal takes most away from the bet's chance, and the second. Only what pushes towards the bet
-    and is really there; ``price`` when nothing is."""
+    and is really there, and no form from too few matches; ``price`` when nothing is."""
     everything, found = goals_of(moves(signals)), []
     for team in SIDES:
         for kind in dict.fromkeys(kind for kind, *_ in SIGNALS):
             values = signals[team]["values"]
-            if kind in ONLY_WHEN_TRUE and not values[ONLY_WHEN_TRUE[kind]]:
+            if (kind in ONLY_WHEN_TRUE and not values[ONLY_WHEN_TRUE[kind]]) or (kind == "form" and values["points"] is None):
                 continue
             left = moves(signals, without=(kind, team))
             gain = chance - chance_with(left)

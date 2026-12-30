@@ -122,7 +122,8 @@ What is expected barely moves; the doubles' return falls by a third, and its ran
 | `rest` | "Napoli played three days ago" | `days` |
 | `nothing_to_play_for` | "Celta are mid-table with little left to play for" | `place`, `teams` |
 
-Each carries `team` ("home" or "away") and `raises` ("goals" or "fewer_goals"), the way it moves the match. The strongest signal is
+Each carries `team` ("home" or "away") and `raises` ("goals" or "fewer_goals"), the way it moves the match's goals, or
+one side's when the bet is about that side's. When no signal backs a bet the kind is `price`. The strongest signal is
 the one whose removal would change the bet's chance most; the two of finishing count as one, as do keeping, rest and form. A reason never names one that pushes against the bet.
 
 ## Left to the builder

@@ -367,8 +367,8 @@ def _run_reason(form: Mapping[str, Any], bet_id: int) -> Dict[str, Any]:
 def best_moved(fixture: Fixture, quotes: Sequence[Quote], moves: Tuple[float, float], most: float = MAX_TYPICAL
                ) -> Optional[Tuple[Bet, Callable[[Tuple[float, float]], float], Callable[[Tuple[float, float]], float]]]:
     """The match's goals, result or handicap bet furthest above break-even, from 1% below it, once the home and away
-    sides' expected goals are multiplied by exp(``moves``); without a reason, and with what its chance and the match's
-    goals would be under other moves. None when no bet qualifies."""
+    sides' expected goals are multiplied by exp(``moves``); without a reason, and with what its chance and the goals it is
+    about (the match's, or one side's) would be under other moves. None when no bet qualifies."""
     market = _market(quotes)
     known = [market.get(key) for key in ((1, None, "Home"), (1, None, "Away"), (5, 2.5, "Over"))]
     if None in known:
@@ -401,7 +401,8 @@ def best_moved(fixture: Fixture, quotes: Sequence[Quote], moves: Tuple[float, fl
     if best is None:
         return None
     return (best[1], lambda moves: chance_of(best[0], grids(moves)),
-            lambda moves: home * math.exp(moves[0]) + away * math.exp(moves[1]))
+            lambda moves: (0 if best[1].bet_id == 17 else home * math.exp(moves[0]))
+            + (0 if best[1].bet_id == 16 else away * math.exp(moves[1])))
 
 
 def other_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any], *,

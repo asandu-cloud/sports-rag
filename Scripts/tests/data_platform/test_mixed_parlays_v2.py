@@ -122,6 +122,29 @@ def test_cups_play_offs_and_other_seasons_have_no_table():
     assert rules.form(past + cup, [late(5, 1)])[1]["signals"][HOME]["facts"]["place"] == 5
 
 
+def test_two_seasons_of_one_league_never_share_a_table():
+    before = [replace(match, day=match.day.replace("2026", "2025"), season=2025, goals=match.goals[::-1]) for match in season_of(18)]
+    facts = rules.form(before + season_of(16), [late(5, 1)])[1]["signals"]
+    assert (facts[HOME]["facts"]["place"], facts[HOME]["values"]["nothing"], facts[AWAY]["facts"]["place"]) == (5, 1, 1)
+
+
+def test_mid_table_ends_at_seventy_percent():
+    past = season_of(20, teams=11 + 1)  # 20 of 22 rounds
+    assert values(past, HOME, late(8, 1))["nothing"] == 1 and values(past, HOME, late(9, 1))["nothing"] == 0  # 67%, 75%
+
+
+def test_the_numbers_are_the_designs():
+    """The spec's table, frozen on the owner's approval: another number is another version."""
+    assert {(whose, name): (usual, weight) for _, whose, name, usual, weight in rules.SIGNALS} == {
+        ("own", "points"): (1.3838, -0.00645), ("other", "points"): (1.3838, 0.01606), ("own", "win_streak"): (0.7028, -0.00400),
+        ("own", "scoreless"): (0.3850, 0.01327), ("own", "finishing_15"): (0.0097, -0.05353),
+        ("own", "finishing_5"): (0.0082, 0.01680), ("other", "keeping_15"): (0.0059, 0.00248),
+        ("other", "keeping_5"): (0.0069, -0.04545), ("own", "short_rest"): (0.1112, 0.02122),
+        ("other", "short_rest"): (0.1112, -0.03942), ("own", "nothing"): (0.0485, 0.07079)}
+    assert rules.KINDS == (("mixed_double", 2, 1.02, 3, "value"), ("mixed_treble", 3, 1.03, 2, "chance"))
+    assert (rules.MOST_MOVED, rules.MAX_TYPICAL, rules.BETS_USED, rules.MID_TABLE, rules.SEASON_LATE) == (0.4, 2.60, 18, (0.35, 0.70), 0.85)
+
+
 def test_every_signal_moves_the_goals_the_table_says():
     assert rules.moves(usual()) == (0, 0)
     assert rules.moves(usual(home_points=2.3838)) == (pytest.approx(-0.00645), pytest.approx(0.01606))
@@ -146,10 +169,15 @@ def test_typical_odds_may_go_to_2_60():
     assert bet is None or bet.selection != "Home"
 
 
-def test_a_team_without_history_is_priced_as_usual():
-    quotes = BASE + market(16, {"Over": 2.4, "Under": 1.70}, 1.5, {"Over": 2.9, "Under": 1.50})
-    bet = rules.other_bet(FX, quotes, rules.form([], [FX])[1])
-    assert bet.bet_id == 16 and bet.chance == pytest.approx(bet.market_chance, abs=0.01)
+def test_a_team_without_history_is_priced_as_usual_and_gives_no_reason():
+    for offer, fair, side in (({"Over": 2.4, "Under": 1.70}, {"Over": 2.9, "Under": 1.50}, "Under"),
+                              ({"Over": 2.05, "Under": 1.72}, {"Over": 1.85, "Under": 2.1}, "Over")):
+        quotes = BASE + market(16, offer, 1.5, fair)
+        bet = rules.other_bet(FX, quotes, rules.form([], [FX])[1])
+        assert (bet.bet_id, bet.selection) == (16, side) and bet.chance == pytest.approx(bet.market_chance, abs=0.01)
+        assert bet.reason == {"kind": "price", "also": None}  # not "won their last 0"
+        few = [played(n, f"2026-12-{n + 1:02d}", (1, 1), on_target=None) for n in range(4)]
+        assert rules.other_bet(FX, quotes, rules.form(few, [FX])[1]).reason == {"kind": "price", "also": None}  # points from ten
 
 
 # The same match with dear margins, so that only the home side's goals are worth a bet.
@@ -174,6 +202,15 @@ def test_a_reason_never_pushes_against_the_bet():
     signals = usual(home_scoreless=8, home_finishing_15=0.8)  # finishing takes goals away, the bet is for more
     bet, reason = reason_of(signals)
     assert bet.selection == "Over" and reason["kind"] == "scoreless" and reason["also"] is None
+
+
+def test_a_bet_on_one_sides_goals_is_told_by_that_sides_goals():
+    """Poor form moves the home side's own goals up a little and the other side's down more: the match has fewer goals, the bet
+    on the home side is for more."""
+    signals = usual(home_points=0.0, home_scoreless=6)
+    bet, reason = reason_of(signals)
+    assert (bet.bet_id, bet.selection) == (16, "Over") and rules.moves(usual(home_points=0.0))[1] < 0
+    assert reason["also"]["kind"] == "form" and reason["also"]["raises"] == "goals"
 
 
 def test_what_is_not_there_is_never_a_reason():
