@@ -58,3 +58,21 @@ def test_drift_is_the_furthest_the_two_sets_of_weights_part():
     values[1, 0] = np.nan
     assert exam.drift(values, usual, weights) == 0
     assert exam.drift(values, usual, weights + 0.01) == pytest.approx(0.11)
+
+
+def test_the_replay_compares_bets_and_parlays(tmp_path, monkeypatch, capsys):
+    import json
+
+    from Scripts.data_platform.services.mixed_parlays import Bet, Parlay
+    from Scripts.ops import parlays_v2_replay as again
+
+    one, two = (Bet(number, "other", 5, "Under", 2.5, 0.5, 0.6, 1.8, 5, {"kind": "form"}) for number in (1, 2))
+    made = {"2026-12-26": [Parlay("mixed_double", (two, one), 0.36, 3.24, 2.84)]}
+    monkeypatch.setattr(again, "replay", lambda folder: ({"2026-12-26": {"card": [], "other": [one, two]}}, made))
+    test = {"others": [["2026-12-26", n, 5, "Under", 2.5, 0.6, 1.8] for n in (1, 2)],
+            "parlays": [{"day": "2026-12-26", "kind": "mixed_double", "ids": [1, 2]}]}
+    (tmp_path / "same.json").write_text(json.dumps({"as_designed": test}))
+    assert again.main(["--expected", str(tmp_path / "same.json")]) == 0
+    (tmp_path / "other.json").write_text(json.dumps({"as_designed": {**test, "parlays": []}}))
+    assert again.main(["--expected", str(tmp_path / "other.json")]) == 1
+    assert "mixed_double: 0 the same, 0 missing, 1 extra" in capsys.readouterr().out

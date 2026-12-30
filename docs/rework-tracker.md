@@ -6730,7 +6730,10 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
     from −1% value 1,788 bets +0.0% [−4.2, +4.5] (expected +0.8%); from 0% 1,049 bets −3.7% [−9.1, +1.9] (+1.8%); from +2% 354
     bets +0.2% [−9.0, +9.3] (+3.7%). No Pinnacle, no team goals and no cards there, so fewer good bets than Spix sees; but the
     signals are right about goals more surely than they are worth money.
-- Before it goes live: the replay. Version 1 stays recorded, unseen, for comparison.
+- **The replay matches.** All 123 doubles are the same and 2 more are made; 82 of 83 trebles are the same and one differs. Two matches
+  explain it: 1575540 was moved a day (the test kept the old day), and 1575529 (the outsider's odds are 21% above Pinnacle's, which
+  made the test skip the whole match and not only that bet).
+- Version 1 stays recorded, unseen, for comparison.
 
 ### D178
 
