@@ -50,7 +50,7 @@ def load(folder: Path):
             red = tuple(int(float(row[name] or 0)) for name in ("h_red_cards", "a_red_cards"))
             match = rules.Past(int(row["f"]), rules.local_day(moment), int(row["comp"]), int(row["h"]), int(row["a"]),
                                keys.get(row["ref"]), _pair(row, "h_goals", "a_goals"),
-                               _pair(row, "h_shots_on", "a_shots_on"),
+                               tuple(int(float(row[name])) if row[name] else None for name in ("h_shots_on", "a_shots_on")),
                                None if yellow is None else tuple(y + 2 * r for y, r in zip(yellow, red)))
             past.append((moment, match))
             fixtures[match.fixture_id] = rules.Fixture(match.fixture_id, moment, match.competition, match.home,

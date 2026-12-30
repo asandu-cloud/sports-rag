@@ -6718,6 +6718,40 @@ longer roll under the pointer: they turn accent, and a test keeps later tabs sti
 matchdays of 29 Dec to 4 Jan: desktop, tablet, phone, light, dark, Live, slip open, search, filters, open and back.
 style.css and app.js `matchday-20261229a`. 35 JS files pass.
 
+### D179
+
+**D179 — Parlays, version 2: the strongest signals decide (30 Dec; owner asked for more signals and chose the direction;
+backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, approved by the owner 30 Dec ("i agree, build it"). Plan
+`docs/superpowers/plans/2026-12-30-parlays-v2.md`. `parlays.v1` keeps its daily run. The research is under D171.
+- One pool of cards, goals, results, double chance and handicaps, at most one card bet a parlay. Doubles by value, trebles by
+  chance. Referees as today; eleven signals of the odds overreacting to form replace the single scoring run.
+- With the final weights (2013–2022 only): the gain on unseen seasons 2016–2022 is +22.4 in log-likelihood (+10.0 for the scoring
+  run), t = 6.9, slope 0.79. This season: 127 doubles at 3.06, 43.3% won, expected +9.4%, +30.4% [+1.2, +58.8]; 82 trebles at
+  3.39, 36.6% won, expected +6.1%, +8.7% [−26.2, +44.6].
+- **Corrected while planning, after the approval:** that test counted rest in hours, not calendar days as the weights were learned,
+  let in bets Pinnacle does not price, and used card bets from before D172. Tested as designed: 123 doubles at 3.06, 39.8% won,
+  expected +8.8%, returned +19.4% [−5.5, +46.3]; 83 trebles at 3.43, 37.3% won, expected +5.9%, +12.7% [−21.2, +46.6]. The design's words stand, not the better returns.
+- **Built, task 1:** `services/mixed_parlays_v2.py`, sharing version 1's odds, scorelines and card bets; version 1's picks do not
+  move (172 of 172). On 2013–2022 all 71,002 sides × 11 signals equal the research's.
+- **The exam passed (30 Dec, once).** Seasons 2023–2025, 21,422 sides: the model's move turned up with slope 0.91 [0.54, 1.27];
+  2023 0.78, 2024 1.10, 2025 0.84, each above zero. Version 1's: 1.00 [0.43, 1.56], a smaller move.
+  - **Shown beside it, not deciding: its single bets at the average odds did not make money there.** Best bet a match, 1.25 to 2.60:
+    from −1% value 1,788 bets +0.0% [−4.2, +4.5] (expected +0.8%); from 0% 1,049 bets −3.7% [−9.1, +1.9] (+1.8%); from +2% 354
+    bets +0.2% [−9.0, +9.3] (+3.7%). No Pinnacle, no team goals and no cards there, so fewer good bets than Spix sees; but the
+    signals are right about goals more surely than they are worth money.
+- **The replay matches.** All 123 doubles are the same and 2 more are made; 82 of 83 trebles are the same and one differs. Two matches
+  explain it: 1575540 was moved a day (the test kept the old day), and 1575529 (the outsider's odds are 21% above Pinnacle's, which
+  made the test skip the whole match and not only that bet).
+- **Reviewed by a fresh reviewer; two faults in the reasons fixed, no pick moved:** a team with under ten matches gave "form" with no
+  points as a reason (now never named), and on one side's goals `raises` spoke of the whole match (now of that side: 470 reasons in
+  the replay, none against its bet).
+- **Known limit, as in version 1:** a match that went to extra time is not stored with 90-minute numbers, so rest and runs skip
+  it. It matters from the spring knock-outs: a side that played 120 minutes on Thursday does not count as short of rest.
+- **The page needs the frontend's new reasons first:** today it shows none for the new kinds. Release both together.
+- **Both versions are recorded in one run and one transaction, and a day shows its newest.** Version 1's picks are never shown or
+  counted on the page. A day that has a record already is left alone, so a midday release changes nothing members have seen;
+  version 2 starts the next morning. The report reads the versions apart. `season` (a domestic league's own rounds) comes from `day_inputs`.
+
 ### D178
 
 **D178 — The parlays tab's two weeks (30 Dec; owner's decisions through the frontend and the orchestrator; backend, for the
@@ -6738,7 +6772,8 @@ frontend's D175).** `GET /api/parlays/recent` (`parlays-recent.v1`): today and t
   4,194 passed, 5 skipped. The daily run, the rules and the record are unchanged. Reverses "results the next morning" (29 Dec).
 - Each bet, here and in `/api/parlays`, now also has `chance`, `score` and `cards` (null until stored, or after extra time).
 - 29 December was missed live (the release came after 14:00), so its replay stands in. Its results (one double won, one
-  double and the treble lost) were graded from the live feed on 30 December, to be checked against the stored matches.
+  double and the treble lost) were graded from the live feed on 30 December and confirmed by the stored matches that
+  morning: all 14 replayed days rerun with the same picks, results, scores and cards.
 - 10 tests; suite 4,188 passed, 5 skipped; golden unchanged.
 
 ### D177
@@ -6878,6 +6913,32 @@ morning odds; seasons 2023–2025 untouched):
   `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.json`). The reasons had stored the referee's key instead of the
   name; fixed, and rows from before the fix read "A Karaoglan". Results arrive with the next morning's refresh, not at full
   time. Suite 4,152 passed, 5 skipped; golden unchanged; replay unchanged.
+- **More indicators explored (30 Dec; owner: the parlays "are kind of trivial"; research only, nothing changed).** Scripts and
+  data in `Research/parlay-indicators-2026-12-30/`; seasons 2023–2025 not used.
+  - 96 football reasons against the average odds' expected goals, 2012–2022 (77,940 sides): the ones that stand out all say the
+    odds overreact to form: finishing beyond the shots (t = −5.3), points over 15 matches (−5.2), goals scored (−5.0), scoreless
+    runs (+4.5), winning streaks (−4.4), and an opponent on three days' rest or fewer (−3.0).
+  - Ten of them together, each season judged on the ones before: 987 bets at 1.25–1.90 and break-even or better, against 245 for
+    today's goals run, +3.0% [−2.5, +8.3]; to 2.60, 2,446 bets, +4.8% [+0.8, +8.6]. All 90 or so together did worse than the
+    odds. The ten were chosen on these same seasons.
+  - Learned on 2013–2022 and tried on this season's morning odds: error 0.64450 against 0.64493 today and 0.64505 for the odds;
+    408 bets against 254, +4.8% [−2.7, +11.6]; result bets 54 against 17.
+  - Cards: the teams' own cards and fouls add nothing to the referee (t = 3.1 against 3.4). Corners: a model of the counts adds to
+    the odds (t = 2.5) but its bets do not pay (−1.8% on 456).
+  - Parlays by shape, this season: winner or handicap + cards, 118 doubles at 2.62, expected +5.6%, +11.7% [−10.2, +36.1];
+    winner + winner, 48 at 3.01, expected +3.2%, +40.7% [+3.9, +77.4]; today's shape with the new model, 123 at 2.27, expected
+    +5.5%, +9.3% [−11.0, +30.0].
+  - One open pool, no fixed shape, at most one card bet a parlay (owner's idea). Ranked by value: 126 doubles at 3.04, 40.5%
+    won, expected +9.3%, +24.4% [−4.5, +53.4], 74 of them winner + cards; 76 trebles at 5.45, 22.4% won, longest losing run 13.
+    Ranked by chance: 133 doubles at 2.36, 47.4% won, expected +5.4%, +5.7% [−12.2, +24.4]; 81 trebles at 3.49, 37.0% won,
+    expected +6.4%, +14.9% [−19.4, +54.1].
+  - A second list, 35 signals (2013–2022), once the ten are in: **a mid-table side with nothing to play for** (places 35–70%, last
+    15% of the season) scores more than the odds expect (t = +4.8; both halves of the seasons, +2.3 and +4.4); fewer goals in
+    winter (−3.1, only since 2018) and after a heavy loss (−3.0) are weaker. Nothing from head-to-heads, table place, promoted
+    sides, a big win, favourites, home form, the referee's goals (England) or the holidays. This season: regulars who missed the
+    last match say little (−2.4 on match goals), nor does a cup match in midweek (+2.4 on home goals only, of 30 checks).
+  - The signals do not help both teams to score (no bet good enough), second-half goals or second-half results; half-time
+    results give 7 bets.
 
 ### D168
 
