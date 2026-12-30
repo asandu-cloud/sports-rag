@@ -6724,7 +6724,13 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
   expected +8.8%, returned +19.4% [−5.5, +46.3]; 83 trebles at 3.43, 37.3% won, expected +5.9%, +12.7% [−21.2, +46.6]. The design's words stand, not the better returns.
 - **Built, task 1:** `services/mixed_parlays_v2.py`, sharing version 1's odds, scorelines and card bets; version 1's picks do not
   move (172 of 172). On 2013–2022 all 71,002 sides × 11 signals equal the research's.
-- Before it goes live: one exam on 2023–2025 and the replay. Version 1 stays recorded, unseen, for comparison.
+- **The exam passed (30 Dec, once).** Seasons 2023–2025, 21,422 sides: the model's move turned up with slope 0.91 [0.54, 1.27];
+  2023 0.78, 2024 1.10, 2025 0.84, each above zero. Version 1's: 1.00 [0.43, 1.56], a smaller move.
+  - **Shown beside it, not deciding: its single bets at the average odds did not make money there.** Best bet a match, 1.25 to 2.60:
+    from −1% value 1,788 bets +0.0% [−4.2, +4.5] (expected +0.8%); from 0% 1,049 bets −3.7% [−9.1, +1.9] (+1.8%); from +2% 354
+    bets +0.2% [−9.0, +9.3] (+3.7%). No Pinnacle, no team goals and no cards there, so fewer good bets than Spix sees; but the
+    signals are right about goals more surely than they are worth money.
+- Before it goes live: the replay. Version 1 stays recorded, unseen, for comparison.
 
 ### D178
 
