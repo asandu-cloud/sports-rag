@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import math
+import statistics
 from collections import defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
@@ -86,23 +87,28 @@ def signals_of(canonical_results: Iterable[Mapping[str, Any]]) -> Optional[Dict[
     return None
 
 
-def _cards(quotes: List[first.Quote], told: Optional[Mapping[str, Any]]) -> Tuple[Dict[tuple, float], Dict[str, Any]]:
-    """Total cards' chances by the bookmakers but Pinnacle, moved by a clearly strict referee as the parlays move them,
-    and the reason of an Over then."""
-    lines: Dict[float, List[float]] = defaultdict(list)
+def _cards(quotes: List[first.Quote], market: Mapping[tuple, Mapping[str, Any]], told: Optional[Mapping[str, Any]]
+           ) -> Tuple[Dict[tuple, Tuple[float, float]], Dict[str, Any]]:
+    """Total cards' chances and typical odds: with a clearly strict referee the other bookmakers' average, moved as the parlays move it, and
+    then an Over's reason; otherwise the market's chance, or that average where Pinnacle has no price."""
+    lines: Dict[float, List[Tuple[float, float, float]]] = defaultdict(list)
     for (book, _, line), prices in first._offers(quotes, (CARDS,)).items():
         if book != first.PINNACLE and set(prices) == {"Over", "Under"}:
-            lines[line].append(devig.proportional([prices["Over"], prices["Under"]])[0])
+            both = prices["Over"], prices["Under"]
+            lines[line].append((devig.proportional(list(both))[0], *both))
     strictness = (told or {}).get("strictness")
     strict = strictness is not None and strictness > LOWEST_STRICTNESS
     chances = {}
     for line, offers in lines.items():
         if len(offers) < MIN_BOOKS:
             continue
-        over = first._mean(offers)
+        over = first._mean([chance for chance, *_ in offers])
         if strict:
             over = first._sigmoid(first._logit(over) + first.CARD_WEIGHTS[0] + first.CARD_WEIGHTS[1] * strictness)
-        chances[CARDS, line, "Over"], chances[CARDS, line, "Under"] = over, 1 - over
+        elif (CARDS, line, "Over") in market:
+            over = market[CARDS, line, "Over"]["chance"]
+        chances[CARDS, line, "Over"] = over, statistics.median(price for _, price, _ in offers)
+        chances[CARDS, line, "Under"] = 1 - over, statistics.median(price for *_, price in offers)
     if not strict:
         return chances, PRICE
     return chances, {"kind": "strict_referee", "referee": told.get("referee"), "referee_key": told.get("referee_key"),
@@ -111,16 +117,17 @@ def _cards(quotes: List[first.Quote], told: Optional[Mapping[str, Any]]) -> Tupl
 
 
 def candidates(canonical_results: Iterable[Mapping[str, Any]], by_market: Mapping[str, List[dict]]) -> List[dict]:
-    """The read's bets the rule may pick, best first: ``{option, chance_moved, value, reason()}``. ``by_market`` is
+    """The read's bets the rule may pick, best first: ``{option, chance_moved, value, reason()}``, the value at the typical
+    odds of the bookmakers but Pinnacle (the option's own typical price counts Pinnacle). ``by_market`` is
     ``recommendations.options`` of the same read."""
     canonical_results = list(canonical_results or [])
     quotes = _quotes(canonical_results)
     told = signals_of(canonical_results)
-    market = first.market_chances(quotes, BETS - {CARDS}, least=MIN_BOOKS)
+    market = first.market_chances(quotes, BETS, least=MIN_BOOKS)
     scorelines = first.Scorelines.of(market) if told else None
     signals = told and told["signals"]
     moves = second.moves(signals) if scorelines else None
-    cards, strict = _cards(quotes, told)
+    cards, strict = _cards(quotes, market, told)
 
     def reason_of(key: tuple, chance: float) -> Dict[str, Any]:
         return second._reason(signals, lambda moves: scorelines.goals(key[0], moves), chance,
@@ -128,11 +135,11 @@ def candidates(canonical_results: Iterable[Mapping[str, Any]], by_market: Mappin
 
     found = []
     for option in (o for options in by_market.values() for o in options):
-        if option.get("typical_price") is None or not MIN_PRICE <= option["typical_price"] <= MAX_PRICE:
-            continue
         key, reason = _key(option), lambda: PRICE
-        chance = cards.get(key) if key[0] == CARDS else market.get(key, {}).get("chance")
-        if chance is None:
+        priced = market.get(key)
+        chance, typical = cards.get(key, (None, None)) if key[0] == CARDS else (priced["chance"], priced["typical"]) if priced \
+            else (None, None)
+        if chance is None or not MIN_PRICE <= typical <= MAX_PRICE:
             continue
         if key[0] == CARDS and key[2] == "Over":
             reason = lambda: strict  # noqa: E731
@@ -141,7 +148,7 @@ def candidates(canonical_results: Iterable[Mapping[str, Any]], by_market: Mappin
             if moved is not None:
                 chance, reason = moved, lambda key=key, moved=moved: reason_of(key, moved)  # noqa: E731
         if chance >= MIN_CHANCE:
-            found.append({"option": option, "chance_moved": chance, "value": chance * option["typical_price"], "reason": reason})
+            found.append({"option": option, "chance_moved": chance, "value": chance * typical, "reason": reason})
     return sorted(found, key=lambda one: (-one["value"], -one["chance_moved"]))
 
 

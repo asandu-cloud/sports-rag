@@ -28,6 +28,12 @@ saw first left out the owner's own rule that a pick must be able to show Priced 
   call. A mark would promise what the numbers do not show.
 - At least one pick wins in 84% of matches against 97% today, because there are two and not three. All of them win in 44% against 32%.
 
+**Measured again with the card's own list of bets (31 Dec, while building).** The replay above still had the 0.5 handicap, which the
+card replaced by double chance. Without it: the site today 2.85 picks a match, 67.3% won at 1.41, -5.5% [-7.6, -3.4]; this design
+1.87, 64.4% at 1.53, **-2.4% [-6.9, +1.7]**; better by 3.0 points [-1.8, +7.5]; given up 3.9% against 4.4%. Still within luck. Two picks on
+66% of matches in October, 90% in November and 100% in December, as Priced like this gathered prices. The production rule makes 2,083 of
+the 2,093 picks of the test (without Priced like this).
+
 ## Goals
 
 - Two picks on nearly every domestic match (99% in the replay), a third only when it is fairly priced.
@@ -48,12 +54,12 @@ failure if** a pick's reason argued against its own bet, or the reel graded a pi
 1. **Candidates.** Every half-line option of the read's markets, typical odds 1.30 to 1.90, that Pinnacle also prices; total cards may
    go without Pinnacle. Both teams to score, second-half bets and single-team cards have no Pinnacle price, so they are not picked.
 2. **Market chance.** The middle of Pinnacle's fair chance and the other bookmakers' average fair chance (power method; double
-   chance from Pinnacle's result prices). Total cards: as the parlays do, the others' average.
+   chance from Pinnacle's result prices). Total cards without a Pinnacle price: the others' average.
 3. **Spix's chance.** Goals, team goals, first-half goals, result, double chance and handicap: moved by the parlays' eleven signals
    (D179), same weights. Total cards: moved by the referee only when strictness is above 0.25 (about 0.35 cards above the league,
-   D182). Corners and card handicaps: the market chance.
+   D182), and then from the others' average, as the parlays do. Corners and card handicaps: the market chance.
 4. **Floor.** Spix's chance at least 50%.
-5. **Order.** Spix's chance x typical odds, best first; ties to the likelier.
+5. **Order.** Spix's chance x typical odds (the bookmakers but Pinnacle, as in the parlays), best first; ties to the likelier.
 6. **Keep** a bet that is from a family not used yet, can win together with those kept, is not the same bet twice, and can show Priced
    like this (D162).
 7. **The first two are kept whatever their value; the third only from 2% below break-even.**
@@ -62,15 +68,15 @@ failure if** a pick's reason argued against its own bet, or the reel graded a pi
 
 One additive field in `recommendations.v1`, on each pick: `reason`, the parlays' kinds and fields unchanged (`strict_referee`, `form`,
 `scoreless`, `finishing`, `keeping`, `rest`, `nothing_to_play_for`, `price`), so the frontend can reuse D180's words. `price` when no
-signal pushes towards the bet. No lowest odds (owner, 31 Dec), and no bookmaker is named.
+signal pushes towards the bet. `why` is null then: "Spix expects about 3.3 goals" could argue against an Under. No lowest odds (owner, 31 Dec), and no bookmaker is named.
 
 The data key stays `most_likely`. The words, and where the reason goes on the card, are the frontend's, under its own number.
 
 ## How it works
 
-- **The signals are worked out once a day** by a new step of the daily refresh, `pick_signals_file`, for the matches of the next five
-  days, and written to `Index/pick_signals.sqlite3`: each match's signals, and each referee's strictness, because referees are often
-  named after the morning. It reads the matches as the parlays' run does, and makes no request.
+- **The signals are worked out after every hourly schedule sync** (`pick_signals_store`), once the parlays' run is done, for the matches
+  of the next five days, and written to `Index/pick_signals.sqlite3`. The referees are fresh then. It reads the matches as the parlays'
+  run does (about a second on the server) and makes no request. Signals older than a day are not used.
 - **The worker stores them in the read** (`context.pick_signals`). A card is rebuilt each time it is served, so the read must hold
   everything the rule needs. Then the reel and the dashboard grade the picks that were shown.
 - **One chooser.** `recommendations.block` gets the third rule beside `likeliest` and `fairest`. A read uses the rule it recorded, so
@@ -79,8 +85,8 @@ The data key stays `most_likely`. The words, and where the reason goes on the ca
 - **When something is missing:** no signals file, or a match not in it: market chances and reason `price`. Referee unknown: cards at the
   market chance. No Pinnacle on a match: no picks but total cards, and the card says why with a new gap, `no_reference`. Priced
   like this unreadable: as today, empty.
-- **Hidden record first.** `shadow_picks` already writes what candidate rules would pick on every read. The rule joins it with the
-  first release, so there is a comparison on new matches before and after the switch.
+- **Hidden record first.** From the first release each match keeps what the board showed and what this rule would have picked from the
+  same read, under the same Priced like this check (`match_before_kickoff`), and `shadow_picks` records both.
 
 ## Checks before it can go live
 
@@ -96,7 +102,7 @@ Two steps, each with the owner's OK: the code with the switch unchanged, then `S
 and a restart. The frontend's words go out before the switch. Way back: `SPIX_BEST_BETS=likeliest` and a restart; reads already made
 keep their picks.
 
-**After eight weeks** the scorecard compares it with today's rule on the same matches. If it returns less than today's rule did, the
+**After eight weeks** the hidden record compares it with today's rule on the same matches. If it returns less than today's rule did, the
 backend recommends switching back.
 
 ## The owner's decisions (31 Dec)
@@ -106,5 +112,5 @@ backend recommends switching back.
 3. Two picks on most matches, a third only when fairly priced: yes.
 4. Show the lowest odds worth taking on every pick: **no**.
 
-Calls made by the backend: the name `reasoned`, the refresh step and its file, the gap `no_reference`, the eight-week comparison.
+Calls made by the backend: the name `reasoned`, the signals file, the gap `no_reference`, the eight-week comparison.
 Evidence: `Research/picks-signals-2026-12-31/` (`picks.py`, `priced.py`, `out.txt`, `priced.txt`).

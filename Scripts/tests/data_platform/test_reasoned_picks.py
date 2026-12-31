@@ -107,6 +107,18 @@ def test_a_bet_pinnacle_does_not_price_is_left_out_but_total_cards():
     assert "btts" not in markets and "cards" in markets
 
 
+def test_the_value_is_at_the_odds_of_the_bookmakers_but_pinnacle():
+    """Pinnacle pays more than most: its own odds in the typical price would make a bet look fairer than members find it."""
+    results = read(offer(5, {"Over": 2.80, "Under": 1.40}, 3.5, {"Over": 2.75, "Under": 1.52})[-2:]
+                   + offer(5, {"Over": 2.80, "Under": 1.40}, 3.5)[:1])
+    under = next(p for p in rp.candidates(results, rec.options(results)) if p["option"]["side"] == "under")
+    assert under["value"] == pytest.approx(under["chance_moved"] * 1.40)
+    cards = read(RESULT, offer(80, {"Over": 1.60, "Under": 2.30}, 3.5, {"Over": 1.90, "Under": 2.00})[-2:]
+                 + offer(80, {"Over": 1.50, "Under": 2.30}, 3.5)[:1])
+    over = next(p for p in rp.candidates(cards, rec.options(cards)) if p["option"]["market"] == "cards")
+    assert over["value"] == pytest.approx(over["chance_moved"] * 1.55)
+
+
 def test_double_chance_takes_pinnacles_result():
     double = offer(12, {"Home/Draw": 1.30, "Home/Away": 1.35, "Draw/Away": 2.05})
     results = read(RESULT, double)
@@ -163,6 +175,17 @@ def test_only_a_clearly_strict_referee_moves_the_cards():
     assert strict["reason"]() == {"kind": "strict_referee", "referee": "M. Oliver", "referee_key": "m-oliver-1", "average": 5.3,
                                 "league_average": 4.1, "matches": 31, "also": None}
     assert cards(told(0.40), "under") is None  # 0.49 at the market, less with a strict referee
+
+
+def test_pinnacles_cards_count_when_the_referee_is_not_clearly_strict():
+    """As replayed: the middle of Pinnacle and the others; a strict referee moves the others' average, as in the parlays."""
+    both = offer(80, {"Over": 1.85, "Under": 1.90}, 3.5, {"Over": 1.70, "Under": 2.20})
+
+    def over(offers, signals=None):
+        results = read(RESULT, offers, signals=signals)
+        return next(p["chance_moved"] for p in rp.candidates(results, rec.options(results)) if p["option"]["side"] == "over")
+    assert over(both) > over(CARDS) + 0.01
+    assert over(both, told(0.40)) == pytest.approx(over(CARDS, told(0.40)))
 
 
 def test_the_picks_need_priced_like_this_when_the_read_says_so():
