@@ -6760,7 +6760,9 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
     Within luck: the money does not separate the cut-offs. 0.25 rests on the seven seasons of cards.
   - Waits for the owner. Nothing changed. Script and output: `Research/card-referee-cutoff-2026-12-30/`.
 
-### Spix's picks: fairest prices and the parlays' signals, tested (31 Dec; owner: "run it"; no D-number yet)
+### D181: Spix's picks chosen by price, with a reason (31 Dec; owner: "run it", then "write the design"; backend)
+
+Design `docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md`, a draft for the owner. Nothing is built.
 
 Rules fixed before looking; this season's 1,020 domestic matches (9 Oct–28 Dec), odds as the morning had them, cards settled as since D172.
 Script, output and picks: `Research/picks-signals-2026-12-31/`. "Today" is the likeliest rule without the Priced like this check.
@@ -6778,6 +6780,9 @@ Script, output and picks: `Research/picks-signals-2026-12-31/`. "Today" is the l
 - **The signals do not measurably raise the return at 2–3 picks a match:** +0.1 points [−3.6, +3.7] over the fairest rule. They point the
   right way (bets they raise beat the market's chance, in all four groups), but move a chance by 1 point on average, less than the margin.
 - Two always against today: +4.1 points [−0.5, +8.5]. No rule here is above break-even. Waits for the owner; nothing changed.
+- **Corrected while writing the design: with Priced like this required (D162), as the site does, most of the gain goes.** The site's rule
+  returns −4.8% [−6.8, −2.9] (not −6.7%), two always −3.4% [−7.5, +0.3]: +1.4 points [−3.2, +5.7]. The odds give up 3.6% against 4.3%.
+  The fairly priced picks returned −2.8% [−8.8, +2.9], so the "Spix's strongest" mark offered to the owner is dropped.
 
 ### D178
 
