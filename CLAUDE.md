@@ -98,7 +98,11 @@ in the tracker before touching an older piece of work.
     strictness of 0.25 for card bets. **Merged, not released.** Way back: once a day is recorded as version 3, do NOT
     roll back to 76ef846 (its page fails while a version 3 parlay is open); take `mixed_parlays_v3` out of `RULES` in a
     small release instead (tracker D182).
-  - D181 Spix's picks chosen by price: draft design merged as docs only, **not approved** by the owner.
+  - D181 Spix's picks chosen by price, with a reason (owner approved the design 31 Dec without the lowest odds, in
+    the backend's session): **merged, not released.** Behind `SPIX_BEST_BETS=reasoned`; the switch stays `likeliest`
+    and changes only with a later owner OK after the frontend's words (D183) are live; `SPIX_PICK_NOTES` stays off. A
+    release starts `Index/pick_signals.sqlite3` after each hourly sync and a hidden comparison table `hidden_picks` in
+    `Index/price_table.sqlite3`; no paid calls. Way back: any earlier release.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
