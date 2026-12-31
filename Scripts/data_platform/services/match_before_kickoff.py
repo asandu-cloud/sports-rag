@@ -7,7 +7,8 @@ For every match in the price table that has kicked off, table ``matches`` in the
 - the read the board showed at kickoff (``home_wins.shown_at_kickoff``, D70): its id, when it was evaluated, its
   figures (metrics and fair prices), Most likely, Value and every market's options with their chances. A read
   evaluated after kickoff is never kept;
-- what that read showed and what the rule by price would have (D181, ``shadow_json``), for a read that kept signals.
+- in ``hidden_picks``, today's picks and those of the rule by price from that read (D181), when it kept signals. A table of
+  its own, so a release from before it can still write ``matches``.
 
 A match is written once, the first time a build sees it after kickoff. Leagues without public reads get a row with
 no read. Its own table, never ``platform.db``.
@@ -29,7 +30,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS matches (fixture_id INTEGER PRIMARY KEY, kickoff_utc TEXT NOT NULL, league TEXT,
     home_id INTEGER, away_id INTEGER, referee TEXT, lineups_named_at TEXT, sides_json TEXT, last_read_id INTEGER,
     last_read_at TEXT, figures_json TEXT, most_likely_json TEXT, value_json TEXT, markets_json TEXT,
-    built_at TEXT NOT NULL, shadow_json TEXT);
+    built_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS hidden_picks (fixture_id INTEGER PRIMARY KEY, read_id INTEGER NOT NULL, picks_json TEXT NOT NULL);
 """
 
 
@@ -56,8 +58,6 @@ def build(path: Path = DEFAULT_PATH, *, load_cards: Callable[[List[date], dateti
     added = {"matches": 0, "with_read": 0, "with_lineups": 0}
     with closing(sqlite3.connect(str(path))) as db:
         db.executescript(SCHEMA)
-        if "shadow_json" not in {row[1] for row in db.execute("PRAGMA table_info(matches)")}:  # a table from before D181
-            db.execute("ALTER TABLE matches ADD COLUMN shadow_json TEXT")
         due = [(fixture_id, kickoff) for fixture_id, kickoff in db.execute(
             "SELECT fixture_id, kickoff_utc FROM built WHERE fixture_id NOT IN (SELECT fixture_id FROM matches) "
             "ORDER BY kickoff_utc, fixture_id") if _at(kickoff) <= now]
@@ -79,7 +79,7 @@ def build(path: Path = DEFAULT_PATH, *, load_cards: Callable[[List[date], dateti
             lineups = _lineups(lineups_path, fixture_id, start)
             facts = info.get(fixture_id) or {}
             with db:
-                db.execute("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (
+                db.execute("INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (
                     fixture_id, kickoff, facts.get("league"), facts.get("home_id"), facts.get("away_id"),
                     facts.get("referee"), lineups[0] if lineups else None, lineups[1] if lineups else None,
                     item.get("id") if item else None, evaluated if item else None,
@@ -87,8 +87,9 @@ def build(path: Path = DEFAULT_PATH, *, load_cards: Callable[[List[date], dateti
                     if item else None,
                     json.dumps(block.get("most_likely") or []) if item else None,
                     json.dumps(block.get("value") or []) if item else None,
-                    json.dumps(block.get("markets") or []) if item else None, stamp,
-                    json.dumps(item["shadow"]) if item and item.get("shadow") else None))
+                    json.dumps(block.get("markets") or []) if item else None, stamp))
+                if item and item.get("shadow"):
+                    db.execute("INSERT OR REPLACE INTO hidden_picks VALUES (?, ?, ?)", (fixture_id, item["id"], json.dumps(item["shadow"])))
             added["matches"] += 1
             added["with_read"] += item is not None
             added["with_lineups"] += lineups is not None

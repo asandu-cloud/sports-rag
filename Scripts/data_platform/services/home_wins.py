@@ -186,14 +186,13 @@ def last_full_week(now: datetime) -> date:
 
 
 def _hidden(read: Mapping[str, Any], card: Mapping[str, Any], priced_check) -> Optional[dict]:
-    """What the card showed and what the rule by price would have, under the same check; None without signals."""
+    """Today's picks and those of the rule by price, under the board's check; None for a read without signals."""
     from .. import recommendations
 
     try:
         results = (read.get("data") or {}).get("canonical_results") or []
         keep = priced_check(dict(card["fixture"])) if recommendations.priced(results) else None
-        new = recommendations.would_pick(results, keep)
-        return None if new is None else {"shown": (card.get("recommendations") or {}).get("most_likely") or [], "reasoned": new}
+        return recommendations.both_rules(results, keep)
     except Exception as exc:  # the record of what was shown never fails for the hidden one
         logger.warning("No hidden record for Match Read %s (%s)", read.get("id"), type(exc).__name__)
         return None

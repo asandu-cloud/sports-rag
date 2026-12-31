@@ -198,11 +198,13 @@ def test_the_picks_need_priced_like_this_when_the_read_says_so():
     assert block(results)["most_likely_gap"] == "unavailable"
 
 
-def test_no_pinnacle_says_so():
+def test_no_candidate_says_so():
     bare = [offer(1, {"Home": 1.80, "Draw": 3.60, "Away": 4.50}), offer(5, {"Over": 2.85, "Under": 1.42}, 3.5)]
     found = block(read(*bare))
-    assert found["most_likely"] == [] and found["most_likely_gap"] == "no_reference"
-    assert block(read(*bare, SPIX_MOST_LIKELY_PRICED="on"), keep=lambda o, e: True)["most_likely_gap"] == "no_reference"
+    assert found["most_likely"] == [] and found["most_likely_gap"] == "no_candidate"
+    assert block(read(*bare, SPIX_MOST_LIKELY_PRICED="on"), keep=lambda o, e: True)["most_likely_gap"] == "no_candidate"
+    long = offer(5, {"Over": 1.95, "Under": 1.93}, 2.5, {"Over": 1.97, "Under": 1.96})  # priced, and above 1.90
+    assert block(read(long))["most_likely_gap"] == "no_candidate"
     assert "most_likely_gap" not in block(read())  # nothing priced at all: today's message
 
 
@@ -225,17 +227,30 @@ def test_damaged_signals_count_as_none():
     assert [p["reason"]["kind"] for p in block(results)["most_likely"]] == ["price"] * len(block(results)["most_likely"])
 
 
+def test_damaged_parts_never_cost_the_card():
+    signals = told(home_finishing_15=3.0)
+    signals["signals"]["home"]["facts"] = {**signals["signals"]["home"]["facts"], "finishing": {}}
+    assert [p["reason"]["kind"] for p in block(read(RESULT, GOALS, UNDER, signals=signals))["most_likely"]].count("price") == 2
+    words = told()
+    words["signals"]["home"]["values"]["scoreless"] = "three"
+    assert block(read(RESULT, GOALS, UNDER, signals=words))["most_likely"]
+    results = read(RESULT, GOALS, UNDER, CARDS)
+    results[-1]["context"]["priced_rows"].append({"bookmaker": "Betano", "bet_id": 80, "selection": "Over", "line": 4.5, "price": None})
+    assert block(results)["most_likely"]
+
+
 # The hidden record ---------------------------------------------------------------------------------------------------
 
-def test_a_likeliest_read_can_say_what_the_new_rule_would_pick():
+@pytest.mark.parametrize("live", ["likeliest", "reasoned"])
+def test_a_read_gives_both_rules_whichever_is_live(live):
     signals = told(home_finishing_15=3.0)
-    today = read(RESULT, GOALS, UNDER, CORNERS, signals=signals, SPIX_BEST_BETS="likeliest", SPIX_MOST_LIKELY_PRICED="on")
-    new = read(RESULT, GOALS, UNDER, CORNERS, signals=signals, SPIX_MOST_LIKELY_PRICED="on")
     keep = lambda o, every: o["market"] != "corners"  # noqa: E731
-    bare = [{k: v for k, v in p.items() if k != "why"} for p in block(new, keep=keep)["most_likely"]]
-    assert rec.would_pick(today, keep) == bare and bare
-    assert rec.would_pick(today, "not_domestic") == [] == rec.would_pick(today, None)
+    made = lambda rule: read(RESULT, GOALS, UNDER, CORNERS, signals=signals, SPIX_BEST_BETS=rule, SPIX_MOST_LIKELY_PRICED="on")  # noqa: E731
+    shown = {name: [{k: v for k, v in p.items() if k != "why"} for p in block(made(rule), keep=keep)["most_likely"]]
+             for name, rule in (("likeliest-priced", "likeliest"), ("reasoned", "reasoned"))}
+    assert rec.both_rules(made(live), keep) == shown and all(shown.values()) and shown["reasoned"] != shown["likeliest-priced"]
+    assert rec.both_rules(made(live), "not_domestic") == {"likeliest-priced": [], "reasoned": []}
 
 
 def test_a_read_without_signals_is_left_out_of_the_hidden_record():
-    assert rec.would_pick(read(RESULT, GOALS, SPIX_BEST_BETS="likeliest"), None) is None
+    assert rec.both_rules(read(RESULT, GOALS, SPIX_BEST_BETS="likeliest"), None) is None

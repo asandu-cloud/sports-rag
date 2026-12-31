@@ -82,11 +82,15 @@ The data key stays `most_likely`. The words, and where the reason goes on the ca
 - **One chooser.** `recommendations.block` gets the third rule beside `likeliest` and `fairest`. A read uses the rule it recorded, so
   matches already read keep their picks. Explore's "Spix's pick" mark follows the list, as since D164.
 - **Picks can change before kickoff,** as today: reads start four days ahead and follow the odds.
+- **The card's figures stay the card's.** The chance and the odds shown are the ones Explore shows; the rule's own chance is not shown.
+  In the replay 42 of 2,690 picks (1.6%, all leagues) would show a chance just under 50%, and 4 odds just outside 1.30 to 1.90.
 - **When something is missing:** no signals file, or a match not in it: market chances and reason `price`. Referee unknown: cards at the
-  market chance. No Pinnacle on a match: no picks but total cards, and the card says why with a new gap, `no_reference`. Priced
+  market chance. No Pinnacle on a match: no picks but total cards. A list left
+  empty because no likely bet fits (no Pinnacle price, or odds outside the range) has the new gap `no_candidate`. Priced
   like this unreadable: as today, empty.
-- **Hidden record first.** From the first release each match keeps what the board showed and what this rule would have picked from the
-  same read, under the same Priced like this check (`match_before_kickoff`), and `shadow_picks` records both.
+- **Hidden record first.** From the first release each match keeps what today's rule and this one each pick from the read shown at
+  kickoff, under the same Priced like this check (`match_before_kickoff`, its own table `hidden_picks`), and `shadow_picks` records
+  both. That goes on after the switch, whichever rule is live.
 
 ## Checks before it can go live
 
@@ -99,7 +103,8 @@ The data key stays `most_likely`. The words, and where the reason goes on the ca
 ## Release and way back
 
 Two steps, each with the owner's OK: the code with the switch unchanged, then `SPIX_BEST_BETS=reasoned` in the server's `.env` (the owner)
-and a restart. The frontend's words go out before the switch. Way back: `SPIX_BEST_BETS=likeliest` and a restart; reads already made
+and a restart. The frontend's words, `no_candidate`'s too, must be
+out before the switch. `SPIX_PICK_NOTES` stays off: its notes call a pick "the likeliest option". Way back: `SPIX_BEST_BETS=likeliest` and a restart; reads already made
 keep their picks.
 
 **After eight weeks** the hidden record compares it with today's rule on the same matches. If it returns less than today's rule did, the
@@ -112,5 +117,5 @@ backend recommends switching back.
 3. Two picks on most matches, a third only when fairly priced: yes.
 4. Show the lowest odds worth taking on every pick: **no**.
 
-Calls made by the backend: the name `reasoned`, the signals file, the gap `no_reference`, the eight-week comparison.
+Calls made by the backend: the name `reasoned`, the signals file, the gap `no_candidate`, the eight-week comparison.
 Evidence: `Research/picks-signals-2026-12-31/` (`picks.py`, `priced.py`, `out.txt`, `priced.txt`).

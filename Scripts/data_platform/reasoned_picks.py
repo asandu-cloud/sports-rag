@@ -1,4 +1,5 @@
-"""Spix's picks chosen by price, with a reason (tracker D181, design ``docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md``).
+"""Spix's picks chosen by price, with a reason (tracker D181, design
+``docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md``).
 
 The rule behind ``SPIX_BEST_BETS=reasoned``: of a read's likely bets (half or better) at everyday odds, the ones the
 bookmakers keep least on, by the market's chance moved by the parlays' signals: teams the odds overrate or underrate
@@ -27,7 +28,7 @@ MIN_PRICE, MAX_PRICE, MIN_CHANCE = 1.30, 1.90, 0.50
 ALWAYS, MOST = 2, 3
 THIRD_VALUE = 0.98  # chance x typical odds the third needs
 MIN_BOOKS = 2  # beside Pinnacle
-NO_REFERENCE = "no_reference"  # why a priced read has no picks: Pinnacle prices none of its likely bets
+NO_CANDIDATE = "no_candidate"  # why a priced read has no picks: no likely bet at these odds that Pinnacle prices
 CARDS = first.CARDS
 CORE = {"moneyline": 1, "goals": 5, "btts": 8, "spreads": 4, "corners": 45}
 BETS = frozenset({*CORE.values(), *new_markets.BY_BET})
@@ -50,6 +51,8 @@ def _quotes(canonical_results: List[Mapping[str, Any]]) -> List[first.Quote]:
                     found.append(first.Quote(0, book, bet_id, names[side], None if line is None else float(line), price))
     for row in new_markets.rows_from_result(canonical_results):
         line = row.get("line")
+        if isinstance(row.get("price"), bool) or not isinstance(row.get("price"), (int, float)):
+            continue
         found.append(first.Quote(0, str(row.get("bookmaker") or ""), row.get("bet_id"), row.get("selection"),
                                  None if line is None else float(line), float(row["price"])))
     return found
@@ -89,8 +92,9 @@ def signals_of(canonical_results: Iterable[Mapping[str, Any]]) -> Optional[Dict[
 
 def _cards(quotes: List[first.Quote], market: Mapping[tuple, Mapping[str, Any]], told: Optional[Mapping[str, Any]]
            ) -> Tuple[Dict[tuple, Tuple[float, float]], Dict[str, Any]]:
-    """Total cards' chances and typical odds: with a clearly strict referee the other bookmakers' average, moved as the parlays move it, and
-    then an Over's reason; otherwise the market's chance, or that average where Pinnacle has no price."""
+    """Total cards' chances and typical odds. With a clearly strict referee the chance is the other bookmakers' average,
+    moved as the parlays move it, and an Over has its reason; otherwise the market's chance, or that average where
+    Pinnacle has no price."""
     lines: Dict[float, List[Tuple[float, float, float]]] = defaultdict(list)
     for (book, _, line), prices in first._offers(quotes, (CARDS,)).items():
         if book != first.PINNACLE and set(prices) == {"Over", "Under"}:
@@ -116,21 +120,22 @@ def _cards(quotes: List[first.Quote], market: Mapping[tuple, Mapping[str, Any]],
                      "matches": told.get("referee_matches"), "also": None}
 
 
-def candidates(canonical_results: Iterable[Mapping[str, Any]], by_market: Mapping[str, List[dict]]) -> List[dict]:
+def candidates(canonical_results: Iterable[Mapping[str, Any]], by_market: Mapping[str, List[dict]], *,
+               signals: bool = True) -> List[dict]:
     """The read's bets the rule may pick, best first: ``{option, chance_moved, value, reason()}``, the value at the typical
     odds of the bookmakers but Pinnacle (the option's own typical price counts Pinnacle). ``by_market`` is
     ``recommendations.options`` of the same read."""
     canonical_results = list(canonical_results or [])
     quotes = _quotes(canonical_results)
-    told = signals_of(canonical_results)
+    told = signals_of(canonical_results) if signals else None
     market = first.market_chances(quotes, BETS, least=MIN_BOOKS)
     scorelines = first.Scorelines.of(market) if told else None
-    signals = told and told["signals"]
-    moves = second.moves(signals) if scorelines else None
+    teams = told and told["signals"]
+    moves = second.moves(teams) if scorelines else None
     cards, strict = _cards(quotes, market, told)
 
     def reason_of(key: tuple, chance: float) -> Dict[str, Any]:
-        return second._reason(signals, lambda moves: scorelines.goals(key[0], moves), chance,
+        return second._reason(teams, lambda moves: scorelines.goals(key[0], moves), chance,
                               lambda moves: scorelines.chance(key, moves))
 
     found = []
@@ -156,7 +161,16 @@ def picks(canonical_results: Iterable[Mapping[str, Any]], by_market: Mapping[str
           keep: Optional[Callable[[dict], bool]] = None) -> Tuple[List[dict], bool]:
     """The read's picks, each its option with a ``reason``, best first, and whether there was any candidate. One bet a
     family, all able to win together, never the same bet twice; ``keep`` (D162) is asked only about a bet that fits."""
-    pool, kept = candidates(canonical_results, by_market), []
+    canonical_results = list(canonical_results or [])
+    try:
+        return _picks(candidates(canonical_results, by_market), keep)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:  # damaged signals never cost the card its picks
+        logger.warning("Spix's picks go by price alone for one read (%s)", type(exc).__name__)
+        return _picks(candidates(canonical_results, by_market, signals=False), keep)
+
+
+def _picks(pool: List[dict], keep: Optional[Callable[[dict], bool]]) -> Tuple[List[dict], bool]:
+    kept: List[dict] = []
     for one in pool:
         option, others = one["option"], [k["option"] for k in kept]
         if len(kept) == MOST or (len(kept) >= ALWAYS and one["value"] < THIRD_VALUE):

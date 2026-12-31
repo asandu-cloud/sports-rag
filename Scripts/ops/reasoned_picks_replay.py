@@ -2,7 +2,7 @@
 
 This season's stored morning odds and team statistics (``Research/mixed-parlays-2026-12-29/``) become reads as the worker
 stores them, ``reasoned_picks`` picks from each, and the picks are compared with the test's own (``two always, third from
--2%`` in ``Research/picks-signals-2026-12-31/picks.json``, without the Priced like this check) and counted by reason. Every
+-2%`` in ``Research/picks-signals-2026-12-31/picks_card.json``: the card's bets, without the Priced like this check) and counted by reason. Every
 reason is checked against its bet. Reads those files only.
 
     python -m Scripts.ops.reasoned_picks_replay
@@ -21,7 +21,7 @@ from Scripts.data_platform.services import mixed_parlays_v2
 from Scripts.data_platform.services.pick_signals_store import KEPT
 from Scripts.ops.mixed_parlays_replay import FOLDER, compare, load
 
-EXPECTED = FOLDER.parent / "picks-signals-2026-12-31" / "picks.json"
+EXPECTED = FOLDER.parent / "picks-signals-2026-12-31" / "picks_card.json"
 RULE = "two always, third from -2%"
 TEAMS = {"Home": "Home FC", "Away": "Away FC"}
 

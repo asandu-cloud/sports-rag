@@ -6,8 +6,9 @@ every read already kept, and no published pick moves. Today's rules: ``likeliest
 five markets, with double chance on a wide read), ``fairest`` (D129, built behind ``SPIX_BEST_BETS``, today's five
 markets only) and ``fairest-wide`` (D158: every market the read stored, one bet a family, checked on both halves).
 
-Two more need the read itself, so ``match_before_kickoff`` keeps their picks (D181, reads with signals only): ``shown``,
-what the board showed, and ``reasoned``, the rule by price, both with the board's Priced like this check.
+Two more need the read itself, so ``match_before_kickoff`` keeps their picks (D181, reads with signals):
+``likeliest-priced``, the rule the board had until then, and ``reasoned``, the rule by price, both with the board's Priced
+like this check and whichever of them is live.
 """
 from __future__ import annotations
 
@@ -49,7 +50,7 @@ RULES: Dict[str, Callable[[Sequence[Mapping[str, Any]]], List[dict]]] = {"likeli
                                                                          "fairest-wide": _fairest_wide}
 
 
-STORED = ("shown", "reasoned")
+STORED = ("likeliest-priced", "reasoned")
 
 
 def record(path: Path = DEFAULT_PATH, *, matches_path: Path = PRICE_TABLE,
@@ -66,11 +67,12 @@ def record(path: Path = DEFAULT_PATH, *, matches_path: Path = PRICE_TABLE,
         seen: Dict[int, set] = {}
         for read_id, rule in out.execute("SELECT read_id, rule FROM recorded"):
             seen.setdefault(read_id, set()).add(rule)
-        kept = "shadow_json" if "shadow_json" in {row[1] for row in source.execute("PRAGMA table_info(matches)")} else "NULL"
-        reads = source.execute(f"SELECT fixture_id, last_read_id, markets_json, {kept} FROM matches "
+        hidden = dict(source.execute("SELECT read_id, picks_json FROM hidden_picks")) if source.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'hidden_picks'").fetchone() else {}
+        reads = source.execute("SELECT fixture_id, last_read_id, markets_json FROM matches "
                                "WHERE last_read_id IS NOT NULL AND markets_json IS NOT NULL ORDER BY fixture_id")
-        for fixture_id, read_id, markets_json, shadow_json in reads:
-            stored = json.loads(shadow_json) if shadow_json else {}
+        for fixture_id, read_id, markets_json in reads:
+            stored = json.loads(hidden.get(read_id, "{}"))
             new = [name for name in (*rules, *(name for name in STORED if name in stored)) if name not in seen.get(read_id, set())]
             if not new:
                 continue

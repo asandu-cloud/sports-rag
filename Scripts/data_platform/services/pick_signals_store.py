@@ -35,7 +35,7 @@ def build(path: Optional[Path] = None, *, now: Optional[datetime] = None, sessio
     now, path = now or datetime.now(timezone.utc), Path(path or default_path())
     try:
         with (gate or read_gate)(), (session_factory or session_scope)() as session:
-            past, fixtures = day_inputs(session, now=now, days=DAYS)
+            past, fixtures = day_inputs(session, now=now, days=DAYS, lead=timedelta(0))  # to kickoff: the last read counts
     except (RefreshBusy, sqlite3.OperationalError):
         return {"status": "busy", "matches": 0}
     found, stamp = form(past, fixtures), now.isoformat()
@@ -52,7 +52,8 @@ def build(path: Optional[Path] = None, *, now: Optional[datetime] = None, sessio
 
 
 def read(event_id: Any, path: Optional[Path] = None, *, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
-    """One match's signals by its API-Football id, or None: unknown, too old, or a file that cannot be read."""
+    """One match's signals by its API-Football id, or None: unknown, too old, or a file that cannot be read. Without the
+    time they were built: they are part of the read's identity, and an hourly rebuild alone must not make a new read."""
     path = Path(path or default_path())
     if not str(event_id or "").isdigit() or not path.exists():
         return None
@@ -61,6 +62,6 @@ def read(event_id: Any, path: Optional[Path] = None, *, now: Optional[datetime] 
             row = db.execute("SELECT built_at, signals_json FROM signals WHERE fixture_id = ?", (int(event_id),)).fetchone()
         if row is None or (now or datetime.now(timezone.utc)) - datetime.fromisoformat(row[0]) > OLDEST:
             return None
-        return {**json.loads(row[1]), "built_at": row[0]}
+        return json.loads(row[1])
     except (sqlite3.Error, ValueError):
         return None

@@ -135,24 +135,24 @@ def test_fairest_stays_on_five_markets():
     assert shadow_picks.RULES["likeliest"](MARKETS) == rec.most_likely(rec.suggestion(m["options"]) for m in MARKETS)
 
 
-def test_the_shown_picks_and_the_new_rules_are_recorded_from_the_read(tmp_path):
-    """D181: what the board showed and what the rule by price would have, both kept with the match before kickoff."""
+def test_the_two_rules_under_the_boards_check_are_recorded_from_the_read(tmp_path):
+    """D181: today's rule and the rule by price, from the same read; both go on after the switch."""
     from data_platform.services import shadow_picks
 
     out, source = tmp_path / "shadow.sqlite3", matches_file(tmp_path, reads=((7, 9209), (9, 9300)))
-    shown, new = [option("goals", "over", 1.5, 0.76, 1.30)], [option("btts", "yes", None, 0.56, 1.70), option("goals", "over", 2.5, 0.53, 1.84)]
+    today, new = [option("goals", "over", 1.5, 0.76, 1.30)], [option("btts", "yes", None, 0.56, 1.70), option("goals", "over", 2.5, 0.53, 1.84)]
     with sqlite3.connect(source) as db:
-        db.execute("UPDATE matches SET shadow_json = ? WHERE fixture_id = 9", (json.dumps({"shown": shown, "reasoned": new}),))
+        db.execute("INSERT INTO hidden_picks VALUES (9, 9300, ?)", (json.dumps({"likeliest-priced": today, "reasoned": new}),))
     assert shadow_picks.record(out, matches_path=source)["picks"] == 9 + 9 + 3
-    found = [r for r in shadow(out) if r[2] in ("shown", "reasoned")]
-    assert [(r[1], r[2], r[4]) for r in found] == [(9300, "reasoned", "btts"), (9300, "reasoned", "goals"), (9300, "shown", "goals")]
+    found = [r for r in shadow(out) if r[2] in ("likeliest-priced", "reasoned")]
+    assert [(r[1], r[2], r[4]) for r in found] == [(9300, "likeliest-priced", "goals"), (9300, "reasoned", "btts"), (9300, "reasoned", "goals")]
     assert shadow_picks.record(out, matches_path=source) == {"reads": 0, "picks": 0}
 
 
-def test_a_table_from_before_the_column_still_records(tmp_path):
+def test_a_file_from_before_the_hidden_record_still_records(tmp_path):
     from data_platform.services import shadow_picks
 
     source = matches_file(tmp_path)
     with sqlite3.connect(source) as db:
-        db.execute("ALTER TABLE matches DROP COLUMN shadow_json")
+        db.execute("DROP TABLE hidden_picks")
     assert shadow_picks.record(tmp_path / "shadow.sqlite3", matches_path=source)["picks"] == 9

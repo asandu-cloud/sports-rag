@@ -15,7 +15,7 @@
 | 2 | `reasoned_picks.py` (pure): quotes from a read, candidates, order, reasons; `recommendations.block` takes the rule | Done | 17 tests; the card takes under 1 ms more |
 | 3 | `pick_signals_store.py`: the next five days' signals, written after each schedule sync; the read keeps its match's | Done | 12 tests; about a second each hour on the server |
 | 4 | Hidden record: `match_before_kickoff` keeps the rule's picks, `shadow_picks` records them | Done | 6 tests |
-| 5 | Replay with the production rule, load and coverage on the server's reads, review, tracker | In progress | |
+| 5 | Replay with the production rule, load and coverage on the server's reads, review, tracker | Done | 2,083 of 2,093 picks the same; review fixed; suite 4,291 passed, golden unchanged |
 
 ## Review focus
 

@@ -1,15 +1,13 @@
 """The signals behind Spix's picks (D181): the coming matches', written after each schedule sync, kept with each read."""
 import json
-import sqlite3
 from contextlib import nullcontext
 from datetime import timedelta
 
 import pytest
 
-from data_platform import new_markets
 from data_platform import reasoned_picks as rp
 from data_platform.services import mixed_parlays_store, pick_signals_store as store
-from Scripts.tests.data_platform.test_mixed_parlays_store import NINE, played  # noqa: F401
+from Scripts.tests.data_platform.test_mixed_parlays_store import KICKOFF, NINE, played  # noqa: F401
 
 
 @pytest.fixture
@@ -23,7 +21,7 @@ def built(played, tmp_path):  # noqa: F811
 def test_the_coming_five_days_are_written(built):
     assert built() == {"status": "built", "matches": 3}  # 501 and 502 today, 503 tomorrow Bucharest time
     kept = store.read("501", built.path, now=NINE)
-    assert kept["signals"]["home"]["facts"]["days"] == 7 and kept["referee"] and kept["built_at"] == NINE.isoformat()
+    assert kept["signals"]["home"]["facts"]["days"] == 7 and kept["referee"]
     assert store.read("400", built.path, now=NINE) is None  # finished
 
 
@@ -45,6 +43,21 @@ def test_a_new_build_replaces_the_old(built):
     built()
     assert built(NINE + timedelta(days=1))["matches"] == 0  # all three have kicked off
     assert store.read("501", built.path, now=NINE + timedelta(days=1)) is None
+
+
+def test_a_rebuild_with_nothing_new_leaves_the_read_as_it_was(built):
+    """The signals are part of a read's identity: a build time in them would make every match a new read each hour."""
+    built()
+    before = store.read("501", built.path, now=NINE)
+    built(NINE + timedelta(hours=1))
+    assert store.read("501", built.path, now=NINE + timedelta(hours=1)) == before
+
+
+def test_a_match_keeps_its_signals_until_kickoff(built):
+    """The read made in the last half hour is the one the reel and the hidden record grade."""
+    late = KICKOFF - timedelta(minutes=5)
+    built(late)
+    assert store.read("501", built.path, now=late) is not None
 
 
 def test_old_signals_are_not_used(built):
@@ -74,21 +87,6 @@ def test_a_busy_database_keeps_the_last_file(built):
     built()
     assert built(gate=busy) == {"status": "busy", "matches": 0}
     assert store.read("501", built.path, now=NINE) is not None
-
-
-def test_the_read_keeps_its_matchs_signals(monkeypatch):
-    from core import market_service
-
-    rows = [{"bookmaker": "Pinnacle", "bet_id": 12, "selection": "Home/Draw", "line": None, "price": 1.30}]
-    event = {"id": "501", "home_team": "A", "away_team": "B", "commence_time": "2026-12-26T15:00:00Z", "extra_markets": rows}
-    monkeypatch.setenv(new_markets.SWITCH, "on")
-    asked = []
-    monkeypatch.setattr(store, "read", lambda event_id: asked.append(event_id) or {"strictness": 0.3})
-    assert market_service._priced_markets_result(event, "EPL").context["pick_signals"] == {"strictness": 0.3} and asked == ["501"]
-    monkeypatch.setattr(store, "read", lambda event_id: None)
-    assert "pick_signals" not in market_service._priced_markets_result(event, "EPL").context
-    monkeypatch.setattr(store, "read", lambda event_id: (_ for _ in ()).throw(sqlite3.OperationalError("x")))
-    assert "pick_signals" not in market_service._priced_markets_result(event, "EPL").context
 
 
 def test_the_schedule_job_survives_a_signals_failure(monkeypatch, settings):

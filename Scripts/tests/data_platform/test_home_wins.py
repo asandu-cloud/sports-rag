@@ -207,7 +207,7 @@ def test_shown_at_kickoff_gives_the_full_card_the_board_showed_at_kickoff(
 
 
 def test_the_hidden_record_is_added_only_when_asked_and_never_costs_a_card(settings, engine, session_factory, monkeypatch):
-    """D181: beside what the board showed, what the rule by price would have; None for a read without signals."""
+    """D181: today's rule and the rule by price from the same read; None for a read without signals."""
     from contextlib import nullcontext
 
     from data_platform import recommendations
@@ -223,9 +223,9 @@ def test_the_hidden_record_is_added_only_when_asked_and_never_costs_a_card(setti
                                                   gate=nullcontext, **kw)[0]
     plain = ask()
     assert "shadow" not in plain and ask(shadow=True) == {**plain, "shadow": None}
-    monkeypatch.setattr(recommendations, "would_pick", lambda results, keep: [{"market": "goals"}])
-    assert ask(shadow=True)["shadow"] == {"shown": plain["recommendations"]["most_likely"], "reasoned": [{"market": "goals"}]}
-    monkeypatch.setattr(recommendations, "would_pick", lambda results, keep: 1 / 0)
+    monkeypatch.setattr(recommendations, "both_rules", lambda results, keep: {"reasoned": []})
+    assert ask(shadow=True)["shadow"] == {"reasoned": []}
+    monkeypatch.setattr(recommendations, "both_rules", lambda results, keep: 1 / 0)
     assert ask(shadow=True) == {**plain, "shadow": None}
 
 

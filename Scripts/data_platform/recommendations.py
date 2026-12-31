@@ -396,16 +396,19 @@ def _check(canonical_results, by_market: Mapping[str, List[dict]], keep) -> tupl
     return (lambda option: False), keep if keep in GAPS else "unavailable"
 
 
-def would_pick(canonical_results: Iterable[Mapping[str, Any]], keep) -> Optional[List[dict]]:
-    """What ``reasoned`` would pick from a read made under any rule (D181's hidden record), with the block's check; None
-    for a read that kept no signals."""
+def both_rules(canonical_results: Iterable[Mapping[str, Any]], keep) -> Optional[Dict[str, List[dict]]]:
+    """What ``likeliest`` and ``reasoned`` each pick from a read, whichever rule it was made with, under the block's check
+    (D181's hidden record); None for a read that kept no signals."""
     from . import reasoned_picks
 
     canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
     if reasoned_picks.signals_of(canonical_results) is None:
         return None
-    by_market = options(canonical_results)
-    return reasoned_picks.picks(canonical_results, by_market, keep=_check(canonical_results, by_market, keep)[0])[0]
+    by_market, is_wide = options(canonical_results), wide(canonical_results)
+    check, _ = _check(canonical_results, by_market, keep)
+    pool = [suggestion(found) for market, found in by_market.items() if is_wide or market in MARKETS]
+    return {"likeliest-priced": most_likely(pool, wide=is_wide, keep=check),
+            reasoned_picks.NAME: reasoned_picks.picks(canonical_results, by_market, keep=check)[0]}
 
 
 def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterable[Mapping[str, Any]],
@@ -419,7 +422,8 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
     ``most_likely_gap``; with no bet clearing the floors there is no key. Any other read ignores ``keep``.
 
     A read that recorded ``SPIX_BEST_BETS=reasoned`` (D181) takes ``reasoned_picks``: each pick then has its ``reason`` in
-    ``why``'s place, and likely bets none of which Pinnacle prices leave an empty list with the gap ``no_reference``."""
+    ``why``'s place, and likely bets none of which the rule can take (no price from
+    Pinnacle, or odds outside its range) leave an empty list with the gap ``no_candidate``."""
     canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
     results, by_market = fp._results(canonical_results), options(canonical_results)
     is_wide = wide(canonical_results)
@@ -429,7 +433,7 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
         from .new_markets import WIDE_ORDER
         names.sort(key=WIDE_ORDER.index)
     check, gap = _check(canonical_results, by_market, keep)
-    chosen, no_reference = rule(canonical_results), False
+    chosen, no_candidate = rule(canonical_results), False
     if chosen == "reasoned":
         from . import reasoned_picks
 
@@ -438,7 +442,7 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
                                                      and (o["side"], o["line"]) == (p["side"], p["line"])),
                                                     None) or suggestion(by_market.get(m, [])),
                     "options": by_market.get(m, [])} for m in names]
-        no_reference = not candidates and any(m["suggestion"] for m in markets)
+        no_candidate = not candidates and any(m["suggestion"] for m in markets)
     elif chosen == "fairest":
         picks = best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide, keep=check)
         candidates = bool(best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide)) if check else False
@@ -463,6 +467,6 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
            "score_grid": _score_grid(results)}
     if check is not None and not likely and candidates:
         out["most_likely_gap"] = gap
-    elif no_reference:
-        out["most_likely_gap"] = gap if gap in GAPS and gap != "no_priced_rows" else reasoned_picks.NO_REFERENCE
+    elif no_candidate:
+        out["most_likely_gap"] = gap if gap in GAPS and gap != "no_priced_rows" else reasoned_picks.NO_CANDIDATE
     return {**out, "options_list": WIDE_LIST} if is_wide else out
