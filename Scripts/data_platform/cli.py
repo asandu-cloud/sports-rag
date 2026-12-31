@@ -301,6 +301,15 @@ def _mixed_parlays_after_sync() -> None:
         logger.warning("mixed parlays not run (%s); the next hour tries again", type(exc).__name__)
 
 
+def _pick_signals_after_sync() -> None:
+    """The coming matches' signals for Spix's picks (D181), after the parlays. Never changes the sync's answer."""
+    try:
+        from .services import pick_signals_store
+        logger.info("pick signals: %s", pick_signals_store.build())
+    except Exception as exc:
+        logger.warning("pick signals not written (%s); the next hour tries again", type(exc).__name__)
+
+
 def cmd_shadow_picks(args) -> int:
     from .services import shadow_picks
 
@@ -1425,6 +1434,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 refresh_retry.record_run(seconds / 60, ok=ok)  # a late run's hold reads the likely run time (D109)
             if args.command == "sync-schedule":
                 _mixed_parlays_after_sync()
+                _pick_signals_after_sync()
     if args.command in {"match-reads", "publish-match-reads"} and not getattr(args, "dry_run", False):
         from .services.refresh_coordination import data_access, RefreshBusy
         try:

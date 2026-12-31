@@ -36,5 +36,7 @@ os.environ["SPIX_LINEUPS_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-lineu
 # The SpixTracker bot (D143 phase 3) never writes Index/telegram_bot.db from a test, and never has a token.
 os.environ["SPIX_TELEGRAM_BOT_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-telegram-bot-"), "telegram_bot.db")
 os.environ["SPIX_OPS_ALERT_DIR"] = tempfile.mkdtemp(prefix="spix-ops-alerts-")
+# The signals behind Spix's picks (D181) are never read from or written to Index/pick_signals.sqlite3 by a test.
+os.environ["SPIX_PICK_SIGNALS_DB"] = os.path.join(tempfile.mkdtemp(prefix="spix-pick-signals-"), "pick_signals.sqlite3")
 # One runner (D115): the Mac's real Index/runner-host names the server after the switch; tests never read it.
 os.environ["SPIX_RUNNER_HOST_FILE"] = os.path.join(tempfile.mkdtemp(prefix="spix-runner-"), "runner-host")

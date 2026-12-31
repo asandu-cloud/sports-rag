@@ -83,9 +83,9 @@ def quotes_before(archive: Path, fixture_ids: Iterable[int], moment: datetime, *
     return quotes, {fixture_id: when.isoformat() for fixture_id, (when, _) in latest.items()}
 
 
-def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.Fixture]]:
+def day_inputs(session, *, now: datetime, days: int = 1) -> Tuple[List[rules.Past], List[rules.Fixture]]:
     """Every finished match with its team statistics, oldest first, and today's matches (Romanian time) that leave
-    ``LEAD`` before kickoff. The caller holds the gate."""
+    ``LEAD`` before kickoff, with ``days`` those of that many days from today. The caller holds the gate."""
     from sqlalchemy import and_, case, or_, select
     from sqlalchemy.orm import aliased
 
@@ -111,7 +111,7 @@ def day_inputs(session, *, now: datetime) -> Tuple[List[rules.Past], List[rules.
                Fixture.away_team_id, Fixture.referee, league_season)
         .join(Season, Season.id == Fixture.season_id).join(Competition, Competition.id == Fixture.competition_id)
         .where(Fixture.status.in_(("NS", "TBD")), Fixture.kickoff_utc >= _utc(now) + LEAD,
-               Fixture.kickoff_utc < _utc(start + timedelta(days=1)))
+               Fixture.kickoff_utc < _utc(start + timedelta(days=days)))
         .order_by(Fixture.kickoff_utc, Fixture.api_football_id)).all()
     keys = rules.referee_keys(row.referee for row in (*played, *today))
     names = {raw: ref["name"] for raw, ref in refs_for(ResearchRepository(), session,
