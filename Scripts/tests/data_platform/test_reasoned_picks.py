@@ -200,3 +200,19 @@ def test_todays_rule_gives_no_reason_and_does_not_move():
 def test_damaged_signals_count_as_none():
     results = read(RESULT, GOALS, UNDER, signals={"signals": {"home": {}}, "strictness": "x"})
     assert [p["reason"]["kind"] for p in block(results)["most_likely"]] == ["price"] * len(block(results)["most_likely"])
+
+
+# The hidden record ---------------------------------------------------------------------------------------------------
+
+def test_a_likeliest_read_can_say_what_the_new_rule_would_pick():
+    signals = told(home_finishing_15=3.0)
+    today = read(RESULT, GOALS, UNDER, CORNERS, signals=signals, SPIX_BEST_BETS="likeliest", SPIX_MOST_LIKELY_PRICED="on")
+    new = read(RESULT, GOALS, UNDER, CORNERS, signals=signals, SPIX_MOST_LIKELY_PRICED="on")
+    keep = lambda o, every: o["market"] != "corners"  # noqa: E731
+    bare = [{k: v for k, v in p.items() if k != "why"} for p in block(new, keep=keep)["most_likely"]]
+    assert rec.would_pick(today, keep) == bare and bare
+    assert rec.would_pick(today, "not_domestic") == [] == rec.would_pick(today, None)
+
+
+def test_a_read_without_signals_is_left_out_of_the_hidden_record():
+    assert rec.would_pick(read(RESULT, GOALS, SPIX_BEST_BETS="likeliest"), None) is None

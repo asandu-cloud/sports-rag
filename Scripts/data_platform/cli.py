@@ -255,7 +255,7 @@ def cmd_match_before_kickoff(args) -> int:
     try:
         counts = match_before_kickoff.build(
             args.out or price_table.DEFAULT_PATH,
-            load_cards=lambda days, now: home_wins.shown_at_kickoff(days, now=now, gate=read_gate),
+            load_cards=lambda days, now: home_wins.shown_at_kickoff(days, now=now, gate=read_gate, shadow=True),
             load_fixtures=lambda ids: match_before_kickoff.stored_fixtures(ids, gate=read_gate))
     except Exception as exc:  # best effort: the next run adds what this one could not
         print(f"[match-before-kickoff] Not updated ({type(exc).__name__}); the next run tries again.")

@@ -386,6 +386,28 @@ def _score_grid(results: Mapping[str, Mapping[str, Any]]) -> Optional[dict]:
     return None
 
 
+def _check(canonical_results, by_market: Mapping[str, List[dict]], keep) -> tuple:
+    """Most likely's Priced like this check on a read that recorded it, and why an empty list would be empty (D162)."""
+    if not priced(canonical_results):
+        return None, None
+    every = [o for options in by_market.values() for o in options]
+    if callable(keep):
+        return (lambda option: bool(keep(option, every))), "no_priced_rows"
+    return (lambda option: False), keep if keep in GAPS else "unavailable"
+
+
+def would_pick(canonical_results: Iterable[Mapping[str, Any]], keep) -> Optional[List[dict]]:
+    """What ``reasoned`` would pick from a read made under any rule (D181's hidden record), with the block's check; None
+    for a read that kept no signals."""
+    from . import reasoned_picks
+
+    canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
+    if reasoned_picks.signals_of(canonical_results) is None:
+        return None
+    by_market = options(canonical_results)
+    return reasoned_picks.picks(canonical_results, by_market, keep=_check(canonical_results, by_market, keep)[0])[0]
+
+
 def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterable[Mapping[str, Any]],
           metrics: Mapping[str, Any], prices_as_of,
           keep: Union[None, str, Callable[[dict, List[dict]], bool]] = None) -> dict:
@@ -406,13 +428,7 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
         names = list(dict.fromkeys([*names, *MARKETS]))
         from .new_markets import WIDE_ORDER
         names.sort(key=WIDE_ORDER.index)
-    check, gap = None, None
-    if priced(canonical_results):
-        every = [o for m in names for o in by_market.get(m, [])]
-        if callable(keep):
-            check, gap = (lambda option: bool(keep(option, every))), "no_priced_rows"
-        else:
-            check, gap = (lambda option: False), keep if keep in GAPS else "unavailable"
+    check, gap = _check(canonical_results, by_market, keep)
     chosen, no_reference = rule(canonical_results), False
     if chosen == "reasoned":
         from . import reasoned_picks

@@ -206,6 +206,29 @@ def test_shown_at_kickoff_gives_the_full_card_the_board_showed_at_kickoff(
     assert {(o["side"], o["line"]) for o in goals["options"] if o["typical_price"]} == {("over", 2.5), ("under", 2.5)}
 
 
+def test_the_hidden_record_is_added_only_when_asked_and_never_costs_a_card(settings, engine, session_factory, monkeypatch):
+    """D181: beside what the board showed, what the rule by price would have; None for a read without signals."""
+    from contextlib import nullcontext
+
+    from data_platform import recommendations
+    from web_app.routers import match_reads as board
+    from Scripts.tests.data_platform.test_before_kickoff_api import started_read
+    from Scripts.tests.data_platform.test_match_read_api import _service
+
+    service = _service(session_factory)
+    started_read(service, "fixture-shown")
+    monkeypatch.setattr(board, "_get_match_read_service", lambda: service)
+    monkeypatch.setenv("SPIX_RECOMMENDATIONS", "on")
+    ask = lambda **kw: home_wins.shown_at_kickoff([date(2026, 9, 6)], now=datetime(2026, 9, 6, 12, 30, tzinfo=timezone.utc),  # noqa: E731
+                                                  gate=nullcontext, **kw)[0]
+    plain = ask()
+    assert "shadow" not in plain and ask(shadow=True) == {**plain, "shadow": None}
+    monkeypatch.setattr(recommendations, "would_pick", lambda results, keep: [{"market": "goals"}])
+    assert ask(shadow=True)["shadow"] == {"shown": plain["recommendations"]["most_likely"], "reasoned": [{"market": "goals"}]}
+    monkeypatch.setattr(recommendations, "would_pick", lambda results, keep: 1 / 0)
+    assert ask(shadow=True) == {**plain, "shadow": None}
+
+
 def test_stored_facts_reads_each_matchs_status_score_and_both_teams_corners(session_factory):
     from contextlib import nullcontext
 
