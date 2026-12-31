@@ -94,6 +94,11 @@ in the tracker before touching an older piece of work.
     newest. It goes out only together with the frontend's reason wording (D180, owner approved the words 30 Dec,
     merged with parlays.js/.css at `parlays-20261230d`), with the owner's OK; a day already
     recorded keeps its version. Way back: the release before it (days recorded in between then show version 1).
+  - D182 parlays version 3 (owner said yes in the backend's session 30 Dec): version 2 plus a lowest referee
+    strictness of 0.25 for card bets. **Merged, not released.** Way back: once a day is recorded as version 3, do NOT
+    roll back to 76ef846 (its page fails while a version 3 parlay is open); take `mixed_parlays_v3` out of `RULES` in a
+    small release instead (tracker D182).
+  - D181 Spix's picks chosen by price: draft design merged as docs only, **not approved** by the owner.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
 - **Owner's open calls.** Delete `Index/platform.db.pre-compress` (16.9 GB, kept since the 15 Dec compression)? OddsPapi:
