@@ -23,8 +23,8 @@ saw first left out the owner's own rule that a pick must be able to show Priced 
 - **Better by 1.4 points, and that could be luck** [-3.2, +5.7]. What is sure is smaller: the prices give up 3.6% instead of 4.3%.
 - **It is not a profit**, and nothing on the site may suggest one.
 - **The gain for members is the reason and the price**, not the return: about 6 in 10 picks have a signal behind them.
-- **The "Spix's strongest" mark is dropped.** The fairly priced picks returned -2.8% [-8.8, +2.9] here, no better than the rest that
-  can be told from luck. A mark would promise what the numbers do not show.
+- **The "Spix's strongest" mark is dropped.** The fairly priced picks returned -2.8% [-8.8, +2.9] here and the rest -3.9%, too close to
+  call. A mark would promise what the numbers do not show.
 - At least one pick wins in 84% of matches against 97% today, because there are two and not three. All of them win in 44% against 32%.
 
 ## Goals

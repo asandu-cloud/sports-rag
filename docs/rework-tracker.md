@@ -6760,6 +6760,18 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
     Within luck: the money does not separate the cut-offs. 0.25 rests on the seven seasons of cards.
   - Waits for the owner. Nothing changed. Script and output: `Research/card-referee-cutoff-2026-12-30/`.
 
+### D182: Parlays, version 3: a card bet needs a clearly strict referee (31 Dec; owner: "yes to both"; backend)
+
+- Version 2 with one change: strictness above 0.25 (about 0.35 cards a match above the league). The evidence is under D179's finding of
+  30 Dec: under 0.10 nothing, 0.10 to 0.25 +0.13 cards, from 0.25 +0.33 and more, over 23,139 matches.
+- `services/mixed_parlays_v3.py`; everything else is version 2's own functions. Versions 2 and 1 are still recorded beside it and
+  shown nowhere. Starts with the first morning run after a release; days already recorded stay. No schema, `.env` or wording change.
+- The production code gives the test's own numbers on 9 Oct–28 Dec: 171 card bets (version 2: 379), 116 doubles (125), 79 trebles (83).
+- 8 tests; suite 4,247 passed, 5 skipped. Version 1's replay 172 of 172. Golden unchanged. Not released: waits for the owner's OK.
+- **Way back: not the release before it once a day is recorded.** That release shows a day's newest version and has no minimum for
+  `parlays.v3`, so the page would fail while such a parlay is still open (`MINIMUM` in `mixed_parlays_view.py`). Take `mixed_parlays_v3` out of `RULES` in a
+  small release instead; days recorded keep version 3. Before the first morning run, the release before it is safe.
+
 ### D181: Spix's picks chosen by price, with a reason (31 Dec; owner: "run it", then "write the design"; backend)
 
 Design `docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md`, a draft for the owner. Nothing is built.
