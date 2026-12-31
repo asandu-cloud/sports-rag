@@ -6,7 +6,9 @@ For every match in the price table that has kicked off, table ``matches`` in the
   before kickoff (none for matches before the archive started, 16 Dec);
 - the read the board showed at kickoff (``home_wins.shown_at_kickoff``, D70): its id, when it was evaluated, its
   figures (metrics and fair prices), Most likely, Value and every market's options with their chances. A read
-  evaluated after kickoff is never kept.
+  evaluated after kickoff is never kept;
+- in ``hidden_picks``, today's picks and those of the rule by price from that read (D181), when it kept signals. A table of
+  its own, so a release from before it can still write ``matches``.
 
 A match is written once, the first time a build sees it after kickoff. Leagues without public reads get a row with
 no read. Its own table, never ``platform.db``.
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS matches (fixture_id INTEGER PRIMARY KEY, kickoff_utc 
     home_id INTEGER, away_id INTEGER, referee TEXT, lineups_named_at TEXT, sides_json TEXT, last_read_id INTEGER,
     last_read_at TEXT, figures_json TEXT, most_likely_json TEXT, value_json TEXT, markets_json TEXT,
     built_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS hidden_picks (fixture_id INTEGER PRIMARY KEY, read_id INTEGER NOT NULL, picks_json TEXT NOT NULL);
 """
 
 
@@ -85,6 +88,8 @@ def build(path: Path = DEFAULT_PATH, *, load_cards: Callable[[List[date], dateti
                     json.dumps(block.get("most_likely") or []) if item else None,
                     json.dumps(block.get("value") or []) if item else None,
                     json.dumps(block.get("markets") or []) if item else None, stamp))
+                if item and item.get("shadow"):
+                    db.execute("INSERT OR REPLACE INTO hidden_picks VALUES (?, ?, ?)", (fixture_id, item["id"], json.dumps(item["shadow"])))
             added["matches"] += 1
             added["with_read"] += item is not None
             added["with_lineups"] += lineups is not None

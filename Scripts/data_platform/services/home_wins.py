@@ -185,11 +185,25 @@ def last_full_week(now: datetime) -> date:
     return today - timedelta(days=today.weekday() + 7)
 
 
-def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None, priced_check=None) -> List[dict]:
+def _hidden(read: Mapping[str, Any], card: Mapping[str, Any], priced_check) -> Optional[dict]:
+    """Today's picks and those of the rule by price, under the board's check; None for a read without signals."""
+    from .. import recommendations
+
+    try:
+        results = (read.get("data") or {}).get("canonical_results") or []
+        keep = priced_check(dict(card["fixture"])) if recommendations.priced(results) else None
+        return recommendations.both_rules(results, keep)
+    except Exception as exc:  # the record of what was shown never fails for the hidden one
+        logger.warning("No hidden record for Match Read %s (%s)", read.get("id"), type(exc).__name__)
+        return None
+
+
+def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None, priced_check=None, shadow: bool = False
+                     ) -> List[dict]:
     """Every public league's cards as the board showed them at kickoff on these UTC days (D70), one gate hold per
     day so the refresh can take the database between days. Built without pick notes or evidence, but with the board's
     Priced like this check (D162), so a priced read's Most likely is the one shown; by default its database reads
-    run inside the gate this loader already holds."""
+    run inside the gate this loader already holds. ``shadow`` adds each card's hidden record (D181)."""
     scripts = str(Path(__file__).resolve().parents[2])
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
@@ -211,7 +225,8 @@ def shown_at_kickoff(days: Sequence[date], *, now: datetime, gate=None, priced_c
                 reads = board._load_matchday_reads(service, league=league, target_date=day)
                 for read, _ in board._shown_at_kickoff(reads, now=now):
                     try:
-                        cards.append(build_match_read_card(read, priced_check=priced_check))
+                        card = build_match_read_card(read, priced_check=priced_check)
+                        cards.append({**card, "shadow": _hidden(read, card, priced_check)} if shadow else card)
                     except MatchReadCardError as exc:
                         logger.warning("Skipping unreadable Match Read %s: %s", read.get("id"), exc)
     return cards

@@ -386,6 +386,31 @@ def _score_grid(results: Mapping[str, Mapping[str, Any]]) -> Optional[dict]:
     return None
 
 
+def _check(canonical_results, by_market: Mapping[str, List[dict]], keep) -> tuple:
+    """Most likely's Priced like this check on a read that recorded it, and why an empty list would be empty (D162)."""
+    if not priced(canonical_results):
+        return None, None
+    every = [o for options in by_market.values() for o in options]
+    if callable(keep):
+        return (lambda option: bool(keep(option, every))), "no_priced_rows"
+    return (lambda option: False), keep if keep in GAPS else "unavailable"
+
+
+def both_rules(canonical_results: Iterable[Mapping[str, Any]], keep) -> Optional[Dict[str, List[dict]]]:
+    """What ``likeliest`` and ``reasoned`` each pick from a read, whichever rule it was made with, under the block's check
+    (D181's hidden record); None for a read that kept no signals."""
+    from . import reasoned_picks
+
+    canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
+    if reasoned_picks.signals_of(canonical_results) is None:
+        return None
+    by_market, is_wide = options(canonical_results), wide(canonical_results)
+    check, _ = _check(canonical_results, by_market, keep)
+    pool = [suggestion(found) for market, found in by_market.items() if is_wide or market in MARKETS]
+    return {"likeliest-priced": most_likely(pool, wide=is_wide, keep=check),
+            reasoned_picks.NAME: reasoned_picks.picks(canonical_results, by_market, keep=check)[0]}
+
+
 def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterable[Mapping[str, Any]],
           metrics: Mapping[str, Any], prices_as_of,
           keep: Union[None, str, Callable[[dict, List[dict]], bool]] = None) -> dict:
@@ -394,7 +419,11 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
 
     A read that recorded ``SPIX_MOST_LIKELY_PRICED=on`` (D162) keeps only the bets ``keep(option, every option)``
     backs; ``keep`` given as one of ``GAPS``, or not given, keeps none (fails closed). An empty list then carries
-    ``most_likely_gap``; with no bet clearing the floors there is no key. Any other read ignores ``keep``."""
+    ``most_likely_gap``; with no bet clearing the floors there is no key. Any other read ignores ``keep``.
+
+    A read that recorded ``SPIX_BEST_BETS=reasoned`` (D181) takes ``reasoned_picks``: each pick then has its ``reason`` in
+    ``why``'s place, and likely bets none of which the rule can take (no price from
+    Pinnacle, or odds outside its range) leave an empty list with the gap ``no_candidate``."""
     canonical_results = [r for r in canonical_results or [] if isinstance(r, Mapping)]
     results, by_market = fp._results(canonical_results), options(canonical_results)
     is_wide = wide(canonical_results)
@@ -403,14 +432,18 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
         names = list(dict.fromkeys([*names, *MARKETS]))
         from .new_markets import WIDE_ORDER
         names.sort(key=WIDE_ORDER.index)
-    check, gap = None, None
-    if priced(canonical_results):
-        every = [o for m in names for o in by_market.get(m, [])]
-        if callable(keep):
-            check, gap = (lambda option: bool(keep(option, every))), "no_priced_rows"
-        else:
-            check, gap = (lambda option: False), keep if keep in GAPS else "unavailable"
-    if rule(canonical_results) == "fairest":
+    check, gap = _check(canonical_results, by_market, keep)
+    chosen, no_candidate = rule(canonical_results), False
+    if chosen == "reasoned":
+        from . import reasoned_picks
+
+        picks, candidates = reasoned_picks.picks(canonical_results, by_market, keep=check)
+        markets = [{"market": m, "suggestion": next((o for o in by_market.get(m, []) for p in picks if o["market"] == p["market"]
+                                                     and (o["side"], o["line"]) == (p["side"], p["line"])),
+                                                    None) or suggestion(by_market.get(m, [])),
+                    "options": by_market.get(m, [])} for m in names]
+        no_candidate = not candidates and any(m["suggestion"] for m in markets)
+    elif chosen == "fairest":
         picks = best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide, keep=check)
         candidates = bool(best_bets((o for m in names for o in by_market.get(m, [])), wide=is_wide)) if check else False
         markets = [{"market": m, "suggestion": fairest_suggestion(by_market.get(m, []), picks, wide=is_wide),
@@ -425,7 +458,7 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
         markets = [{**m, "spix_leans": m["market"] in MARKETS} for m in markets]
     corners = corners_figure(canonical_results)
     fixture = next((r.get("fixture") for r in canonical_results if isinstance(r.get("fixture"), Mapping)), {})
-    likely = [{**o, "why": why(o, metrics, fixture, corners=corners)} for o in picks]
+    likely = [{**o, "why": None if "reason" in o else why(o, metrics, fixture, corners=corners)} for o in picks]
     ordered = sorted((s for s in selections or [] if isinstance(s, Mapping)
                       and (s.get("market") or {}).get("group") in MARKETS),  # cards and SoT stay out (D61)
                      key=lambda s: s.get("position") or 0)
@@ -434,4 +467,6 @@ def block(canonical_results: Iterable[Mapping[str, Any]], *, selections: Iterabl
            "score_grid": _score_grid(results)}
     if check is not None and not likely and candidates:
         out["most_likely_gap"] = gap
+    elif no_candidate:
+        out["most_likely_gap"] = gap if gap in GAPS and gap != "no_priced_rows" else reasoned_picks.NO_CANDIDATE
     return {**out, "options_list": WIDE_LIST} if is_wide else out

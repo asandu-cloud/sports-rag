@@ -93,3 +93,17 @@ def test_statistical_cache_not_cleared(monkeypatch):
     with mock.patch.object(market_service, "invalidate_statistical_cache") as invalidate:
         found = results(monkeypatch, "on")
     assert len(found) == 2 and not invalidate.called
+
+
+def test_the_read_keeps_its_matchs_signals_and_never_fails_for_them(monkeypatch):
+    """D181: the signals behind Spix's picks go with the prices, by the match's API-Football id."""
+    from data_platform.services import pick_signals_store as store
+
+    asked = []
+    context = lambda: results(monkeypatch, "on")[1].context  # noqa: E731
+    monkeypatch.setattr(store, "read", lambda event_id: asked.append(event_id) or {"strictness": 0.3})
+    assert context()["pick_signals"] == {"strictness": 0.3} and asked == [_event()["id"]]
+    monkeypatch.setattr(store, "read", lambda event_id: None)
+    assert "pick_signals" not in context()
+    monkeypatch.setattr(store, "read", lambda event_id: 1 / 0)
+    assert "pick_signals" not in context()

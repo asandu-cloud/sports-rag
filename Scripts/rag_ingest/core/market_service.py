@@ -437,16 +437,22 @@ PRICED_ONLY_REASON = "Priced from the bookmakers only; Spix has no projection fo
 def _priced_markets_result(event, league, *, fixture_date=None, input_snapshot_id=None, generated_at=None,
                            model_version=None, **_contexts) -> Optional[MarketResult]:
     """The new markets' prices kept with the read as one result (D158): no projection, never a pick. None while
-    ``SPIX_NEW_MARKETS`` is off or the event carries no rows."""
+    ``SPIX_NEW_MARKETS`` is off or the event carries no rows. The match's signals for Spix's picks go with them (D181)."""
     try:
         from data_platform import new_markets
+        from data_platform.services import pick_signals_store
     except ImportError:
         from Scripts.data_platform import new_markets
+        from Scripts.data_platform.services import pick_signals_store
     rows = event.get("extra_markets")
     if not new_markets.enabled() or not rows:
         return None
     fixture = _fixture_ref(event, league)
     source_date = fixture_date or fixture.kickoff
+    try:
+        signals = pick_signals_store.read(fixture.event_id)
+    except Exception:  # a read never fails for its picks' reasons
+        signals = None
     return _build_result(
         fixture=fixture,
         market=MarketRef(key="priced_markets", group="priced_markets", unit="price"),
@@ -455,7 +461,8 @@ def _priced_markets_result(event, league, *, fixture_date=None, input_snapshot_i
         provenance=_provenance(event, league, source_date, input_snapshot_id=input_snapshot_id,
                                generated_at=generated_at, model_version=model_version,
                                sources=("odds_provider.extra_markets",)),
-        context={"engine_switches": engine_switches.snapshot(), "priced_rows": deepcopy(list(rows))},
+        context={"engine_switches": engine_switches.snapshot(), "priced_rows": deepcopy(list(rows)),
+                 **({"pick_signals": signals} if signals else {})},
     )
 
 

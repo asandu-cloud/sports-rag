@@ -6774,7 +6774,26 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
 
 ### D181: Spix's picks chosen by price, with a reason (31 Dec; owner: "run it", then "write the design"; backend)
 
-Design `docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md`, a draft for the owner. Nothing is built.
+Design `docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md`, approved 31 Dec without the lowest odds on each pick ("yes to all except
+nr 4"). Plan `docs/superpowers/plans/2026-12-31-spix-picks-selection.md`, all tasks done. **Built, not released; the switch stays `likeliest`.**
+- `SPIX_BEST_BETS=reasoned`: the best-priced likely bets (50% or more, 1.30 to 1.90), two always, a third only from 2% below break-even, each
+  with a `reason` in the parlays' kinds and `why` null (`reasoned_picks.py`). Priced like this stays a condition (D162).
+- `Index/pick_signals.sqlite3`: the next five days' signals, after each hourly schedule sync (about 1 s); each read keeps its match's.
+- Hidden record from the first release: today's rule and this one from the read shown at kickoff, under the same check (`hidden_picks` in the
+  price table's file; `shadow_picks` rules `likeliest-priced` and `reasoned`). It goes on after the switch.
+- The production rule makes 2,083 of the replay's 2,093 picks. The rest: total cards without a Pinnacle price take the parlays' way of removing
+  the margin (7 matches), and bets the test could not grade or the card does not offer (4 matches). No reason speaks against its Over or Under.
+- With the card's own bets (no 0.5 handicap): the site today −5.5% [−7.6, −3.4], this rule −2.4% [−6.9, +1.7], +3.0 points [−1.8, +7.5]. Two or
+  more picks on 66% of matches in October, 100% in December. On the server's 53 current reads every match has at least two picks (without the
+  Priced like this check) and the card takes 5.5 ms more.
+- **A fresh reviewer found no critical fault; four important ones fixed test-first:** the signals' build time made every match a new read each
+  hour; the signals went half an hour before kickoff; a new column would have stopped the release before this one writing the before-kickoff file
+  after a rollback; the hidden record would have lost today's rule after the switch. Also fixed: damaged data could cost a card its picks.
+- 44 new tests; suite 4,291 passed, 5 skipped; golden unchanged; parlay versions 1, 2 and 3 replay as before.
+- **Before the switch:** the frontend's words for the reasons and for the new gap `no_candidate`. `SPIX_PICK_NOTES` must stay off (its notes say
+  "the likeliest option"). Way back: `SPIX_BEST_BETS=likeliest` and a restart; the code itself can be rolled back freely.
+- Known limits: rest counts matches played, so a match four days ahead does not know of one in between until it is played. In 1.6% of picks
+  the card shows a chance just under 50%, because the rule's own chance is not shown.
 
 Rules fixed before looking; this season's 1,020 domestic matches (9 Oct–28 Dec), odds as the morning had them, cards settled as since D172.
 Script, output and picks: `Research/picks-signals-2026-12-31/`. "Today" is the likeliest rule without the Priced like this check.

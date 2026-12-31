@@ -133,3 +133,16 @@ def test_the_command_uses_the_gated_loaders_and_a_failure_is_a_warning(tmp_path,
     assert "4 matches added (3 with the read shown at kickoff, 2 with line-ups)" in capsys.readouterr().out
     monkeypatch.setattr(match_before_kickoff, "build", lambda path, **kw: 1 / 0)
     assert cli.main(["match-before-kickoff", "--out", str(tmp_path / "p.sqlite3")]) == 1
+
+
+def test_the_hidden_record_has_its_own_table(tmp_path):
+    """D181: ``matches`` keeps its columns, so the release before this one can still write it after a rollback."""
+    from data_platform.services import match_before_kickoff
+
+    path = price_file(tmp_path, ((7, KICKOFF), (8, KICKOFF)))
+    kept = {"likeliest-priced": [], "reasoned": [{"market": "goals", "side": "under", "line": 2.5}]}
+    match_before_kickoff.build(path, load_cards=lambda days, now: [{**card(7), "shadow": kept}, card(8)], load_fixtures=fixtures,
+                               lineups_path=tmp_path / "none.sqlite3", now=NOW)
+    assert len(rows(path)) == 2 and len(rows(path)[0]) == 15
+    with sqlite3.connect(path) as db:
+        assert [(f, r, json.loads(j)) for f, r, j in db.execute("SELECT fixture_id, read_id, picks_json FROM hidden_picks")] == [(7, 9209, kept)]
