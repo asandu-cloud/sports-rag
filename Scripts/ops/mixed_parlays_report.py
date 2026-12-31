@@ -8,7 +8,7 @@ first day.
 No bar has a verdict before eight weeks have passed and 200 card bets are settled: reading them weekly and stopping on
 a good week would make them worthless. The figures are printed meanwhile.
 
-Each version is read apart, from its own first day (D179): ``parlays.v2`` is what the site shows, ``parlays.v1`` is recorded
+Each version is read apart, from its own first day (D179): the newest is what the site shows, the earlier ones are recorded
 beside it on the same days to compare with.
 
 Returns are shown and do not decide: eight weeks of parlays cannot prove or disprove a 5% return. Reads

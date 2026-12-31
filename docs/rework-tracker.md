@@ -6751,6 +6751,50 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
 - **Both versions are recorded in one run and one transaction, and a day shows its newest.** Version 1's picks are never shown or
   counted on the page. A day that has a record already is left alone, so a midday release changes nothing members have seen;
   version 2 starts the next morning. The report reads the versions apart. `season` (a domestic league's own rounds) comes from `day_inputs`.
+- **Finding (30 Dec, owner asked whether 4.9 cards against 4.7 is worth a stake): it is not.** The rules set no lowest strictness, so a
+  card bet can clear break-even mostly on the +0.1321 every card bet gets, and still say "strict referee". Both versions.
+  - 23,139 matches, 2019–2026, no odds: strictness 0 to 0.10 gave +0.02 cards above the league [−0.07, +0.11], 0.10 to 0.25 +0.13, 0.25 to
+    0.40 +0.33, above that +0.35. This season's odds (980 matches): Over won 50.0% at 0 to 0.10 (market 48.9%), about 60% from 0.10 up.
+  - Cut-offs fixed before looking, version 2 replayed on 9 Oct–28 Dec: from 0.25 (about 0.35 cards a match after 60 matches) 171 card bets
+    of 379, +10.4% [−1.1, +20.8] against +6.9% [−0.1, +13.9]; 195 parlays of 208, +25.9% [+1.1, +51.4] against +19.1% [−5.0, +43.8].
+    Within luck: the money does not separate the cut-offs. 0.25 rests on the seven seasons of cards.
+  - Waits for the owner. Nothing changed. Script and output: `Research/card-referee-cutoff-2026-12-30/`.
+
+### D182: Parlays, version 3: a card bet needs a clearly strict referee (31 Dec; owner: "yes to both"; backend)
+
+- Version 2 with one change: strictness above 0.25 (about 0.35 cards a match above the league). The evidence is under D179's finding of
+  30 Dec: under 0.10 nothing, 0.10 to 0.25 +0.13 cards, from 0.25 +0.33 and more, over 23,139 matches.
+- `services/mixed_parlays_v3.py`; everything else is version 2's own functions. Versions 2 and 1 are still recorded beside it and
+  shown nowhere. Starts with the first morning run after a release; days already recorded stay. No schema, `.env` or wording change.
+- The production code gives the test's own numbers on 9 Oct–28 Dec: 171 card bets (version 2: 379), 116 doubles (125), 79 trebles (83).
+- 8 tests; suite 4,247 passed, 5 skipped. Version 1's replay 172 of 172. Golden unchanged. Not released: waits for the owner's OK.
+- **Way back: not the release before it once a day is recorded.** That release shows a day's newest version and has no minimum for
+  `parlays.v3`, so the page would fail while such a parlay is still open (`MINIMUM` in `mixed_parlays_view.py`). Take `mixed_parlays_v3` out of `RULES` in a
+  small release instead; days recorded keep version 3. Before the first morning run, the release before it is safe.
+
+### D181: Spix's picks chosen by price, with a reason (31 Dec; owner: "run it", then "write the design"; backend)
+
+Design `docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md`, a draft for the owner. Nothing is built.
+
+Rules fixed before looking; this season's 1,020 domestic matches (9 Oct–28 Dec), odds as the morning had them, cards settled as since D172.
+Script, output and picks: `Research/picks-signals-2026-12-31/`. "Today" is the likeliest rule without the Priced like this check.
+
+| Rule | A match | 2 or more | Won | Odds | Return |
+|---|---|---|---|---|---|
+| Today, likeliest from 1.30 | 3.00 | 100% | 68.8% | 1.36 | −6.7% [−8.9, −4.4] |
+| Fairest against Pinnacle, from −4%, 1.30–1.90 | 2.50 | 91% | 62.1% | 1.57 | −3.6% [−6.5, −0.9] |
+| The same with the parlays' signals and the referee limit (0.25), market middle | 2.38 | 91% | 62.9% | 1.56 | −3.3% [−7.5, +0.5] |
+| Signals, two always, a third only from −2% | 2.06 | 99% | 63.6% | 1.55 | −2.5% [−6.5, +1.6] |
+| Signals, only bets from −2%, likeliest first | 1.14 | 35% | 64.9% | 1.55 | −0.8% [−6.2, +4.1] |
+
+- **The 29 Dec figure for the fairest rule (−0.9%) does not hold on morning odds:** it used the last odds before kickoff and card results
+  from before D172. On the same all-leagues footing it is −2.7% [−5.6, +0.1].
+- **The signals do not measurably raise the return at 2–3 picks a match:** +0.1 points [−3.6, +3.7] over the fairest rule. They point the
+  right way (bets they raise beat the market's chance, in all four groups), but move a chance by 1 point on average, less than the margin.
+- Two always against today: +4.1 points [−0.5, +8.5]. No rule here is above break-even. Waits for the owner; nothing changed.
+- **Corrected while writing the design: with Priced like this required (D162), as the site does, most of the gain goes.** The site's rule
+  returns −4.8% [−6.8, −2.9] (not −6.7%), two always −3.4% [−7.5, +0.3]: +1.4 points [−3.2, +5.7]. The odds give up 3.6% against 4.3%.
+  The fairly priced picks returned −2.8% [−8.8, +2.9], so the "Spix's strongest" mark offered to the owner is dropped.
 
 ### D178
 

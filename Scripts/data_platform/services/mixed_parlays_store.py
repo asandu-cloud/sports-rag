@@ -2,8 +2,8 @@
 
 Once a day, on the first schedule sync that ends after 11:00 Romanian time, the rules (``mixed_parlays``) pick from the
 odds archived so far and everything they picked is written to ``Index/mixed_parlays.sqlite3`` in one transaction. A day
-is never written twice and never filled in later. Both sets of rules (``RULES``, D179) pick from the same odds in the same
-run: the first is what the site shows, version 1 is kept beside it to compare with and shown nowhere. Reads the odds archive and, in one short read inside the gate,
+is never written twice and never filled in later. Every set of rules (``RULES``, D179, D182) picks from the same odds in the
+same run: the first is what the site shows, the earlier ones are kept beside it to compare with and shown nowhere. Reads the odds archive and, in one short read inside the gate,
 ``platform.db``; the arithmetic runs after the gate is released. Makes no request and writes nowhere else.
 
 The daily refresh then settles them (``settle``): each bet's result with the price table's grader, and each parlay's
@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from . import mixed_parlays as rules
-from . import mixed_parlays_v2
+from . import mixed_parlays_v2, mixed_parlays_v3
 from .price_table import ARCHIVE, _values
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "Index" / "mixed_parlays.sqlite3"
@@ -29,7 +29,7 @@ OPENS, CLOSES = time(11), time(14)
 LEAD = timedelta(minutes=30)  # a match must leave this long to place the parlay
 OLDEST_ODDS = timedelta(hours=12)  # the archive runs every three hours: older means it has stopped
 LATER = timedelta(hours=4)  # "three hours on": a cycle takes a little over three, so the next one always counts
-RULES = (mixed_parlays_v2, rules)  # the first is shown
+RULES = (mixed_parlays_v3, mixed_parlays_v2, rules)  # the first is shown
 BETS = frozenset({rules.CARDS, *rules.OTHER_BETS})
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS days (day TEXT NOT NULL, version TEXT NOT NULL, published_at TEXT NOT NULL,

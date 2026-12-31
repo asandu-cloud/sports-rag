@@ -25,13 +25,13 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
 from .. import new_markets, recommendations
 from . import mixed_parlays as rules
-from . import mixed_parlays_v2
+from . import mixed_parlays_v2, mixed_parlays_v3
 from .mixed_parlays_store import CLOSES, _moved, _outcome, _utc, quotes_before
 
 SCHEMA_VERSION = "parlays.v1"
 CARDS_COUNT = {"yellow": 1, "red": 2, "most": 3}
 CORE = {1: "moneyline", 5: "goals", 4: "spreads"}  # the bets the new markets' catalogue leaves to the first five
-MINIMUM = {(each.VERSION, kind): minimum for each in (rules, mixed_parlays_v2) for kind, _, minimum, *_ in each.KINDS}
+MINIMUM = {(each.VERSION, kind): minimum for each in (rules, mixed_parlays_v2, mixed_parlays_v3) for kind, _, minimum, *_ in each.KINDS}
 NEWEST = "(SELECT MAX(version) FROM days newest WHERE newest.day = {}.day)"  # the version a day shows
 RECENT_VERSION, RECENT_DAYS = "parlays-recent.v1", 14  # before today
 REPLAYED = ("2026-12-16", "2026-12-29")  # first and last; nothing before the first is ever shown
