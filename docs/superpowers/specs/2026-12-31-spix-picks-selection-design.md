@@ -1,7 +1,8 @@
 # Spix's picks: chosen by price, with a reason: design (D181, backend)
 
-**Status:** draft for the owner, 31 Dec 2026. Nothing is built until it is approved. The owner said yes to writing it on the figures
-of 31 Dec 00:20; the replay below, made while writing, is less favourable. Read "What it is worth" first.
+**Status:** approved by the owner, 31 Dec 2026 ("yes to all except nr 4"): built although the gain may be about one point, Priced like
+this kept as a condition, two picks on most matches. **Not** the lowest odds worth taking on each pick (4). It may not go live without
+the owner's OK on the release and on the switch.
 
 ## Why
 
@@ -22,7 +23,7 @@ saw first left out the owner's own rule that a pick must be able to show Priced 
 
 - **Better by 1.4 points, and that could be luck** [-3.2, +5.7]. What is sure is smaller: the prices give up 3.6% instead of 4.3%.
 - **It is not a profit**, and nothing on the site may suggest one.
-- **The gain for members is the reason and the price**, not the return: about 6 in 10 picks have a signal behind them.
+- **The gain for members is the reason**, not the return: about 6 in 10 picks have a signal behind them.
 - **The "Spix's strongest" mark is dropped.** The fairly priced picks returned -2.8% [-8.8, +2.9] here and the rest -3.9%, too close to
   call. A mark would promise what the numbers do not show.
 - At least one pick wins in 84% of matches against 97% today, because there are two and not three. All of them win in 44% against 32%.
@@ -30,7 +31,7 @@ saw first left out the owner's own rule that a pick must be able to show Priced 
 ## Goals
 
 - Two picks on nearly every domestic match (99% in the replay), a third only when it is fairly priced.
-- Every pick says why it is there, and from which odds it is worth taking.
+- Every pick says why it is there.
 - The same picks everywhere: match page, board, Fixtures and Live tabs, Telegram tracker, wins reel, scorecard, owner dashboard.
 
 **Not in this:** Value and Best bets at higher odds, the parlays, European cups, player bets, new data requests. **It would be a
@@ -59,15 +60,11 @@ failure if** a pick's reason argued against its own bet, or the reel graded a pi
 
 ## What a pick carries
 
-Additive fields in `recommendations.v1`, on each pick:
+One additive field in `recommendations.v1`, on each pick: `reason`, the parlays' kinds and fields unchanged (`strict_referee`, `form`,
+`scoreless`, `finishing`, `keeping`, `rest`, `nothing_to_play_for`, `price`), so the frontend can reuse D180's words. `price` when no
+signal pushes towards the bet. No lowest odds (owner, 31 Dec), and no bookmaker is named.
 
-- `reason`: the parlays' kinds and fields unchanged (`strict_referee`, `form`, `scoreless`, `finishing`, `keeping`, `rest`,
-  `nothing_to_play_for`, `price`), so the frontend can reuse D180's words. `price` when no signal pushes towards the bet.
-- `good_at`: the lowest odds at which the bet breaks even at Spix's chance, rounded up. **Most picks' typical odds will be a little
-  under it.** That is honest and it is Spix's promise ("know the real odds, never overpay"): a member sees when to look for a better
-  price. No bookmaker is named.
-
-The data key stays `most_likely`. The words, and where the two fields go on the card, are the frontend's, under its own number.
+The data key stays `most_likely`. The words, and where the reason goes on the card, are the frontend's, under its own number.
 
 ## How it works
 
@@ -102,13 +99,12 @@ keep their picks.
 **After eight weeks** the scorecard compares it with today's rule on the same matches. If it returns less than today's rule did, the
 backend recommends switching back.
 
-## Decisions for the owner
+## The owner's decisions (31 Dec)
 
-1. **Build it, knowing the gain may be about one point?** Recommended, for the reasons and the price, not for the return.
-2. **Keep Priced like this as a condition?** Recommended: yes. Dropping it returned 1 point more in the replay, within luck, and
-   about 1 pick in 10 or more would then show no past matches.
-3. **Two picks instead of three on most matches.** Three every time means a worse-priced third.
-4. **Show `good_at` on every pick,** although typical odds are usually a little under it. Recommended.
+1. Build it, knowing the gain may be about one point: yes.
+2. Keep Priced like this as a condition: yes.
+3. Two picks on most matches, a third only when fairly priced: yes.
+4. Show the lowest odds worth taking on every pick: **no**.
 
 Calls made by the backend: the name `reasoned`, the refresh step and its file, the gap `no_reference`, the eight-week comparison.
 Evidence: `Research/picks-signals-2026-12-31/` (`picks.py`, `priced.py`, `out.txt`, `priced.txt`).
