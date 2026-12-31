@@ -41,7 +41,7 @@ PINNACLE = "Pinnacle"
 ZONE = ZoneInfo("Europe/Bucharest")  # a day is the members' day
 CARDS = 80
 OTHER_BETS = (1, 12, 5, 16, 17, 6, 4)
-OUTCOMES = {1: 3, 12: 3}  # the rest have two sides
+OUTCOMES = {1: 3, 12: 3, 13: 3}  # the rest have two sides
 MAX_GOALS, DRAW_LIFT, FIRST_HALF = 10, 1.05, 0.45
 
 
@@ -327,12 +327,13 @@ def _fair(bet_id: int, prices: Mapping[str, float]) -> Optional[Dict[str, float]
     return dict(zip(names, devig.power(odds))) if 0.98 < total < 1.35 else None
 
 
-def _market(quotes: Sequence[Quote]) -> Dict[tuple, Dict[str, Any]]:
+def market_chances(quotes: Sequence[Quote], bets: Iterable[int] = OTHER_BETS, *, least: int = MIN_BOOKMAKERS
+                   ) -> Dict[tuple, Dict[str, Any]]:
     """``{(bet, line, selection): {chance, typical, bookmakers, pinnacle}}`` for every bet Pinnacle and at least
-    ``MIN_BOOKMAKERS`` others price. Pinnacle has no double chance: its own comes from its result."""
+    ``least`` others price. Pinnacle has no double chance: its own comes from its result."""
     pinnacle: Dict[tuple, float] = {}
     others: Dict[tuple, List[Tuple[float, float]]] = defaultdict(list)
-    for (bookmaker, bet_id, line), prices in _offers(quotes, OTHER_BETS).items():
+    for (bookmaker, bet_id, line), prices in _offers(quotes, bets).items():
         for selection, chance in (_fair(bet_id, prices) or {}).items():
             if bookmaker == PINNACLE:
                 pinnacle[bet_id, line, selection] = chance
@@ -346,7 +347,7 @@ def _market(quotes: Sequence[Quote]) -> Dict[tuple, Dict[str, Any]]:
     return {key: {"chance": (pinnacle[key] + _mean([chance for chance, _ in offers])) / 2,
                   "typical": statistics.median(price for _, price in offers), "bookmakers": len(offers),
                   "pinnacle": pinnacle[key]}
-            for key, offers in others.items() if key in pinnacle and len(offers) >= MIN_BOOKMAKERS}
+            for key, offers in others.items() if key in pinnacle and len(offers) >= least}
 
 
 def _run_reason(form: Mapping[str, Any], bet_id: int) -> Dict[str, Any]:
@@ -364,35 +365,55 @@ def _run_reason(form: Mapping[str, Any], bet_id: int) -> Dict[str, Any]:
             "matches": teams[team]["matches"]}
 
 
+class Scorelines:
+    """A match's scorelines as the market has them, and every bet's chance once the two sides' expected goals are
+    multiplied by exp(moves)."""
+
+    def __init__(self, market: Mapping[tuple, Mapping[str, Any]], home: float, away: float):
+        self._market, self._home, self._away = market, home, away
+        self._still = self._grids((0.0, 0.0))
+        self._last: Tuple[Any, Dict[float, np.ndarray]] = ((0.0, 0.0), self._still)
+
+    @classmethod
+    def of(cls, market: Mapping[tuple, Mapping[str, Any]]) -> Optional["Scorelines"]:
+        """None when the market does not price the result and over 2.5 goals, which give the expected goals."""
+        known = [market.get(key) for key in ((1, None, "Home"), (1, None, "Away"), (5, 2.5, "Over"))]
+        return None if None in known else cls(market, *expected_goals(*(entry["chance"] for entry in known)))
+
+    def _grids(self, moves: Tuple[float, float]) -> Dict[float, np.ndarray]:
+        return {part: grid(self._home * math.exp(moves[0]) * part, self._away * math.exp(moves[1]) * part)
+                for part in (1.0, FIRST_HALF)}
+
+    def chance(self, key: tuple, moves: Tuple[float, float]) -> Optional[float]:
+        """The bet's chance under ``moves``: its market chance, shifted as the scorelines shift."""
+        if self._last[0] != moves:
+            self._last = moves, self._grids(moves)
+        bet_id, line, selection = key
+        part = FIRST_HALF if bet_id == 6 else 1.0
+        before, after = (chance_in(chances[part], bet_id, selection, line) for chances in (self._still, self._last[1]))
+        if not 0.02 < before < 0.98:
+            return None
+        return _sigmoid(_logit(self._market[key]["chance"]) + _logit(after) - _logit(before))
+
+    def goals(self, bet_id: int, moves: Tuple[float, float]) -> float:
+        """The expected goals the bet is about: the match's, or one side's."""
+        return (0 if bet_id == 17 else self._home * math.exp(moves[0])) + (0 if bet_id == 16 else self._away * math.exp(moves[1]))
+
+
 def best_moved(fixture: Fixture, quotes: Sequence[Quote], moves: Tuple[float, float], most: float = MAX_TYPICAL
                ) -> Optional[Tuple[Bet, Callable[[Tuple[float, float]], float], Callable[[Tuple[float, float]], float]]]:
     """The match's goals, result or handicap bet furthest above break-even, from 1% below it, once the home and away
     sides' expected goals are multiplied by exp(``moves``); without a reason, and with what its chance and the goals it is
     about (the match's, or one side's) would be under other moves. None when no bet qualifies."""
-    market = _market(quotes)
-    known = [market.get(key) for key in ((1, None, "Home"), (1, None, "Away"), (5, 2.5, "Over"))]
-    if None in known:
+    market = market_chances(quotes)
+    scorelines, best = Scorelines.of(market), None
+    if scorelines is None:
         return None
-    home, away = expected_goals(*(entry["chance"] for entry in known))
-
-    def grids(moves: Tuple[float, float]) -> Dict[float, np.ndarray]:
-        return {part: grid(home * math.exp(moves[0]) * part, away * math.exp(moves[1]) * part)
-                for part in (1.0, FIRST_HALF)}
-
-    def chance_of(key: tuple, moved: Mapping[float, np.ndarray]) -> Optional[float]:
-        bet_id, line, selection = key
-        part = FIRST_HALF if bet_id == 6 else 1.0
-        before, after = (chance_in(chances[part], bet_id, selection, line) for chances in (still, moved))
-        if not 0.02 < before < 0.98:
-            return None
-        return _sigmoid(_logit(market[key]["chance"]) + _logit(after) - _logit(before))
-
-    still, moved, best = grids((0.0, 0.0)), grids(moves), None
     for key, entry in sorted(market.items(), key=lambda item: str(item[0])):
         typical = entry["typical"]
         if not _playable(typical, most) or typical * entry["pinnacle"] >= MAX_OVER_PINNACLE:
             continue
-        chance = chance_of(key, moved)
+        chance = scorelines.chance(key, moves)
         if chance is not None and chance * typical >= MIN_OTHER_VALUE \
                 and (best is None or chance * typical > best[1].chance * best[1].typical):
             bet_id, line, selection = key
@@ -400,9 +421,7 @@ def best_moved(fixture: Fixture, quotes: Sequence[Quote], moves: Tuple[float, fl
                             entry["bookmakers"], {})
     if best is None:
         return None
-    return (best[1], lambda moves: chance_of(best[0], grids(moves)),
-            lambda moves: (0 if best[1].bet_id == 17 else home * math.exp(moves[0]))
-            + (0 if best[1].bet_id == 16 else away * math.exp(moves[1])))
+    return (best[1], lambda moves: scorelines.chance(best[0], moves), lambda moves: scorelines.goals(best[1].bet_id, moves))
 
 
 def other_bet(fixture: Fixture, quotes: Sequence[Quote], form: Mapping[str, Any], *,
