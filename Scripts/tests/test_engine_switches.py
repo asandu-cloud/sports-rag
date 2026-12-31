@@ -88,7 +88,7 @@ def test_the_cards_reference_switch_is_off_in_tests_and_listed_in_the_snapshot()
 
 def test_best_bets_switch_defaults_to_the_likeliest_and_fails_closed(monkeypatch):
     # D129: the match cards' fairest bets only when the owner sets SPIX_BEST_BETS=fairest.
-    assert engine_switches.SWITCHES["SPIX_BEST_BETS"] == ("likeliest", frozenset({"likeliest", "fairest"}))
+    assert engine_switches.SWITCHES["SPIX_BEST_BETS"] == ("likeliest", frozenset({"likeliest", "fairest", "reasoned"}))
     monkeypatch.setenv("SPIX_BEST_BETS", "cheapest")
     assert engine_switches.value("SPIX_BEST_BETS") == "likeliest"
     monkeypatch.setenv("SPIX_BEST_BETS", " Fairest ")
