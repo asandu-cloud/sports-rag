@@ -14,7 +14,7 @@
 | 1 | `mixed_parlays`: the market's chances for any bet and its scorelines, shared (`market_chances`, `scorelines`) | Done | 163 parlay tests; all three versions replay as before |
 | 2 | `reasoned_picks.py` (pure): quotes from a read, candidates, order, reasons; `recommendations.block` takes the rule | Done | 17 tests; the card takes under 1 ms more |
 | 3 | `pick_signals_store.py`: the next five days' signals, written after each schedule sync; the read keeps its match's | Done | 12 tests; about a second each hour on the server |
-| 4 | Hidden record: `match_before_kickoff` keeps the rule's picks, `shadow_picks` records them | | |
+| 4 | Hidden record: `match_before_kickoff` keeps the rule's picks, `shadow_picks` records them | In progress | |
 | 5 | Replay with the production rule, load and coverage on the server's reads, review, tracker | | |
 
 ## Review focus
