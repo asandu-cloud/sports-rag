@@ -38,8 +38,8 @@ in the tracker before touching an older piece of work.
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
 - **Latest release:** 6587a2a, tag `prod-2026-12-31-1003` (31 Dec 12:03 EET; D182 parlays version 3 and D181's
-  hidden comparison for Spix's picks, switch still `likeliest`). Way back: until a version 3 day is recorded (first
-  1 Jan), 76ef846 / `prod-2026-12-30-1800`; after that, a small release taking `mixed_parlays_v3` out of `RULES`.
+  hidden comparison for Spix's picks, switch still `likeliest`). Way back: version 3 days exist since 1 Jan, so NOT
+  76ef846; a small release taking `mixed_parlays_v3` out of `RULES` (tracker D182).
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -96,7 +96,7 @@ in the tracker before touching an older piece of work.
     merged with parlays.js/.css at `parlays-20261230d`), with the owner's OK; a day already
     recorded keeps its version. Way back: the release before it (days recorded in between then show version 1).
   - D182 parlays version 3 (owner said yes in the backend's session 30 Dec): version 2 plus a lowest referee
-    strictness of 0.25 for card bets. **Released 31 Dec 12:03 EET** (owner); first pick 1 Jan. Way back: once a day is recorded as version 3, do NOT
+    strictness of 0.25 for card bets. **Released 31 Dec 12:03 EET** (owner); first pick 1 Jan (2 doubles, 1 treble; v1 and v2 recorded beside). Way back: once a day is recorded as version 3, do NOT
     roll back to 76ef846 (its page fails while a version 3 parlay is open); take `mixed_parlays_v3` out of `RULES` in a
     small release instead (tracker D182).
   - D181 Spix's picks chosen by price, with a reason (owner approved the design 31 Dec without the lowest odds, in
