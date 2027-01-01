@@ -115,7 +115,8 @@ function plyRecord(days) {
 function plyEmpty(day, now) {
   const [title, words] = {
     not_yet: [`Today's parlays come out after ${plyOut(day.date)}`, "Spix waits for the morning odds and the referees' names."],
-    nothing: [now ? 'No parlays today' : 'No parlays that day', 'Nothing was good enough. Spix leaves the day empty instead of filling it with weaker bets.'],
+    nothing: [now ? 'No parlays today' : 'No parlays that day', day.matches === 0 ? 'There were no matches to pick from in the leagues Spix covers.'
+      : 'Nothing was good enough. Spix leaves the day empty instead of filling it with weaker bets.'],
     missed: [now ? 'No parlays today' : 'No parlays that day', 'Spix could not finish its picks in time.'],
   }[day.day_status] || ['No parlays that day', 'There is no record for this day.'];
   return `<div class="ply-empty"><h2>${title}</h2><p>${words}</p></div>`;

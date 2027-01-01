@@ -6789,8 +6789,9 @@ Mockup approved 1 Jan: https://claude.ai/artifact/S88PCieJs6vy5Nhnx97hwX. Looks 
   `likeliest`. `app.js` and `style.css` are `picks-20270101a`. New test `test_short_picks_web.js`.
 - Checked in the app on real December matches: phone, tablet, desktop, light, dark, with and without a reason, adding a bet,
   opening a row. All eight kinds of reason are tested; the real records so far hold two of them (22 bets, none broken).
-- **Still open (owner approved the words, 1 Jan):** the Parlays tab on days without matches, "No parlays today. There were no
-  matches to pick from in the leagues Spix covers." Needs the backend's `matches` count per day first.
+- **With the backend's D184, its frontend part (owner approved the words, 1 Jan):** on a day whose `matches` is 0 the Parlays tab
+  says "No parlays today. There were no matches to pick from in the leagues Spix covers." Any other count, null or no count keeps
+  "Nothing was good enough", so it works before D184 too. `parlays.js` is `parlays-20270101a`; `parlays.css` is unchanged.
 
 ### D181: Spix's picks chosen by price, with a reason (31 Dec; owner: "run it", then "write the design"; backend)
 
