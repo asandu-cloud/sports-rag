@@ -6785,6 +6785,10 @@ every three days: look again on normal weeks, for D181 too (rest was the reason 
   `parlays.v3`, so the page would fail while such a parlay is still open (`MINIMUM` in `mixed_parlays_view.py`). Take `mixed_parlays_v3` out of `RULES` in a
   small release instead; days recorded keep version 3. Before the first morning run, the release before it is safe.
 
+### D185: The new top of the match page (2 Jan; owner: "do option a, you can build it and send it to the orchestrator"; frontend)
+
+In progress. Mockup, option A: https://claude.ai/artifact/VB6hSbeFGimKtw8hhYL814. The page before it is the commit before this entry.
+
 ### D183: The short card for Spix's picks, with the reason (1 Jan; owner: "the new design looks good. go ahead and build it"; frontend)
 
 The words for D181, on a card that is easier to read on a phone (owner, 31 Dec: "make the text less hard on the eyes").
