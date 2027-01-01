@@ -335,7 +335,7 @@ function recsAddButton(ref, leg, added, label) {
 }
 
 // ----- Pick evidence (pick-evidence.v1 from the backend, D82; display D83 from the owner's "Easier to read" mockup) -----
-// "How Spix reads it" above the picks; under each of Spix's picks a verdict, a detail line and past matches at
+// The story is the top of the match page (D185); under each of Spix's picks a verdict, a detail line and past matches at
 // similar odds, each row opening those matches. Every key is optional: without usable evidence a card is as before.
 const EVIDENCE_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const EVIDENCE_SINCE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -349,25 +349,86 @@ function recsStory(block) {
   return story;
 }
 
-// How Spix reads it: one lead sentence, then each figure once.
-function renderRecsStory(block, home, away) {
-  const story = recsStory(block);
+// ----- The top of the match page (D185): the headline carries Spix's figures, one line per team -----
+// "Fri 1 Jan", from the day the board is on.
+const MATCH_DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+function matchDay(iso) {
+  return MATCH_DAY.format(new Date(`${iso}T12:00:00Z`)).replace(',', '');
+}
+
+// '' without the chance of each result; the page then keeps its plain headline. The form and the rest of
+// renderMatchExpected come with _loadMatchTop's answer.
+function renderMatchTop(f, meta) {
+  const story = recsStory(f.recommendations);
   if (!story) return '';
-  // The dot ends a figure rather than starting the next, so a long name wraps after it.
-  const list = items => items.map((item, i) => `<span class="recs-kv-item">${item}${i < items.length - 1 ? ' <span class="recs-kv-sep" aria-hidden="true">·</span>' : ''}</span>`).join(' ');
   const chances = story.result_chances;
-  const goals = story.goals_expected;
-  const cells = [['Chance of each result', list([`${esc(home)} ${chancePercent(chances.home)}`, `Draw ${chancePercent(chances.draw)}`, `${esc(away)} ${chancePercent(chances.away)}`])]];
-  if (recsFigure(goals?.home) != null && recsFigure(goals?.away) != null) {
-    cells.push(['Goals expected', list([`${esc(home)} ${goals.home.toFixed(1)}`, `${esc(away)} ${goals.away.toFixed(1)}`])]);
-  }
-  if (recsFigure(story.corners_expected) != null) cells.push(['Corners expected', story.corners_expected.toFixed(1)]);
+  const goals = recsFigure(story.goals_expected?.home) != null && recsFigure(story.goals_expected?.away) != null ? story.goals_expected : null;
+  const row = (side, name, logo, favourite) => `
+          <tr${favourite ? ' class="is-fav"' : ''}><th scope="row"><span class="mt-name${/\S{14}/.test(name) ? ' is-long' : ''}">${logo ? `<img src="${esc(logo)}" alt="">` : `<span class="mt-none" aria-hidden="true">${esc(String(name).charAt(0))}</span>`}<span>${esc(name)}</span></span><span class="mt-last" data-mt="${side}"><span class="mt-form" aria-hidden="true">${'<i></i>'.repeat(5)}</span></span></th><td>${chancePercent(chances[side])}</td>${goals ? `<td>${goals[side].toFixed(1)}</td>` : ''}</tr>`;
   return `
-    <section class="recs-story" aria-label="How Spix reads it">
-      <span class="recs-ev-cap">How Spix reads it</span>
-      ${story.lead ? `<p class="recs-story-lead">${esc(story.lead)}</p>` : ''}
-      <dl class="recs-kv">${cells.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    </section>`;
+      <div class="match-hero mt">
+        <h1 class="sr-only match-teams-title">${esc(f.home)} v ${esc(f.away)}</h1>
+        ${meta}
+        <table class="mt-table">
+          <thead><tr><td></td><th scope="col">Chance to win</th>${goals ? '<th scope="col">Goals expected</th>' : ''}</tr></thead>
+          <tbody>${row('home', f.home, f.visuals?.homeTeamLogo, chances.home >= chances.away)}${row('away', f.away, f.visuals?.awayTeamLogo, chances.away > chances.home)}
+          <tr class="mt-draw"><th scope="row">Draw</th><td>${chancePercent(chances.draw)}</td>${goals ? '<td></td>' : ''}</tr></tbody>
+        </table>
+        ${story.lead ? `<p class="mt-lead">${esc(story.lead)}</p>` : ''}
+        <div class="mt-more" data-mt="more">${renderMatchExpected(f)}</div>
+      </div>`;
+}
+
+// A team's last five results, newest last, from the Research Area's match answer.
+function renderMatchForm(matches) {
+  const words = (matches || []).filter(m => recsFigure(m.goals_for) != null && recsFigure(m.goals_against) != null).slice(-5)
+    .map(m => (m.goals_for > m.goals_against ? 'won' : m.goals_for < m.goals_against ? 'lost' : 'drew'));
+  return words.length ? `<span class="mt-form" role="img" aria-label="Last ${pluralise(words.length, 'match', 'matches')}, newest last: ${words.join(', ')}">${words.map(word => `<i class="is-${word}">${word[0].toUpperCase()}</i>`).join('')}</span>` : '';
+}
+
+// The teams' averages over their last matches, side by side: [name, home, away], without a figure nobody counted.
+const MATCH_COMPARED = [['Goals scored', 'goals_for'], ['Goals let in', 'goals_against'], ['Shots on target', 'sot_for'], ['Corners won', 'corners_for'], ['Cards', 'cards_for']];
+const MATCH_COMPARED_MIN = 3;
+function matchCompared(home, away) {
+  const average = (matches, key) => {
+    const values = matches.map(m => recsFigure(m[key])).filter(value => value != null);
+    return values.length < MATCH_COMPARED_MIN ? null : values.reduce((a, b) => a + b, 0) / values.length;
+  };
+  return MATCH_COMPARED.map(([name, key]) => [name, average(home, key), average(away, key)]).filter(([, a, b]) => a != null && b != null);
+}
+
+function renderMatchCompare(f, body) {
+  const home = body.teams?.home?.last_matches || [], away = body.teams?.away?.last_matches || [];
+  const rows = matchCompared(home, away);
+  if (!rows.length) return '';
+  const count = home.length === away.length ? `${home.length} ` : '';
+  const width = (value, a, b) => (100 * value / (Math.max(a, b) || 1)).toFixed(1);
+  const met = body.h2h?.[0];
+  return `<details class="mt-fold">
+          <summary><span>Compare their last ${count}matches</span>${ICONS.chevron}</summary>
+          <div class="mt-teams"><span>${esc(f.home)}</span><span>Average a match</span><span>${esc(f.away)}</span></div>
+          ${rows.map(([name, a, b]) => `<div class="mt-pair"><p><b>${a.toFixed(1)}</b><span>${name}</span><b>${b.toFixed(1)}</b></p><div class="mt-bars" aria-hidden="true"><i style="width:${width(a, a, b)}%"></i><i style="width:${width(b, a, b)}%"></i></div></div>`).join('')}
+          ${met ? `<p class="mt-line">Last ${esc(met.competition.name)} meeting, ${EVIDENCE_DATE.format(new Date(met.date))}: ${esc(met.home.name)} ${met.score.home}–${met.score.away} ${esc(met.away.name)}.</p>` : ''}
+        </details>`;
+}
+
+// What to expect from the match, from the card; then from the Research Area's answer (`body`) the cards, the referee
+// and the comparison. Without `body` yet it keeps their room; null when there is none.
+const MATCH_REFEREE_MIN = 5; // fewer matches are not an average
+function renderMatchExpected(f, body) {
+  const chance = (market, side, line = null) => recsFigure(f.recommendations?.markets?.find(m => m.market === market)?.options
+    ?.find(o => o.side === side && (o.line ?? null) === line)?.chance);
+  const number = value => (recsFigure(value) == null ? null : value.toFixed(1));
+  const over = chance('goals', 'over', 2.5), both = chance('btts', 'yes');
+  const facts = [['Over 2.5 goals', over == null ? null : chancePercent(over)], ['Both teams to score', both == null ? null : chancePercent(both)],
+    ['Corners', number(recsStory(f.recommendations)?.corners_expected)], ['Cards', number(body?.read?.cards_expected)]].filter(([, value]) => value != null);
+  const referee = body?.referee;
+  const league = recsFigure(referee?.league_cards_per_match) == null ? '' : ` The ${esc(referee.league.name)} average is ${referee.league_cards_per_match.toFixed(1)}.`;
+  return `${facts.length ? `<h2 class="mt-h">Expected in this match</h2>
+        <dl class="mt-facts">${facts.map(([name, value]) => `<div><dd>${value}</dd><dt>${name}</dt></div>`).join('')}</dl>` : ''}
+        ${referee?.name && referee.matches >= MATCH_REFEREE_MIN && recsFigure(referee.cards_per_match) != null
+    ? `<p class="mt-line">Referee <b>${esc(referee.name)}</b> shows <b>${referee.cards_per_match.toFixed(1)}</b> cards a match.${league}</p>` : ''}
+        ${body === undefined ? `<div class="mt-wait${f.referee?.name ? ' has-ref' : ''}"></div>` : body ? renderMatchCompare(f, body) : ''}`;
 }
 
 // A pick's rows, each joined to the card's group of matches, in the card's order; null unless every row joins up.
@@ -737,7 +798,6 @@ function renderRecommendations(f, view = {}) {
   const added = view.added || (() => false);
   const priced = recsPriced(block);
   const clock = priced ? recsClock(block.prices_as_of) : '';
-  const story = renderRecsStory(block, f.home, f.away);
   const short = block.evidence?.version === 'pick-evidence.v2';
   const cards = (block.most_likely || []).map((o, i) => {
     if (short) return renderRecsShortCard(f, o, i, view);
@@ -763,7 +823,7 @@ function renderRecommendations(f, view = {}) {
         ? `<div class="recs-strip${short ? ' is-short' : ''}">${cards}</div>`
         : '<p class="recs-note">The bookmakers haven\'t priced this match yet, so there are no suggestions. They usually appear a day or two before kick-off.</p>'}
     </section>`;
-  if (!priced) return story + mostLikely;
+  if (!priced) return mostLikely;
   const values = (block.value || []).map((item, i) => {
     const leg = recsValueLeg(item, block);
     const info = leg.chance != null ? recsChanceInfo(leg.chance, `recsInfo-value-${i}`) : { button: '', text: '' };
@@ -779,7 +839,7 @@ function renderRecommendations(f, view = {}) {
         ${recsAddButton(`value:${i}`, leg, added(leg))}
       </article>`;
   }).join('');
-  return `${story}${mostLikely}
+  return `${mostLikely}
     <section class="recs-section" aria-labelledby="recsValue">
       <h2 class="recs-title recs-head" id="recsValue">Value</h2>
       ${values || '<p class="recs-note">No value picks on this match today. The prices are about right.</p>'}
@@ -3885,10 +3945,12 @@ const appModule = {
     const crest = league.logo
       ? `<span class="league-crest" aria-hidden="true"><img src="${esc(league.logo)}" alt=""></span>`
       : '';
-    document.getElementById('matchHeader').innerHTML = `
+    const dot = '<span aria-hidden="true">·</span>';
+    const meta = `<div class="match-meta">${crest}<span>${esc(league.name)}</span>${dot}<span>${matchDay(this._selectedDateISO())}</span>${dot}<span>${esc(f.time)}</span></div>`;
+    document.getElementById('matchHeader').innerHTML = renderMatchTop(f, meta) || `
       <div class="match-hero">
         <h1 class="match-teams-title">${esc(f.home)}&nbsp;<span class="match-teams-vs">v</span> ${esc(f.away)}</h1>
-        <div class="match-meta">${crest}<span>${esc(league.name)}</span><span aria-hidden="true">·</span><span>${esc(f.time)}</span><span aria-hidden="true">·</span><span>${esc(this._selectedDateISO())}</span></div>
+        ${meta}
       </div>
     `;
 
@@ -3909,7 +3971,25 @@ const appModule = {
       else document.getElementById('matchMarkets').innerHTML = '<div class="empty-state"><p>No market decisions are available for this fixture yet.</p></div>';
     }
     this.switchTab('match');
+    this._loadMatchTop(f);
     this._loadLineups(f);
+  },
+
+  // The form, the referee and the comparison (D185) come from the Research Area's match answer, after the page is up.
+  // An error or a sample match leaves them out.
+  async _loadMatchTop(f) {
+    const part = name => document.getElementById('matchHeader')?.querySelector(`[data-mt="${name}"]`);
+    if (!part('more')) return;
+    let body = null;
+    if (!f.isPreview) {
+      try {
+        const response = await fetch(`/api/research/matches/${encodeURIComponent(f.id)}`);
+        if (response.ok) body = await response.json();
+      } catch (error) { /* left out */ }
+    }
+    if (this.currentMatch !== f || !part('more')) return;
+    for (const side of ['home', 'away']) part(side).innerHTML = renderMatchForm(body?.teams?.[side]?.last_matches);
+    part('more').innerHTML = renderMatchExpected(f, body);
   },
 
   // Line-ups (D134): from the Research Area's light line-ups route (D135; the names and kickoff are the card's), shown

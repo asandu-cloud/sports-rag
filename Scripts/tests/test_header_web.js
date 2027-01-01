@@ -27,7 +27,7 @@ for (const name of ['Fixtures', 'Matchday', 'Parlays', 'Research Area', 'Researc
 }
 assert.doesNotMatch(html, /app-home/);
 assert.match(html, /id="slipToggle"[^>]*>\s*<span class="slip-toggle-label">Bet slip<\/span>\s*<span class="slip-toggle-count" id="slipToggleCount">0<\/span>/);
-assert.match(html, /\/static\/style\.css\?v=picks-20270101a/);
+assert.match(html, /\/static\/style\.css\?v=match-20270102a/);
 assert.match(html, /\/static\/app\.js\?v=[a-z]+-\d{8}[a-z]/);
 console.log('header markup: ok');
 

@@ -394,9 +394,14 @@ A 12px surface panel: status label, the thesis at reading size with one marked f
 ### Pick Evidence (D83)
 From the owner's approved mockup ("Easier to read", 9 Nov), on the match page only, and only when the card carries
 `pick-evidence.v1` (`SPIX_PICK_EVIDENCE`); without it the page is as before.
-- **How Spix reads it:** a 10px quiet-fill panel above Spix's picks. A 13px tertiary caption, a bold 18px lead
-  sentence, then a three-column list (one column under 600px) of the chance of each result, goals expected and
-  corners expected, each figure once, the dots in tertiary ink. Cup cards get this panel only.
+- **The top of the match page (D185, option A; replaces the "How Spix reads it" panel):** no panel and no borders; the headline
+  carries the figures. League, day and time first, then a line per team: crest, name (52px condensed, 27px on a phone, 19px for a word
+  of 14 letters or more), chance to win and goals expected (34px, 24px), the likelier team's chance in full ink. Under the name its
+  last five results, newest last: won filled cobalt, drawn on the quiet fill, lost outlined, so they read without colour. Then the
+  draw, the lead sentence (24px), "Expected in this match" (28px figures over 16px names), the referee beside the average,
+  and "Compare their last 10 matches", closed at first: five averages as 8px bars that meet in the middle, home in cobalt,
+  away in `--chart-2`, each pair drawn against its longer bar. What Spix does not have is left out. The form, the cards, the referee
+  and the comparison come a moment later into room kept for them. A match without the chances keeps the plain headline.
 - **On each of Spix's picks:** the "why" line gives way to a bold 16px verdict and a 15px secondary detail line,
   then a soft rule and "Past matches at similar odds" with up to three rows (home team, away team, league). Each row
   is a full-width button: the group's name and price range on the left, "won of N" on the right with a chevron, and a
