@@ -265,6 +265,26 @@ def test_the_recent_days_get_live_results_too(run):
     assert found["days"][-1]["parlays"][0]["status"] == "won"
 
 
+def test_how_many_matches_there_were_to_pick_from(run):
+    assert shown(run)["matches"] is None  # not picked yet
+    run()
+    assert shown(run)["matches"] == 2
+    assert shown(run, day="2026-12-20")["matches"] is None
+
+
+def test_a_day_without_matches_counts_none_and_a_missed_day_says_nothing(run):
+    import sqlite3
+
+    run()
+    with sqlite3.connect(run.path) as db:
+        db.executemany("INSERT INTO days VALUES (?, 'parlays.v1', 'x', ?, 0, 0, 0)",
+                       [("2026-12-30", "nothing"), ("2026-12-31", "missed")])
+    assert shown(run, KICKOFF + timedelta(days=6), day="2026-12-30")["matches"] == 0
+    assert shown(run, KICKOFF + timedelta(days=6), day="2026-12-31")["matches"] is None  # the run never looked
+    by_day = {day["date"]: day["matches"] for day in recent(run, "2026-12-31")["days"]}
+    assert by_day["2026-12-30"] == 0 and by_day["2026-12-31"] is None and by_day["2026-12-29"] is None  # replayed
+
+
 # The last two weeks (D178) --------------------------------------------------------------------------------------------
 
 def replay(*days):

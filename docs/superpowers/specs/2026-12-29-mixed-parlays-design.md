@@ -150,7 +150,7 @@ The tab's two weeks in one answer, with the replayed days of 16 to 29 December: 
 A real answer (7 Dec): `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.json`.
 
 ```
-{"schema_version": "parlays.v1", "date", "day_status", "published_at", "previous", "next",
+{"schema_version": "parlays.v1", "date", "day_status", "published_at", "matches", "previous", "next",
  "cards_count": {"yellow": 1, "red": 2, "most": 3},
  "parlays": [{"id", "kind": "mixed_double" | "mixed_treble", "status", "chance", "typical_odds", "typical_now",
    "odds_seen_at", "good_at", "settled_odds", "bets": [{"event_id", "league", "kickoff", "home", "away", "home_logo",
@@ -161,6 +161,8 @@ A real answer (7 Dec): `docs/superpowers/specs/2026-12-29-mixed-parlays-sample.j
 ```
 
 - `day_status`: `not_yet` (picked after 11:00), `published`, `nothing` (nothing good enough today), `missed`, `no_record`.
+- `matches`: how many matches there were to pick from, still to start when the day was picked; 0 is a day without any,
+  null is unknown (not picked yet, missed, no record, or a replayed day).
 - `previous` and `next`: the nearest days with parlays, for browsing the record.
 - `status`: `open`, `odds_dropped` (as last seen, below what makes it good, or no longer offered), `started`, `won`, `lost`,
   `void`, `ungraded` (a match went to extra time, and no 90-minute score is stored).
