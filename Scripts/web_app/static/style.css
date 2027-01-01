@@ -1311,26 +1311,47 @@ button.fixture-teams:hover { color: var(--accent-l); }
 .recs-ev-count .icon { color: var(--text3); }
 .recs-ev-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--chart-track); overflow: hidden; }
 .recs-ev-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
-/* Priced like this (D160): a tag on each row, what the price said under the count, and its mark on the bar. */
-.recs-ev-head .recs-ev-cap:last-child { white-space: nowrap; }
-.recs-ev-row.is-priced { padding-bottom: 11px; }
-.recs-ev-row.is-priced .recs-ev-name b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.recs-ev-name .recs-ev-tag, .recs-legend .recs-ev-tag {
-  font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-stretch: var(--label-stretch);
-  padding: 1px 6px; border-radius: 2px; white-space: nowrap; line-height: 1.4;
+/* The short card (D183, the owner's "Easier to read" mockup of 31 Dec): three text sizes, 20px for the bet and its odds,
+   17px for the reason's heading, 16px for reading. The past matches open under their sentence. */
+.recs-strip.is-short { align-items: flex-start; }
+.recs-card.is-short { flex: 1 0 90%; min-width: 0; gap: 20px; padding: 20px 18px 18px; border-radius: 16px; }
+@media (min-width: 700px) { .recs-card.is-short { flex: 1 0 270px; max-width: 460px; } }
+.recs-short-top { display: grid; gap: 4px; }
+.recs-short-pick { margin: 0; font-size: 20px; font-weight: 750; font-stretch: 92%; line-height: 1.25; text-wrap: balance; }
+.recs-short-chance { margin: 0; font-size: 16px; color: var(--text2); }
+.recs-reason { display: grid; gap: 6px; }
+.recs-reason h4 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.recs-reason p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text2); text-wrap: pretty; }
+.recs-past { border-block: 1px solid var(--border); }
+.recs-past summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 56px; padding: 12px 0; font-size: 16px; line-height: 1.45; cursor: pointer; list-style: none;
 }
+.recs-past summary::-webkit-details-marker { display: none; }
+.recs-past summary .icon { flex: none; width: 18px; height: 18px; color: var(--accent-l); transform: rotate(90deg); }
+.recs-past[open] summary .icon { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: no-preference) { .recs-past summary .icon { transition: transform .18s var(--ease); } }
+.recs-past-in { display: grid; gap: 4px; padding: 2px 0 12px; }
+.recs-past-detail { margin: 0 0 10px; font-size: 16px; line-height: 1.5; color: var(--text2); }
+.recs-past-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 4px; font-size: 14px; color: var(--text2); }
+.recs-past-key span { display: inline-flex; align-items: center; gap: 7px; }
+.recs-key-bar { width: 18px; height: 8px; border-radius: 4px; background: var(--accent); }
+.recs-key-mark { width: 3px; height: 16px; border-radius: 2px; background: var(--text); }
+.recs-past-row { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 8px; border-radius: 8px; text-align: left; }
+.recs-past-row:hover { background: var(--surface-hover); }
+.recs-past-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 16px; line-height: 1.35; }
+.recs-past-count { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--text2); font-variant-numeric: tabular-nums; }
+.recs-past-count b { color: var(--text); }
+.recs-past-count .icon { color: var(--text3); }
+.recs-past-bar { position: relative; display: block; height: 8px; margin-top: 9px; border-radius: 4px; background: var(--chart-track); }
+.recs-past-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.recs-ev-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.recs-ev-tag { display: block; width: fit-content; margin-top: 10px; padding: 1px 8px; border-radius: 4px; font-size: 14px; font-weight: 650; line-height: 1.5; }
 .recs-ev-tag.is-backs { background: var(--marker); color: var(--on-marker); }
 .recs-ev-tag.is-against { background: var(--amber-dim); color: var(--amber); }
-.recs-ev-tag.is-priced { color: var(--text3); padding-left: 0; padding-right: 0; }
-.recs-ev-count.is-priced { display: inline-grid; justify-items: end; line-height: 1.25; }
-.recs-ev-top { display: inline-flex; align-items: center; gap: 4px; }
-.recs-ev-said { font-size: 13px; color: var(--text3); }
-.recs-ev-bar.is-priced { position: relative; overflow: visible; }
-.recs-ev-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-.recs-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; font-size: 13px; color: var(--text3); }
-.recs-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.recs-legend-bar { width: 18px; height: 4px; border-radius: 2px; background: var(--accent); }
-.recs-legend-mark { width: 2px; height: 12px; border-radius: 1px; background: var(--text); }
+.recs-card.is-short .recs-fig { font-size: 20px; font-stretch: 88%; }
+.recs-card.is-short .recs-add { min-height: 46px; padding: 0 18px 0 14px; border-radius: 12px; font-size: 16px; }
+.recs-card.is-short .recs-waiting { flex: none; font-size: 16px; line-height: 1.5; color: var(--text2); }
 .recs-waiting { margin: 0; flex: 1; font-size: 14px; color: var(--text3); }
 
 /* The sample match (D84, ?preview=evidence): says plainly that it is a past match shown as a preview. */
