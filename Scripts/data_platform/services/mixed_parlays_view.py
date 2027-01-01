@@ -1,7 +1,8 @@
 """The day's mixed parlays as the parlays tab and the match cards show them (tracker D171, ``parlays.v1``).
 
 Compiled from the record (``mixed_parlays_store``): the picks and their reasons as published, each match's names and
-kickoff as they stand now, and the typical odds as last archived. A day without parlays says why. No bookmaker is named.
+kickoff as they stand now, and the typical odds as last archived. A day without parlays says why, with the ``matches`` there
+were to pick from (still to start when the day was picked; null when nobody looked). No bookmaker is named.
 A day shows its newest rules' parlays (D179); what older rules picked beside them is never shown or counted.
 
 Results are the record's, written by the morning's refresh. Until then a match that has ended is graded here from the
@@ -144,7 +145,7 @@ def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optio
     gives the live feed's last answers, for matches under way or over whose bets the record has not settled."""
     asked = day or rules.local_day(now)
     body = {"schema_version": SCHEMA_VERSION, "date": asked, "day_status": _day_status(None, asked, now),
-            "published_at": None, "cards_count": dict(CARDS_COUNT), "previous": None, "next": None, "parlays": []}
+            "published_at": None, "matches": None, "cards_count": dict(CARDS_COUNT), "previous": None, "next": None, "parlays": []}
     if not Path(path).exists():
         return body
     with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)) as db:
@@ -155,7 +156,7 @@ def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optio
             (picked,) = db.execute("SELECT MAX(p.day) FROM parlays p JOIN parlay_bets l ON l.parlay_id = p.id "
                                    f"WHERE p.version = {NEWEST.format('p')} AND l.fixture_id = ?", (int(event_id),)).fetchone()
             asked = picked or asked
-        row = db.execute("SELECT status, published_at, version FROM days WHERE day = ? ORDER BY version DESC",
+        row = db.execute("SELECT status, published_at, version, matches FROM days WHERE day = ? ORDER BY version DESC",
                          (asked,)).fetchone()
         version = row["version"] if row else None
         beside = {name: db.execute(f"SELECT {pick}(day) FROM days WHERE version = {NEWEST.format('days')} AND "
@@ -168,8 +169,9 @@ def answer(path: Path, *, now: datetime, archive: Path, facts: Facts, day: Optio
             "b.odds_seen_at, b.result, b.chance FROM parlay_bets l JOIN parlays p ON p.id = l.parlay_id JOIN bets b "
             "ON b.day = p.day AND b.version = p.version AND b.fixture_id = l.fixture_id AND b.bet_id = l.bet_id "
             "WHERE p.day = ? AND p.version = ? ORDER BY l.parlay_id, l.position", (asked, version))]
+    picked_on = row is not None and row["status"] in ("published", "nothing")  # a missed day's row holds no real count
     body.update(date=asked, day_status=_day_status(row["status"] if row else None, asked, now), **beside,
-                published_at=row["published_at"] if row and row["status"] in ("published", "nothing") else None)
+                published_at=row["published_at"] if picked_on else None, matches=row["matches"] if picked_on else None)
     if event_id is not None:
         with_match = {bet["parlay_id"] for bet in bets if bet["fixture_id"] == int(event_id)}
         parlays = [parlay for parlay in parlays if parlay["id"] in with_match]
@@ -272,5 +274,5 @@ def recent(path: Path, *, now: datetime, archive: Path, facts: Facts,
             found.append({**answer(path, now=now, archive=archive, day=day, live=live,
                                    facts=lambda asked: {i: known[i] for i in asked if i in known}), "replayed": False})
         elif day in before:
-            found.append({**before[day], "previous": None, "next": None, "replayed": True})
+            found.append({**before[day], "matches": None, "previous": None, "next": None, "replayed": True})
     return {"schema_version": RECENT_VERSION, "today": today.isoformat(), "days": found}

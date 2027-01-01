@@ -6760,6 +6760,19 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
     Within luck: the money does not separate the cut-offs. 0.25 rests on the seven seasons of cards.
   - Waits for the owner. Nothing changed. Script and output: `Research/card-referee-cutoff-2026-12-30/`.
 
+### D184: How many matches there were to pick from (1 Jan; the owner approved the frontend's words; backend)
+
+On a day without football the Parlays tab said "Nothing was good enough", as on 31 December. Each day of `/api/parlays` and
+`/api/parlays/recent` now carries `matches`: the matches still to start, with time enough before kickoff, when the day was
+picked. 0 means there was nothing to pick from (no football, or only early kickoffs); null means unknown: not picked yet,
+no record, a replayed day, or a missed day, whose row stores 0 though nobody looked. Read from the `days` table as stored:
+no pick, schema, switch or `.env` change. The frontend's words change only on 0. Suite 4,293 passed, 5 skipped.
+
+**1 January findings, read on the server.** Version 3's first day was recorded at 11:19 with versions 1 and 2 beside it: 2
+doubles and 1 treble from 13 matches. The lowest strictness dropped three referees version 2 used (about 0.02, 0.16 and 0.20)
+and kept two (about 0.28 and 0.31). All eight of its other bets gave rest days as their first reason, in a week when teams play
+every three days: look again on normal weeks, for D181 too (rest was the reason for 32 of 106 picks on 31 December).
+
 ### D182: Parlays, version 3: a card bet needs a clearly strict referee (31 Dec; owner: "yes to both"; backend)
 
 - Version 2 with one change: strictness above 0.25 (about 0.35 cards a match above the league). The evidence is under D179's finding of
