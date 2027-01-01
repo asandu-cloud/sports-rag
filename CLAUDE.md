@@ -37,9 +37,9 @@ in the tracker before touching an older piece of work.
   release `prod-YYYY-MM-DD-HHMM` (UTC) and restarts the website, fixtures-live, the bot and the dashboard. Confirm on
   the server that it landed (git reflog time, unit restart times); on 24 Dec a release landed 16 hours late. Roll back
   with `deploy/rollback.sh <tag>`. The Tailscale CI key expires early March 2027.
-- **Latest release:** 6587a2a, tag `prod-2026-12-31-1003` (31 Dec 12:03 EET; D182 parlays version 3 and D181's
-  hidden comparison for Spix's picks, switch still `likeliest`). Way back: version 3 days exist since 1 Jan, so NOT
-  76ef846; a small release taking `mixed_parlays_v3` out of `RULES` (tracker D182).
+- **Latest release:** ad31cce, tag `prod-2027-01-01-1842` (1 Jan 20:42 EET; D183 Spix's picks short card and
+  D184 the parlays days' match count, display only). Way back for these: 6587a2a / `prod-2026-12-31-1003` while the
+  switch is `likeliest`. For parlays version 3: a small release taking `mixed_parlays_v3` out of `RULES`, not 76ef846.
 - **Live switches** (server, 27 Dec): `SPIX_MARKET_ANCHOR=full`, `SPIX_SELECTION_POLICY=market_value` (every
   bookmaker, 2% value threshold, price confirmation failing closed), `SPIX_CARDS_REFERENCE=pinnacle`,
   `SPIX_BEST_BETS=likeliest`, `SPIX_NEW_MARKETS=on` (since 23 Dec), `SPIX_PICK_EVIDENCE=priced`,
@@ -106,7 +106,7 @@ in the tracker before touching an older piece of work.
     `Index/price_table.sqlite3`; no paid calls. Way back: any earlier release.
   - D183 Spix's picks short card with the reason and no_candidate words (owner approved the design and build 1 Jan,
     frontend) and D184 each parlays day's `matches` count with the words for a day without matches (backend and
-    frontend): **merged, not released.** Display and read-only data only. D183 must be live before
+    frontend): **released 1 Jan 20:42 EET** (owner). Display and read-only data only. D183 must be live before
     `SPIX_BEST_BETS=reasoned`. Way back: the release before them, while the switch is `likeliest`.
   - D149 staging (merged, not set up): the task 4 one-off chmod, the first staging set-up and the rollback rehearsal
     wait for the owner; cyber's `spix-staging` sudo follow-up is held.
