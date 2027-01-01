@@ -51,11 +51,10 @@ assert.match(note, /^<p class="preview-note">/);
 assert.equal(text(note), 'Preview. Brighton v Brentford was played on 8 Nov. It is shown here as a sample match so the pick evidence can be seen while no club matches are on. It is not a real fixture today.');
 assert.doesNotMatch(h.renderPreviewNote({ home: '<b>A</b>', away: 'B' }), /<b>A<\/b>/);
 
-// The saved card draws the whole feature with the current helpers: the story, a verdict and rows on every pick, and
+// The saved card draws the whole feature with the current helpers: a verdict and rows on every pick, and
 // a sheet behind every row.
 const f = { id: moved.fixture.event_id, league: 'EPL', home: 'Brighton', away: 'Brentford', recommendations: h.recommendationsFor(moved, '') };
 const page = h.renderRecommendations(f);
-assert.equal(count(page, 'class="recs-story"'), 1);
 assert.equal(count(page, 'class="recs-verdict"'), saved.recommendations.most_likely.length);
 saved.recommendations.most_likely.forEach((item, i) => item.evidence.groups.forEach(group => {
   assert.notEqual(h.renderEvidenceSheet(f, `${i}:${group.key}`), '', `${i}:${group.key}`);

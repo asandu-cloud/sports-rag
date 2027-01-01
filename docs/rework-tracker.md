@@ -6785,6 +6785,23 @@ every three days: look again on normal weeks, for D181 too (rest was the reason 
   `parlays.v3`, so the page would fail while such a parlay is still open (`MINIMUM` in `mixed_parlays_view.py`). Take `mixed_parlays_v3` out of `RULES` in a
   small release instead; days recorded keep version 3. Before the first morning run, the release before it is safe.
 
+### D185: The new top of the match page (2 Jan; owner: "do option a, you can build it and send it to the orchestrator"; frontend)
+
+The "How Spix reads it" panel is gone; its figures are the headline, with more stats (owner: "lets add more stats to it"). Mockup, option A:
+https://claude.ai/artifact/VB6hSbeFGimKtw8hhYL814; looks in DESIGN.md, "The top of the match page". The page before it is the start commit.
+- **From the card, at once:** each team's chance and goals expected, the draw, the lead sentence, over 2.5 goals, both teams to score,
+  corners. The day reads "Fri 1 Jan", also on the plain headline that matches without the chances keep.
+- **From `/api/research/matches/{id}`, a moment later (about 0.5 s on the server, 3 s for the first match):** last five results, expected
+  cards, the referee's cards a match beside the competition's average (from 5 matches), averages of the last ten matches (from 3) and
+  the last meeting, named by its competition because Spix does not store every cup. An error, or the refresh's 503, leaves them out.
+  No new route, no paid request: the line-ups in that answer are the ones the page already asks for.
+- Display only: no pick, schema or `.env` change. `app.js` and `style.css` are `match-20270102a`. New test `test_match_top_web.js`. Way
+  back: the release before it.
+- Checked in the app on Brighton v Brentford (8 Nov) and Everton v Chelsea (17 Oct) with their stats from the Mac's copy: desktop, phone,
+  light, dark, open, waiting (the picks do not move), failed, the longest names. Not yet checked against the server's data in the built page.
+- **Found, not fixed:** in Line-ups, "Most starts, last 5" beside a long team name makes the page wider than a phone (Mönchengladbach).
+- The mockup's Matchday part (a day bar and time filters) is not decided.
+
 ### D183: The short card for Spix's picks, with the reason (1 Jan; owner: "the new design looks good. go ahead and build it"; frontend)
 
 The words for D181, on a card that is easier to read on a phone (owner, 31 Dec: "make the text less hard on the eyes").

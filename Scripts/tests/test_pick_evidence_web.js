@@ -1,4 +1,4 @@
-// Pick evidence (D82 data, D83 display): "How Spix reads it" above the picks, and under each Most likely pick a
+// Pick evidence (D82 data, D83 display): under each Most likely pick a
 // verdict, a detail line and past matches at similar odds, each opening a sheet of those matches. Built from the
 // owner's approved mockup ("Easier to read"). A card or pick without these keys renders exactly as before.
 // No browser or network.
@@ -11,7 +11,7 @@ const helpersStart = source.indexOf('// ----- Pure render helpers');
 const helpersEnd = source.indexOf('// ----- End of pure render helpers -----');
 assert.ok(helpersStart >= 0 && helpersEnd > helpersStart);
 const h = Function('esc', source.slice(helpersStart, helpersEnd)
-  + 'return { renderRecommendations, renderRecsBoardCard, renderRecsStory, renderEvidenceSheet, plainVerdict };')(esc);
+  + 'return { renderRecommendations, renderRecsBoardCard, renderEvidenceSheet, plainVerdict };')(esc);
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const count = (haystack, needle) => haystack.split(needle).length - 1;
 
@@ -79,7 +79,7 @@ const pickEvidence = [
 ];
 const full = { ...plain, story, evidence, most_likely: plain.most_likely.map((item, i) => ({ ...item, evidence: pickEvidence[i] })) };
 const fixture = block => ({ id: '1557458', league: 'EPL', home: 'Brighton', away: 'Brentford', time: '14:00', recommendations: block });
-const NEW = ['recs-story', 'recs-verdict', 'recs-detail', 'recs-ev', 'data-recs-evidence'];
+const NEW = ['recs-verdict', 'recs-detail', 'recs-ev', 'data-recs-evidence'];
 
 // Switch off: nothing new, and the pick keeps its "why" line.
 const before = h.renderRecommendations(fixture(plain));
@@ -101,24 +101,8 @@ for (const block of broken) assert.equal(h.renderRecommendations(fixture(block))
 // The board card does not change.
 assert.equal(h.renderRecsBoardCard(fixture(full)), h.renderRecsBoardCard(fixture(plain)));
 
-// How Spix reads it: the lead, then each figure once.
-const storyHtml = h.renderRecsStory(full, 'Brighton', 'Brentford');
-assert.match(storyHtml, /^\s*<section class="recs-story" aria-label="How Spix reads it">/);
-assert.match(text(storyHtml), /^How Spix reads it Brighton are favourites, with goals expected at both ends\./);
-assert.match(text(storyHtml), /Chance of each result Brighton 51% · Draw 24% · Brentford 25%/);
-assert.match(text(storyHtml), /Goals expected Brighton 1\.9 · Brentford 1\.3/);
-assert.match(text(storyHtml), /Corners expected 9\.5/);
-// A missing figure leaves out its cell; a story without its chances shows nothing.
-const noGoals = h.renderRecsStory({ ...full, story: { ...story, goals_expected: null, corners_expected: null } }, 'Brighton', 'Brentford');
-assert.doesNotMatch(noGoals, /Goals expected|Corners expected/);
-assert.match(text(noGoals), /Chance of each result/);
-assert.equal(h.renderRecsStory({ ...full, story: { ...story, result_chances: null } }, 'Brighton', 'Brentford'), '');
-assert.equal(h.renderRecsStory(plain, 'Brighton', 'Brentford'), '');
-assert.doesNotMatch(h.renderRecsStory({ ...full, story: { ...story, lead: '<b>x</b>' } }, '<i>A</i>', 'B'), /<b>x<\/b>|<i>A<\/i>/);
-// A cup card has the story and no evidence: the story shows, the picks are as before.
-const cup = h.renderRecommendations(fixture({ ...plain, story }));
-assert.equal(count(cup, 'class="recs-story"'), 1);
-assert.equal(cup.replace(storyHtml, ''), before);
+// A cup card has the story and no evidence: the story is the page's top (D185, test_match_top_web.js), the picks are as before.
+assert.equal(h.renderRecommendations(fixture({ ...plain, story })), before);
 
 // The backend's verdicts in plain words (D157); a sentence the map does not know shows as it comes.
 assert.equal(h.plainVerdict('All three groups agree.'), 'Past matches back this bet.');
@@ -133,10 +117,9 @@ assert.equal(h.plainVerdict('Two of the three groups lean against it.'), 'Most p
 assert.equal(h.plainVerdict('In line with the price.'), 'Past matches went about as the price said.');
 assert.equal(h.plainVerdict(''), '');
 
-// With the evidence: the story first, then each pick's verdict, detail and rows instead of its "why".
+// With the evidence: each pick's verdict, detail and rows instead of its "why".
 const names = code => ({ EPL: 'Premier League', Championship: 'Championship' })[code] || code;
 const after = h.renderRecommendations(fixture(full), { leagueName: names });
-assert.ok(after.indexOf('class="recs-story"') < after.indexOf('id="recsMostLikely"'));
 assert.equal(count(after, 'class="recs-why"'), 0);
 assert.equal(count(after, 'class="recs-verdict"'), 3);
 assert.equal(count(after, 'class="recs-detail"'), 2, 'an empty detail is left out');
