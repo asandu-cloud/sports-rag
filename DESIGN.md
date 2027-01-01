@@ -401,6 +401,13 @@ From the owner's approved mockup ("Easier to read", 9 Nov), on the match page on
   then a soft rule and "Past matches at similar odds" with up to three rows (home team, away team, league). Each row
   is a full-width button: the group's name and price range on the left, "won of N" on the right with a chevron, and a
   4px bar (cobalt on the chart track) beneath. Hover is the surface-hover fill.
+- **The short card (D183, on `pick-evidence.v2` reads; replaces the two points above for Spix's picks):** made to be read on a
+  phone. Three text sizes: 20px for the bet (sentence case) and its odds, 17px bold for the reason's heading, 16px for
+  reading; 14px only for the key and the tags. 16px radius, 20px between parts, 90% of the strip on a phone so the next
+  card shows. Top to bottom: the bet and its chance, the reason as a heading and one whole sentence, one sentence on past
+  matches between two rules, the odds and Add to slip (46px). That sentence opens the past matches: the key once (blue bar
+  "came in", upright mark "what the price said"), then a row per team and one for the league, "6 of 10" over an 8px bar.
+  A tag only when it says something: "Backs it" on lime, "Against it" on amber. The price's own figure is in the sheet.
 - **The sheet:** a native modal dialog (14px radius, Lift shadow, overlay backdrop), up to 680px wide. A label
   naming the pick, a condensed uppercase title, one plain sentence on how the group was chosen, the count marked in
   lime ("9 of 12") with what it means, then a table of the matches: date and season, the match from the group's side

@@ -17,10 +17,10 @@ const ICONS = {
   chevron: '<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 // Content for add-to-slip buttons: icon only on compact buttons, icon plus label on market buttons.
-function addButtonContent(added, withLabel) {
+function addButtonContent(added, withLabel, label = 'Add') {
   const icon = added ? ICONS.check : ICONS.plus;
   return withLabel
-    ? `${icon}<span>${added ? 'Added' : 'Add'}</span>`
+    ? `${icon}<span>${added ? 'Added' : label}</span>`
     : `${icon}<span class="sr-only">${added ? 'Remove from slip' : 'Add to slip'}</span>`;
 }
 
@@ -330,8 +330,8 @@ function recsLineIndex(market, asked, listed = null) {
   return at >= 0 ? at : Math.floor(pairs.length / 2);
 }
 
-function recsAddButton(ref, leg, added) {
-  return `<button type="button" class="recs-add${added ? ' added' : ''}" data-recs-add="${esc(ref)}" aria-label="${added ? 'Remove' : 'Add'} ${esc(leg.label)} ${added ? 'from' : 'to'} your bet">${addButtonContent(added, true)}</button>`;
+function recsAddButton(ref, leg, added, label) {
+  return `<button type="button" class="recs-add${added ? ' added' : ''}" data-recs-add="${esc(ref)}" aria-label="${added ? 'Remove' : 'Add'} ${esc(leg.label)} ${added ? 'from' : 'to'} your bet">${addButtonContent(added, true, label)}</button>`;
 }
 
 // ----- Pick evidence (pick-evidence.v1 from the backend, D82; display D83 from the owner's "Easier to read" mockup) -----
@@ -409,7 +409,7 @@ function recsEvidenceRow(index, row, league) {
 // ----- Priced like this (pick-evidence.v2, D160): past matches where the same bet was priced like tonight -----
 // Each pick carries its own rows, and each row is judged against what the price said for those matches.
 const PRICED_TAGS = { agrees: 'Backs it', in_line: 'As priced', leans_against: 'Against it' };
-const PRICED_TAG_CLASS = { agrees: 'is-backs', in_line: 'is-priced', leans_against: 'is-against' };
+const PRICED_TAG_CLASS = { agrees: 'is-backs', leans_against: 'is-against' };
 
 // A pick's rows as sent; null unless the card is v2 and every row adds up.
 function recsPricedEvidence(block, item) {
@@ -459,50 +459,84 @@ function pricedVerdict(rows, league, fallback) {
   return 'Past matches point both ways.';
 }
 
+// The tag a row earns when its matches beat the price, or fell short of it, by more than luck; nothing in between.
 function recsPricedTag(state) {
-  return Object.prototype.hasOwnProperty.call(PRICED_TAGS, state)
+  return Object.hasOwn(PRICED_TAG_CLASS, state)
     ? `<span class="recs-ev-tag ${PRICED_TAG_CLASS[state]}">${PRICED_TAGS[state]}</span>` : '';
 }
 
 function recsPricedRow(index, row, league) {
-  const name = recsPricedName(row, league);
-  const said = row.expected.toFixed(1);
   const tag = PRICED_TAGS[row.state];
-  const range = Number.isFinite(row.chance_from) && Number.isFinite(row.chance_to)
-    ? ` at <span class="recs-ev-odds">${recsPricedRange(row.chance_from, row.chance_to)}</span>` : '';
   const mark = Math.min(100, Math.max(0, 100 * row.expected / row.of)).toFixed(1);
   return `
-        <button type="button" class="recs-ev-row is-priced" data-recs-evidence="${index}:${esc(row.key)}" aria-haspopup="dialog" aria-label="${esc(`${name}: came in ${row.won} of ${row.of}, the price said ${said}.${tag ? ` ${tag}.` : ''} See the matches`)}">
-          <span class="recs-ev-name"><b>${esc(name)} ${recsPricedTag(row.state)}</b><span>${row.of} ${row.of === 1 ? 'match' : 'matches'}${range}</span></span>
-          <span class="recs-ev-count is-priced"><span class="recs-ev-top"><b>${row.won}</b> of ${row.of} ${ICONS.chevron}</span><span class="recs-ev-said">price said ${said}</span></span>
-          <span class="recs-ev-bar is-priced" aria-hidden="true"><i style="width:${(100 * row.won / row.of).toFixed(1)}%"></i><span class="recs-ev-mark" style="left:${mark}%"></span></span>
-        </button>`;
+          <button type="button" class="recs-past-row" data-recs-evidence="${index}:${esc(row.key)}" aria-haspopup="dialog" aria-label="${esc(`${recsPricedName(row, league)}: came in ${row.won} of ${row.of}, the price said ${row.expected.toFixed(1)}.${tag ? ` ${tag}.` : ''} See the matches`)}">
+            <span class="recs-past-top"><span>${esc(row.team || league || 'League')}</span><span class="recs-past-count"><b>${row.won}</b> of ${row.of} ${ICONS.chevron}</span></span>
+            <span class="recs-past-bar" aria-hidden="true"><i style="width:${(100 * row.won / row.of).toFixed(1)}%"></i><span class="recs-ev-mark" style="left:${mark}%"></span></span>
+            ${recsPricedTag(row.state)}
+          </button>`;
 }
 
-function renderPricedNote(block, item, index, leagueName) {
+// One sentence on the past matches, which opens their bars (D183). The detail line joins them on a pick without a reason.
+function renderPricedNote(block, item, index, leagueName, open) {
   const evidence = recsPricedEvidence(block, item);
   if (!evidence) {
     const corners = item.market === 'corners' ? ' Corners prices go back only to 9 Oct.' : '';
     return `<p class="recs-waiting">Not enough past matches priced like this yet.${corners}</p>`;
   }
   const league = block.evidence.competition ? leagueName(block.evidence.competition) : '';
-  return `<div class="recs-evidence-note">
-        <p class="recs-verdict">${esc(pricedVerdict(evidence.rows, league, plainVerdict(evidence.verdict)))}</p>
-        ${evidence.detail ? `<p class="recs-detail">${esc(evidence.detail)}</p>` : ''}
-      </div>
-      <div class="recs-ev">
-        <p class="recs-ev-head"><span class="recs-ev-cap">How often it came in at this price</span><span class="recs-ev-cap">Came in</span></p>${evidence.rows.map(row => recsPricedRow(index, row, league)).join('')}
-      </div>`;
+  return `<details class="recs-past" data-recs-past="${index}"${open ? ' open' : ''}>
+        <summary><span>${esc(pricedVerdict(evidence.rows, league, plainVerdict(evidence.verdict)))}</span>${ICONS.chevron}</summary>
+        <div class="recs-past-in">
+          ${evidence.detail && !item.reason ? `<p class="recs-past-detail">${esc(evidence.detail)}</p>` : ''}
+          <p class="recs-past-key"><span><i class="recs-key-bar"></i>came in</span><span><i class="recs-key-mark"></i>what the price said</span></p>${evidence.rows.map(row => recsPricedRow(index, row, league)).join('')}
+        </div>
+      </details>`;
 }
 
-// What the bar and the tags mean, once under the Spix's picks heading.
-function renderPricedLegend() {
-  return `<p class="recs-legend"><span><i class="recs-legend-bar"></i>came in</span><span><i class="recs-legend-mark"></i>what the price said</span><span>${recsPricedTag('agrees')} beat the price by more than luck</span><span>${recsPricedTag('leans_against')} fell short by more than luck</span></p>`;
+// Why a pick is there (D181's `reason`): the Parlays tab's heading (plyReason), worked out from the bet and the
+// figures together, then one whole sentence. Null without a reason, or with one that lacks its figures.
+function recsReason(item, match) {
+  const r = item.reason;
+  const title = r && plyReason({ ...item, home: match.home, away: match.away })?.title;
+  if (!title) return null;
+  const team = r.team === 'home' ? match.home : match.away;
+  const matches = n => pluralise(n, 'match', 'matches');
+  const usual = () => (Math.round(r.usual_goals) === r.goals ? r.usual_goals.toFixed(1) : Math.round(r.usual_goals));
+  const lines = {
+    strict_referee: () => (Number.isFinite(r.average) && Number.isFinite(r.league_average)
+      ? `This referee shows ${r.average.toFixed(1)} cards a match. The league average is ${r.league_average.toFixed(1)}.` : ''),
+    form: () => (title.startsWith('Winning run') ? `${team} have won their last ${matches(r.win_streak)}.`
+      : `${team} took ${r.points.toFixed(1)} points a match over ${matches(r.matches)}. The usual is ${r.usual_points.toFixed(1)}.`),
+    finishing: () => `${team} scored ${pluralise(r.goals, 'goal')} in ${matches(r.matches)}. Shots like theirs usually bring about ${usual()}.`,
+    keeping: () => `${team} let in ${pluralise(r.goals, 'goal')} in ${matches(r.matches)}. Shots like those usually bring about ${usual()}.`,
+    scoreless: () => `${team} have gone ${matches(r.matches_without_goal)} without a goal.`,
+    rest: () => `${team} played ${pluralise(r.days, 'day')} before this match.`,
+    nothing_to_play_for: () => `${team} are ${plyNth(r.place)} of ${r.teams}, late in the season.`,
+    price: () => 'There is no run or trend behind this one.',
+  };
+  const line = Object.hasOwn(lines, r.kind) ? lines[r.kind]() : '';
+  return line ? { title, line } : null;
+}
+
+// One of Spix's picks on a Priced like this read (D183, the owner's approved mockup): short until its past matches open.
+function renderRecsShortCard(f, item, index, view) {
+  const block = f.recommendations;
+  const reason = recsReason(item, f);
+  const added = (view.added || (() => false))(item);
+  return `
+    <article class="recs-card is-short">
+      <div class="recs-short-top">
+        <h3 class="recs-short-pick">${esc(item.label)}</h3>
+        <p class="recs-short-chance">${esc(recsChance(item))}</p>
+      </div>
+      ${reason ? `<div class="recs-reason"><h4>${esc(reason.title)}</h4><p>${esc(reason.line)}</p></div>` : ''}
+      ${renderPricedNote(block, item, index, view.leagueName || (code => code), view.past?.[index])}
+      <div class="recs-card-foot"><span class="recs-fig">${recsPrice(item.typical_price)}</span>${recsAddButton(`ml:${index}`, item, added, 'Add to slip')}</div>
+    </article>`;
 }
 
 // The verdict and detail, then the rows; a pick without evidence keeps its "why" line.
 function renderRecsPickNote(block, item, index, leagueName = code => code) {
-  if (block?.evidence?.version === 'pick-evidence.v2') return renderPricedNote(block, item, index, leagueName);
   const evidence = recsPickEvidence(block, item);
   if (!evidence) return item.why ? `<p class="recs-why">${esc(item.why)}</p>` : '<p class="recs-why"></p>';
   const league = block.evidence.competition ? leagueName(block.evidence.competition) : '';
@@ -687,6 +721,8 @@ const RECS_GAPS = {
     "No Spix's picks in the European cups. You can still explore every market."],
   no_priced_rows: ["No Spix's picks on this match. None of the likely bets has enough past matches at a similar price to check it against. You can still explore every market below.",
     'No pick here: too few past matches at a similar price. You can still explore every market.'],
+  no_candidate: ["No Spix's picks on this match. None of the likely bets has odds Spix would pick. You can still explore every market below.",
+    'No pick here: none of the likely bets has odds Spix would pick. You can still explore every market.'],
   unavailable: ["Spix can't check its picks right now, so none are shown. Please look again later. You can still explore every market below.",
     "Spix can't check its picks right now. Please look again later."],
 };
@@ -702,7 +738,9 @@ function renderRecommendations(f, view = {}) {
   const priced = recsPriced(block);
   const clock = priced ? recsClock(block.prices_as_of) : '';
   const story = renderRecsStory(block, f.home, f.away);
+  const short = block.evidence?.version === 'pick-evidence.v2';
   const cards = (block.most_likely || []).map((o, i) => {
+    if (short) return renderRecsShortCard(f, o, i, view);
     const info = recsChanceInfo(o.chance, `recsInfo-ml-${i}`);
     return `
     <article class="recs-card">
@@ -722,7 +760,7 @@ function renderRecommendations(f, view = {}) {
         ${clock ? `<span class="recs-asof">Prices as of ${clock}</span>` : ''}
       </div>
       ${priced && gap ? `<p class="recs-note recs-gap">${esc(gap[0])}</p>` : priced
-        ? `${(block.most_likely || []).some(o => recsPricedEvidence(block, o)) ? renderPricedLegend() : ''}<div class="recs-strip">${cards}</div>`
+        ? `<div class="recs-strip${short ? ' is-short' : ''}">${cards}</div>`
         : '<p class="recs-note">The bookmakers haven\'t priced this match yet, so there are no suggestions. They usually appear a day or two before kick-off.</p>'}
     </section>`;
   if (!priced) return story + mostLikely;
@@ -4057,6 +4095,11 @@ const appModule = {
       else if (add) this._recsAdd(match, add.dataset.recsAdd);
       else if (evidence) this._openEvidenceSheet(match, evidence.dataset.recsEvidence);
     });
+    // A pick's past matches stay open when the lists are drawn again. `toggle` does not bubble.
+    container.addEventListener('toggle', event => {
+      const past = event.target.dataset?.recsPast;
+      if (past !== undefined && this.currentMatch) this._recsView(this.currentMatch).past[past] = event.target.open;
+    }, true);
     // On phones a sideways swipe over the line moves it, like the − / + buttons.
     let touch = null;
     container.addEventListener('touchstart', event => {
@@ -4074,7 +4117,7 @@ const appModule = {
 
   _recsView(f) {
     this._recsViews = this._recsViews || {};
-    return (this._recsViews[f.id] = this._recsViews[f.id] || { open: null, line: {}, fam: null, famOpen: {} });
+    return (this._recsViews[f.id] = this._recsViews[f.id] || { open: null, line: {}, fam: null, famOpen: {}, past: {} });
   },
 
   _recsSlipKey(f, leg) {
@@ -4091,8 +4134,10 @@ const appModule = {
       : null;
     const focusValue = focusKey ? active.dataset[focusKey] : null;
     const view = { ...this._recsView(f), added: leg => slip.legs.some(l => l.key === this._recsSlipKey(f, leg)) };
+    const swiped = host.querySelector('.recs-strip')?.scrollLeft || 0;
     host.innerHTML = renderRecommendations(f, { ...view, leagueName: code => this.LEAGUES.find(l => l.id === code)?.name || code })
       + renderMarketExplorer(f, view);
+    if (swiped) host.querySelector('.recs-strip').scrollLeft = swiped; // the card just added stays in view
     if (!focusKey) return;
     const attr = focusKey.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
     const target = [...host.querySelectorAll(`[data-${attr}]`)].find(el => el.dataset[focusKey] === focusValue && !el.disabled)

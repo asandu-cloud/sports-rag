@@ -80,29 +80,18 @@ assert.equal(h.recsPricedRange(0.69, 0.71), '69–71%');
 assert.equal(h.recsPricedRange(0.704, 0.701), '70%');
 assert.equal(h.plainVerdict('In line with the price.'), 'Past matches went about as the price said.');
 
-// The card: the heading, the sentence, each row with its tag, range, count and what the price said.
+// The card (D183): the sentence, then behind it the detail line, the key and each row; a tag only where it says something.
 const html = h.renderRecommendations(fixture(v2), { leagueName });
 const page = text(html);
-assert.ok(page.includes('How often it came in at this price Came in'), page);
-assert.ok(page.includes('Most past matches back this bet. Similar matches averaged 2.4 to 2.6 goals.'));
-assert.ok(page.includes("Villarreal's past matches As priced 12 matches at 69–71% 9 of 12 price said 8.4"), page);
-assert.ok(page.includes("Getafe's past matches Backs it 12 matches at 60–77% 11 of 12 price said 8.6"));
-assert.ok(page.includes('Similar LaLiga matches Backs it 40 matches at 69–71% 31 of 40 price said 27.9'));
-assert.equal(count(html, 'class="recs-ev-tag is-backs"'), 2 + 1, 'two rows and the legend');
-assert.equal(count(html, 'class="recs-ev-tag is-priced"'), 1);
+assert.ok(page.includes('Most past matches back this bet. Similar matches averaged 2.4 to 2.6 goals. came in what the price said Villarreal 9 of 12 Getafe 11 of 12 Backs it LaLiga 31 of 40 Backs it'), page);
+assert.equal(count(html, 'class="recs-ev-tag is-backs"'), 2);
 assert.equal(count(html, 'data-recs-evidence="1:home"'), 1);
 assert.equal(count(html, 'data-recs-evidence="1:league"'), 1);
 assert.match(html, /data-recs-evidence="1:home"[^>]*aria-label="Villarreal's past matches: came in 9 of 12, the price said 8\.4\. As priced\. See the matches"/);
 // The bar: what came in, and a short upright mark where the price said (8.4 of 12).
 assert.match(html, /<i style="width:75\.0%"><\/i><span class="recs-ev-mark" style="left:70\.0%"><\/span>/);
 assert.equal(count(html, 'Old why line.'), 0);
-// The legend under the heading, once.
-assert.equal(count(html, 'class="recs-legend"'), 1);
 assert.ok(page.includes("Spix's picks Prices as of"));
-for (const part of ['came in', 'what the price said', 'Backs it beat the price by more than luck', 'Against it fell short by more than luck']) {
-  assert.ok(page.includes(part), part);
-}
-assert.ok(html.indexOf('class="recs-legend"') < html.indexOf('class="recs-strip"'));
 // Picks without rows: the note, and for corners why there are none yet.
 assert.equal(count(page, 'Not enough past matches priced like this yet.'), 2);
 assert.equal(count(page, 'Corners prices go back only to 9 Oct.'), 1);
@@ -120,8 +109,7 @@ const broken = [
 for (const change of broken) {
   const out = text(h.renderRecommendations(fixture(withGroups(v2, change)), { leagueName }));
   assert.equal(count(out, 'Not enough past matches priced like this yet.'), 3, change.toString());
-  assert.ok(!out.includes('How often it came in'));
-  assert.ok(!out.includes('beat the price by more than luck'), 'no legend without rows');
+  assert.ok(!out.includes('what the price said'), 'no key without rows');
 }
 assert.equal(h.recsPricedEvidence(v2, v2.most_likely[0]), null);
 assert.equal(h.recsPricedWaiting(v2, v2.most_likely[0]), true);
@@ -134,13 +122,13 @@ assert.equal(h.recsPricedEvidence(v2, withGroups(v2, e => ({ ...e, since: '2026-
 // Review Focus 2: no detail line when it is null or empty.
 for (const detail of [null, '']) {
   const out = h.renderRecommendations(fixture(withGroups(v2, e => ({ ...e, detail }))), { leagueName });
-  assert.equal(count(out, 'recs-detail'), 0);
-  assert.ok(text(out).includes('Most past matches back this bet. How often it came in'));
+  assert.equal(count(out, 'recs-past-detail'), 0);
+  assert.ok(text(out).includes('Most past matches back this bet. came in'));
 }
 
-// Review Focus 4: without a competition the league row is "Similar league matches".
+// Review Focus 4: without a competition the league row is "League".
 const noLeague = text(h.renderRecommendations(fixture({ ...v2, evidence: { ...v2.evidence, competition: null } }), { leagueName }));
-assert.ok(noLeague.includes('Similar league matches Backs it 40 matches'));
+assert.ok(noLeague.includes('League 31 of 40 Backs it'));
 
 // Escaped: a team name cannot add markup.
 const hostile = h.renderRecommendations(fixture(withGroups(v2, e => ({ ...e, groups: e.groups.map((g, i) => i === 0 ? { ...g, team: '<b>X</b>' } : g) }))), { leagueName });
@@ -155,8 +143,7 @@ const v1 = {
 };
 const old = h.renderRecommendations(fixture(v1), { leagueName });
 assert.ok(text(old).includes('Past matches at similar odds Won'));
-assert.equal(count(old, 'How often it came in'), 0);
-assert.equal(count(old, 'recs-legend'), 0);
+assert.equal(count(old, 'recs-past'), 0);
 assert.equal(count(old, 'recs-ev-tag'), 0);
 assert.equal(count(old, 'Not enough past matches priced like this yet.'), 0);
 // A card without evidence keeps its why lines.

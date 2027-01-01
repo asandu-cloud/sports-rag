@@ -6772,6 +6772,26 @@ backend).** Design `docs/superpowers/specs/2026-12-30-parlays-v2-design.md`, app
   `parlays.v3`, so the page would fail while such a parlay is still open (`MINIMUM` in `mixed_parlays_view.py`). Take `mixed_parlays_v3` out of `RULES` in a
   small release instead; days recorded keep version 3. Before the first morning run, the release before it is safe.
 
+### D183: The short card for Spix's picks, with the reason (1 Jan; owner: "the new design looks good. go ahead and build it"; frontend)
+
+The words for D181, on a card that is easier to read on a phone (owner, 31 Dec: "make the text less hard on the eyes").
+Mockup approved 1 Jan: https://claude.ai/artifact/S88PCieJs6vy5Nhnx97hwX. Looks in DESIGN.md, "The short card".
+- **On every Priced like this read, so members see the new card at the release, before the switch.** Reads without D181's
+  `reason` show the same card without that part; their detail line moves inside the past matches. Older and unpriced reads
+  draw as before. With the switch on, each pick says why: the Parlays tab's headings (`plyReason`, so the two cannot drift
+  apart) and a new whole sentence under them. A reason not known yet, or without its figures, is left out. Only the
+  strongest reason shows, not `also`; no referee is named, so a missing name is no problem.
+- **Gone from these cards, as in the mockup:** the market label, the "i" that explains the chance (Value keeps it), "As
+  priced", the odds range and "price said 5.5" (both in the sheet behind each row), and the legend over the strip.
+- **New empty case `no_candidate`:** "None of the likely bets has odds Spix would pick", on the match page and the board.
+- A pick's past matches stay open, and the strip stays where it was swiped to, when a bet is added.
+- Display only. **Must be live before `SPIX_BEST_BETS=reasoned`.** Way back: the release before it, with the switch on
+  `likeliest`. `app.js` and `style.css` are `picks-20270101a`. New test `test_short_picks_web.js`.
+- Checked in the app on real December matches: phone, tablet, desktop, light, dark, with and without a reason, adding a bet,
+  opening a row. All eight kinds of reason are tested; the real records so far hold two of them (22 bets, none broken).
+- **Still open (owner approved the words, 1 Jan):** the Parlays tab on days without matches, "No parlays today. There were no
+  matches to pick from in the leagues Spix covers." Needs the backend's `matches` count per day first.
+
 ### D181: Spix's picks chosen by price, with a reason (31 Dec; owner: "run it", then "write the design"; backend)
 
 Design `docs/superpowers/specs/2026-12-31-spix-picks-selection-design.md`, approved 31 Dec without the lowest odds on each pick ("yes to all except

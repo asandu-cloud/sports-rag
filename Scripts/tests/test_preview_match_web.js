@@ -77,8 +77,8 @@ assert.equal(pricedSaved.recommendations.evidence.version, 'pick-evidence.v2');
 const pricedMoved = h.previewMatchCard(pricedSaved, now);
 const pf = { id: pricedMoved.fixture.event_id, league: 'EPL', home: 'Brighton', away: 'Brentford', recommendations: h.recommendationsFor(pricedMoved, '') };
 const pricedPage = h.renderRecommendations(pf, { leagueName: code => ({ EPL: 'Premier League' })[code] || code });
-assert.ok(text(pricedPage).includes('How often it came in at this price'));
-assert.equal(count(pricedPage, 'class="recs-legend"'), 1);
+assert.ok(text(pricedPage).includes('came in what the price said Brighton 10 of 12'));
+assert.equal(count(pricedPage, 'class="recs-past-key"'), 2, 'the key once in each pick that has rows');
 assert.ok(text(pricedPage).includes('Not enough past matches priced like this yet. Corners prices go back only to 9 Oct.'));
 pricedSaved.recommendations.most_likely.forEach((item, i) => (item.evidence?.groups || []).forEach(group => {
   assert.notEqual(h.renderEvidenceSheet(pf, `${i}:${group.key}`), '', `priced ${i}:${group.key}`);
