@@ -41,6 +41,12 @@ assert.doesNotMatch(read('parlays.js'), /2026-12|localStorage|previous|\?date=/)
 // The days with nothing, each in its own words.
 const without = (status, date = '2026-12-29') => { const d = copy(open), x = d.days.find(y => y.date === date); x.parlays = []; x.day_status = status; return text(page(d, { date })); };
 assert.match(without('not_yet'), /Today's parlays come out after 11:00/); assert.match(without('nothing'), /No parlays today Nothing was good enough/); assert.match(without('missed'), /No parlays today Spix could not finish its picks in time/);
+// No matches at all is not "nothing was good enough" (D184): only a count of 0 says so, null and no count do not.
+const counted = (matches, date = '2026-12-29', status = 'nothing') => { const d = copy(open), x = d.days.find(y => y.date === date); Object.assign(x, { parlays: [], day_status: status, matches }); return text(page(d, { date })); };
+assert.match(counted(0), /No parlays today There were no matches to pick from in the leagues Spix covers\./); assert.doesNotMatch(counted(0), /good enough/);
+assert.match(counted(0, '2026-12-28'), /No parlays that day There were no matches to pick from/);
+for (const n of [null, undefined, 8]) assert.match(counted(n), /Nothing was good enough/);
+assert.match(counted(0, '2026-12-29', 'missed'), /could not finish its picks in time/);
 assert.match(text(page(open, { date: '2026-12-27' })), /No parlays that day/); assert.match(without('no_record', '2026-12-28'), /There is no record for this day/);
 assert.match(text(env.plyPage({ today: '2026-12-29', days: [] }, fresh(), [])), /No parlays yet/);
 assert.equal(env.plyOut('2026-07-01'), '11:00');
